@@ -57,6 +57,17 @@ import { PROCESOS, procesoInfo } from '@/lib/estados'
 import { ProcesoEnLote } from '@/components/ticket/ProcesoEnLote'
 import type { Equipo, Operador, ProcesoTicket, TurnoTipo } from '@/lib/types'
 
+/**
+ * Columnas de la tabla, filtros, edición y la hoja SAP (nunca `select('*')`; fuera created_at y
+ * horometro_final_anterior, que nadie lee). Al agregar una columna a la tabla, agregarla aquí.
+ */
+const COLUMNAS_HOROMETROS =
+  'id,ticket_id,fecha,turno,equipo_id,equipo_codigo,equipo_nombre,familia,horometro_inicial,horometro_final,horas_maquina,horas_hombre,operador_id,operador_codigo,operador_nombre,ticket_codigo,ticket_estado,ticket_proceso,departamento,comentario,usuario_id,comparativo,usuario_nombre,contador_sap,inicio_contador,cantidad_labores'
+
+/** Lo que pide la hoja «Labores» del archivo SAP (`LineaLaborSap`): 12 columnas en vez de las 64 de la vista. */
+const COLUMNAS_LABORES_EXPORTAR =
+  'fecha,ticket_codigo,ut,tarea_codigo,labor_nombre,ciclo,horas_linea,horas_costeadas,horas_maquina,equipo_codigo,operacion_equipo,operacion_implemento'
+
 export type FilaControl = {
   id: string
   ticket_id: string
@@ -78,7 +89,7 @@ export type FilaControl = {
   ticket_proceso: ProcesoTicket
   departamento: string | null
   comentario: string | null
-  horometro_final_anterior: number | null
+  horometro_final_anterior?: number | null
   comparativo: number | null
   usuario_id: string | null
   /** Llega con la migración 30; sin ella el filtro de usuario no aparece. */
@@ -182,7 +193,7 @@ export function ControlHorometros({
     return leerTodo<FilaControl>((desde, hasta) =>
       supabase
         .from('v_horometros_control')
-        .select('*')
+        .select(COLUMNAS_HOROMETROS)
         .gte('fecha', consulta.desde)
         .lte('fecha', consulta.hasta)
         .order('equipo_codigo', { ascending: true })
@@ -305,7 +316,7 @@ export function ControlHorometros({
       const { datos, error: e } = await leerTodo<LineaLaborSap>((desde, hasta) =>
         supabase
           .from('v_labores_control')
-          .select('*')
+          .select(COLUMNAS_LABORES_EXPORTAR)
           .in('horometro_id', tanda)
           .order('fecha', { ascending: true })
           .order('detalle_id', { ascending: true })
