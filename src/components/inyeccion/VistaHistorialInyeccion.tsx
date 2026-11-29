@@ -289,7 +289,7 @@ export function VistaHistorialInyeccion({
         </div>
       ))}
       {todas.length === 0 && pendientes.length === 0 && (
-        <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500 ring-1 ring-inset ring-slate-200">Todavía no hay aplicaciones por lote en esta estación.</p>
+        <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500 ring-1 ring-inset ring-slate-200">Todavía no hay aplicaciones por lote en esta zona.</p>
       )}
 
       {vista === 'plan' && todas.length > 0 && (

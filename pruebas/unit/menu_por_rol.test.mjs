@@ -32,7 +32,6 @@ function menuDeAntes(permisos, pantallasMenu) {
     { href: '/tickets', pantalla: 'tickets', etiqueta: 'Tickets', icono: 'ticket', visible: ve('tickets') },
     { href: '/horometros', pantalla: 'horometros', etiqueta: 'Horómetros', icono: 'gauge', visible: ve('horometros') },
     { href: '/labores', pantalla: 'labores', etiqueta: 'Labores', icono: 'mappin', visible: ve('labores') },
-    { href: '/dashboard', pantalla: 'avance', etiqueta: 'Avance', icono: 'chart', visible: ve('avance') },
     {
       href: '/plan', pantalla: 'plan', etiqueta: 'Controles', icono: 'plan',
       visible: ve('plan') || ve('rotacion') || ve('desinfeccion_plan') || ve('desinfeccion_ejecucion') || ve('desinfeccion_logistica') || ve('desinfeccion_reporte'),
@@ -43,7 +42,6 @@ function menuDeAntes(permisos, pantallasMenu) {
           visible: ve('desinfeccion_plan') || ve('desinfeccion_ejecucion') || ve('desinfeccion_logistica') || ve('desinfeccion_reporte') },
       ],
     },
-    { href: '/costos', pantalla: 'costos', etiqueta: 'Costos', icono: 'dinero', visible: ve('costos') },
     { href: '/admin/catalogos', pantalla: PANTALLAS_CATALOGO[0], etiqueta: 'Catálogos', icono: 'ajustes', visible: PANTALLAS_CATALOGO.some(ve) },
     { href: '/admin/reporte-publico', pantalla: 'reporte_publico', etiqueta: 'Reporte público', icono: 'ajustes', visible: ve('reporte_publico') },
     { href: '/admin/usuarios', pantalla: 'usuarios', etiqueta: 'Usuarios', icono: 'usuario', visible: ve('usuarios') },
@@ -127,11 +125,11 @@ const CAMPO = [
     { tipo: 'pantalla', destino: 'fertirriego', etiqueta: 'Mi estación' },
     { tipo: 'pantalla', destino: 'tickets' },
   ] },
-  { tipo: 'pantalla', destino: 'costos', etiqueta: 'Plata' },
+  { tipo: 'pantalla', destino: 'labores', etiqueta: 'Plata' },
 ]
 
 test('el menú no da acceso: lo que no puede abrir no sale; grupo vacío no sale', () => {
-  const r = armar([{ rol_id: 3, principal: true, disenado: true, nodos: CAMPO, inicio: 'costos', incluir_resto: false }], ['fertirriego:ver'])
+  const r = armar([{ rol_id: 3, principal: true, disenado: true, nodos: CAMPO, inicio: 'labores', incluir_resto: false }], ['fertirriego:ver'])
   assert.deepEqual(limpio(r.entradas), [
     { href: '/fertirriego', pantalla: 'fertirriego', etiqueta: 'Campo', icono: 'gota',
       hijos: [{ href: '/fertirriego', pantalla: 'fertirriego', etiqueta: 'Mi estación', icono: 'gota' }] },
@@ -144,7 +142,7 @@ test('el menú no da acceso: lo que no puede abrir no sale; grupo vacío no sale
 test('etiquetas e íconos propios, inicio y destinos de Administración con acción', () => {
   const nodos = [...CAMPO, { tipo: 'pantalla', destino: 'admin_menu' }, { tipo: 'pantalla', destino: 'no_existe' }]
   const r = armar([{ rol_id: 3, principal: true, disenado: true, nodos, inicio: 'fertirriego', incluir_resto: false }],
-    ['fertirriego:ver', 'tickets:ver', 'costos:ver', 'permisos:disenar_menu'])
+    ['fertirriego:ver', 'tickets:ver', 'labores:ver', 'permisos:disenar_menu'])
   assert.deepEqual(r.entradas.map((e) => e.etiqueta), ['Campo', 'Plata', 'Menú por rol'])
   assert.deepEqual(r.entradas[0].hijos.map((h) => h.etiqueta), ['Mi estación', 'Tickets'])
   assert.equal(r.inicio, '/fertirriego')

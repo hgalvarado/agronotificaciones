@@ -52,7 +52,7 @@ export function rotuloLote(catalogo: LoteCatalogo[] | undefined, nomenclatura: s
 
 export type OpcionLote = { id: string; titulo: string; subtitulo?: string; grupo: string; destacado?: boolean }
 
-export const GRUPO_CON_PLAN = 'Con plan en esta estación'
+export const GRUPO_CON_PLAN = 'Con plan en esta zona'
 export const GRUPO_CATALOGO = 'Otros lotes del catálogo'
 
 /** Opciones del selector: los lotes con plan de la estación primero (marcados), después el resto del catálogo; sin repetir. */

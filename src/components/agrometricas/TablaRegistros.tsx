@@ -39,8 +39,8 @@ export function TablaRegistros({ registros, cargando, onEditarCelda, onAbrir, on
       },
     })),
     // De Fertirriego › Horas del mismo turno y día (sql/126 y 168); solo lectura
-    { campo: 'ppm_cloro_campo', label: 'Cloro cinta Fertirriego (ppm)', tipo: 'numero', numero: true, valor: (r) => valorNumero(r, 'ppm_cloro_campo') },
-    { campo: 'ppm_cloro_cabezal', label: 'Cloro cabezal (ppm)', tipo: 'numero', numero: true, valor: (r) => valorNumero(r, 'ppm_cloro_cabezal') },
+    { campo: 'ppm_cloro_campo', label: 'Cloro en cinta · Fertirriego (ppm)', tipo: 'numero', numero: true, valor: (r) => valorNumero(r, 'ppm_cloro_campo') },
+    { campo: 'ppm_cloro_cabezal', label: 'Cloro en cabezal · Fertirriego (ppm)', tipo: 'numero', numero: true, valor: (r) => valorNumero(r, 'ppm_cloro_cabezal') },
     { campo: 'hora_inicio', label: 'Inicio riego', tipo: 'texto', valor: (r) => horaHonduras(r.hora_inicio) },
     { campo: 'hora_fin', label: 'Fin riego', tipo: 'texto', valor: (r) => horaHonduras(r.hora_fin) },
     { campo: 'horas_riego', label: 'Horas de riego (h)', tipo: 'numero', numero: true, valor: (r) => valorNumero(r, 'horas_riego') },

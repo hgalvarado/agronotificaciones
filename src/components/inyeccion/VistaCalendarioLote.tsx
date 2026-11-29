@@ -84,7 +84,7 @@ export function VistaCalendarioLote({
   if (lotes.length === 0) {
     return (
       <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500 ring-1 ring-inset ring-slate-200" data-calendario-vacio>
-        No hay lotes con plan o aplicaciones en esta estación.
+        No hay lotes con plan o aplicaciones en esta zona.
       </p>
     )
   }
