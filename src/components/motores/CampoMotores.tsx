@@ -58,7 +58,7 @@ type Ventana = {
 }
 
 export function CampoMotores({ usuarioId }: { usuarioId: string }) {
-  const campo = useCampo(usuarioId)
+  const campo = useCampo(usuarioId, 'motores')
   const mot = useMotores(usuarioId)
   // sql/140: permiso temporal de «Registro histórico» y «Eliminar por completo» (de Motores)
   const extras = useCampoExtras(usuarioId, 'motores')
