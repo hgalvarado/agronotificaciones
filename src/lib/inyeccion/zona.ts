@@ -32,7 +32,8 @@ export function zonasDisponibles(lotes: LoteCatalogo[], estaciones: { zona_id: s
     const id = x.zona_id ?? SIN_ZONA
     if (!m.has(id) || m.get(id) === 'Sin zona') m.set(id, nombreZona(x.zona))
   }
-  return [...m.entries()].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }))
+  // «Sin zona» va al final: nunca debe salir elegida por omisión si hay zonas reales
+  return [...m.entries()].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => Number(a.id === SIN_ZONA) - Number(b.id === SIN_ZONA) || a.nombre.localeCompare(b.nombre, 'es', { numeric: true }))
 }
 
 /** Lote normalizado → zona (del catálogo del teléfono). */
