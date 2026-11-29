@@ -16,6 +16,9 @@ import { registrarFallaSync } from '@/lib/errores/registrador'
 import { CLAVE_BODEGA_GENERAL } from './bodegaGeneral'
 import { importarLlave, type LlavePersona } from './codigo'
 import type { EstadoCampo, Operacion } from './tipos'
+import { faltaFuncion, fusionarLiviano, liviandadPosible, type ModuloLiviano } from './liviano'
+
+export type { ModuloLiviano } from './liviano'
 
 const LOTE = 50
 const INMEDIATO_MS = 120_000
@@ -60,8 +63,15 @@ export function sobreDe(op: Operacion, ahora = new Date()) {
   }
 }
 
-async function sincronizarUnaVez(almacen: AlmacenLocal, supabase: SupabaseClient, alEstado?: (e: EstadoCampo) => void | Promise<void>): Promise<ResultadoSincronizacion> {
+async function sincronizarUnaVez(
+  almacen: AlmacenLocal,
+  supabase: SupabaseClient,
+  alEstado?: (e: EstadoCampo) => void | Promise<void>,
+  modulo?: ModuloLiviano
+): Promise<ResultadoSincronizacion> {
   const r: ResultadoSincronizacion = { enviados: 0, rechazados: 0, estado: null, sinRed: false, error: null }
+  // 165: se baja lo liviano solo si todo lo enviado es de lo que el liviano deja al día
+  let liviano = Boolean(modulo)
 
   const { data: sesion } = await supabase.auth.getSession()
   if (!sesion.session) {
@@ -71,6 +81,7 @@ async function sincronizarUnaVez(almacen: AlmacenLocal, supabase: SupabaseClient
 
   // 1 · Enviar lo pendiente, en el orden en que se registró
   const pendientes = (await almacen.listarCola()).filter((o) => o.estado_local === 'PENDIENTE')
+  if (!liviandadPosible(pendientes)) liviano = false
   for (let i = 0; i < pendientes.length; i += LOTE) {
     const lote = pendientes.slice(i, i + LOTE)
     const { data, error } = await supabase.rpc('fn_fert_sincronizar', { p_ops: lote.map((o) => sobreDe(o)) })
@@ -117,15 +128,28 @@ async function sincronizarUnaVez(almacen: AlmacenLocal, supabase: SupabaseClient
     }
   }
 
-  // 2 · Bajar el estado nuevo (saldos, movimientos, catálogos)
-  const { data: estado, error: e2 } = await supabase.rpc('fn_fert_estado_campo', {})
-  if (e2) {
-    if (esFallaDeRed(e2.message)) return { ...r, sinRed: true }
-    registrarFallaSync(e2, { fase: 'bajar_estado' })
-    return { ...r, error: e2.message }
+  // 2 · Bajar el estado nuevo (saldos, movimientos, catálogos). Motores/Inyección/Envíos: el liviano (165)
+  let estado: EstadoCampo | null = null
+  if (liviano && modulo) {
+    const { data: liv, error: eL } = await supabase.rpc('fn_fert_estado_campo_liviano', { p_modulo: modulo })
+    if (eL && !faltaFuncion(eL)) {
+      if (esFallaDeRed(eL.message)) return { ...r, sinRed: true }
+      registrarFallaSync(eL, { fase: 'bajar_estado', liviano: modulo })
+      return { ...r, error: eL.message }
+    }
+    if (!eL && liv) estado = fusionarLiviano((await almacen.leerEstado()).estado, liv as Partial<EstadoCampo>)
   }
-  await almacen.guardarEstado(estado as EstadoCampo, ahoraIso())
-  r.estado = estado as EstadoCampo
+  if (!estado) {
+    const { data: completo, error: e2 } = await supabase.rpc('fn_fert_estado_campo', {})
+    if (e2) {
+      if (esFallaDeRed(e2.message)) return { ...r, sinRed: true }
+      registrarFallaSync(e2, { fase: 'bajar_estado' })
+      return { ...r, error: e2.message }
+    }
+    estado = completo as EstadoCampo
+  }
+  await almacen.guardarEstado(estado, ahoraIso())
+  r.estado = estado
 
   // 3 · Lo aceptado ya está en el estado bajado: sale de la cola
   for (const o of await almacen.listarCola()) {
@@ -134,11 +158,14 @@ async function sincronizarUnaVez(almacen: AlmacenLocal, supabase: SupabaseClient
 
   // 2a · Bodega general (139): clasificación, última recepción, procedencia y diésel de los tanques. Una base sin la 139
   // simplemente no responde: la bodega se arma solo con los saldos del estado (nunca impide sincronizar).
-  try {
-    const { data: bodega, error: eb } = await supabase.rpc('fn_fert_bodega_general')
-    if (!eb && bodega) await almacen.guardarPreferencia(CLAVE_BODEGA_GENERAL, bodega)
-  } catch {
-    /* sin 139, sin señal a medias o sin espacio: se queda lo último guardado */
+  // 165: Motores y el panel de Envíos no la muestran: no se pide (0,8 s menos)
+  if (modulo !== 'motores' && modulo !== 'envios') {
+    try {
+      const { data: bodega, error: eb } = await supabase.rpc('fn_fert_bodega_general')
+      if (!eb && bodega) await almacen.guardarPreferencia(CLAVE_BODEGA_GENERAL, bodega)
+    } catch {
+      /* sin 139, sin señal a medias o sin espacio: se queda lo último guardado */
+    }
   }
 
   // La pantalla se refresca YA (estado, cola y bodega): las llaves no la hacen esperar
@@ -168,9 +195,14 @@ let otraVuelta: Promise<ResultadoSincronizacion> | null = null
  * la cola): se hace UNA vuelta más al terminar, para que no espere al reloj de cada minuto (que además se reinicia
  * cada vez que cambia la cola). Lo encontró la QA (2026-11-12): lo guardado justo al abrir tardaba más de 1 minuto.
  */
-export function sincronizar(almacen: AlmacenLocal, supabase: SupabaseClient, alEstado?: (e: EstadoCampo) => void | Promise<void>): Promise<ResultadoSincronizacion> {
+export function sincronizar(
+  almacen: AlmacenLocal,
+  supabase: SupabaseClient,
+  alEstado?: (e: EstadoCampo) => void | Promise<void>,
+  modulo?: ModuloLiviano
+): Promise<ResultadoSincronizacion> {
   if (!enCurso) {
-    enCurso = sincronizarUnaVez(almacen, supabase, alEstado)
+    enCurso = sincronizarUnaVez(almacen, supabase, alEstado, modulo)
       .catch((e: unknown) => {
         const mensaje = e instanceof Error ? e.message : String(e)
         if (!esFallaDeRed(mensaje)) registrarFallaSync(e, { fase: 'inesperado' })
@@ -184,7 +216,7 @@ export function sincronizar(almacen: AlmacenLocal, supabase: SupabaseClient, alE
   if (!otraVuelta) {
     otraVuelta = enCurso.then(() => {
       otraVuelta = null
-      return sincronizar(almacen, supabase, alEstado)
+      return sincronizar(almacen, supabase, alEstado, modulo)
     })
   }
   return otraVuelta

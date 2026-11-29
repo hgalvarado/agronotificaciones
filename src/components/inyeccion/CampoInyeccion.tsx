@@ -46,7 +46,7 @@ const PESTANAS: [Pestana, string][] = [
 ]
 
 export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
-  const campo = useCampo(usuarioId)
+  const campo = useCampo(usuarioId, 'inyeccion')
   const iny = useInyeccion(usuarioId)
   // sql/140: permiso temporal de «Registro histórico» y «Eliminar por completo» (de Inyección)
   const extras = useCampoExtras(usuarioId, 'inyeccion')

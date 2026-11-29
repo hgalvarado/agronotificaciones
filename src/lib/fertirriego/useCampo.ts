@@ -16,13 +16,17 @@ import { esperaMs } from '@/lib/errores/cola'
 import { enviarLatido, registrarError } from '@/lib/errores/registrador'
 import { quitarDocumentoDelEstado } from './eliminar'
 import { nuevoId } from './operaciones'
-import { sincronizar } from './sincronizador'
+import { sincronizar, type ModuloLiviano } from './sincronizador'
 import type { LlavePersona } from './codigo'
 import type { EstadoCampo, Operacion } from './tipos'
 
 export type Conexion = 'en_linea' | 'sin_senal'
 
-export function useCampo(usuarioId: string) {
+/**
+ * `modulo` (165): Motores, Inyección y el panel de Envíos bajan un estado liviano (sin plan ni kardex de Fertirriego);
+ * lo que no traen se conserva de lo guardado. Sin `modulo` (Fertirriego) se baja todo.
+ */
+export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
   const supabase = useMemo(() => createClient(), [])
   const almacen = useRef<AlmacenLocal | null>(null)
   const [estado, setEstado] = useState<EstadoCampo | null>(null)
@@ -60,7 +64,7 @@ export function useCampo(usuarioId: string) {
       setSincronizadoEn(new Date().toISOString())
       if (c) setCola(c)
     }
-    const r = await sincronizar(almacen.current, supabase, alEstado)
+    const r = await sincronizar(almacen.current, supabase, alEstado, modulo)
     setSincronizando(false)
     if (r.estado) {
       setEstado(r.estado)
@@ -77,9 +81,11 @@ export function useCampo(usuarioId: string) {
     }
     await recargarCola()
     setLlaves(await almacen.current.leerLlaves())
-    void enviarLatido(true) // latido de salud (118): pendientes, edad del más viejo, última sincronización buena
+    // Latido de salud (118): pendientes, edad del más viejo, última sincronización buena. Sin forzar (165): como mucho
+    // uno cada 2 minutos, aunque se sincronice seguido
+    void enviarLatido()
     return r
-  }, [supabase, recargarCola])
+  }, [supabase, recargarCola, modulo])
 
   // Abrir el almacén y mostrar lo guardado; después, sincronizar
   useEffect(() => {
