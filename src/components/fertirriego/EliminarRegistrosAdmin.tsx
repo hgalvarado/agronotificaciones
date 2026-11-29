@@ -31,7 +31,8 @@ type Fila = {
   tipo: TipoEliminable
   modulo?: ModuloEliminable
   documento_id: string
-  estacion_id: string
+  /** sql/167: null en un registro de Inyección por zona (entonces `estacion` = «Zona X»). */
+  estacion_id: string | null
   estacion: string
   fecha: string
   quien_id: string | null

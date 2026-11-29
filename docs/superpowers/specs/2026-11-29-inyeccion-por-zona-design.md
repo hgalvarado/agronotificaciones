@@ -49,9 +49,10 @@ lote; si tiene uno, va elegido) → **Tipo de plan** (botones con las categoría
 
 ## Riesgos / pendientes
 
-- «Eliminar por completo» (sql/140) y el modo de pruebas (sql/145) buscan los registros por `estacion_id`: un registro por
-  zona no aparece en la lista de «Eliminar por completo» ni se borra con las estaciones de prueba (sí se excluye de AGL si un
-  producto salió de una estación de prueba).
-- AGL recibe `estacion` vacía en registros por zona (la zona sí llega); la estación va en cada línea del detalle
-  (`detalle[].estacion`). `inyeccion_bajada.py` no se tocó (otro agente).
-- Si se vuelve a correr 129/132/139/140/141/142/143/146/163 → correr la 166 otra vez.
+- **Resuelto en `sql/167`**: «Eliminar por completo» lista y elimina los registros por zona (zona de la persona; con filtro de
+  estación, los que tienen un producto de esa estación); la auditoría guarda `zona_id` y «Zona X». El modo de pruebas borra
+  los registros por zona con algún producto de una estación de prueba (un registro mezclado devuelve lo de la estación real a
+  su saldo). En el teléfono, lo de prueba no se ve por la zona. AGL (`inyeccion_bajada.filas_aplicadas`) toma la estación de
+  cada producto; /FR01 › Inyección › Aplicaciones muestra «Salió de (estación)».
+- Sin resolver: un registro por zona de prueba en el que TODO «llegó directo» no se distingue de uno real (no se borra).
+- Si se vuelve a correr 129/132/139/140/141/142/143/146/163 → correr la 166 otra vez (y después la 167). Si se re-corre 140 o 145 → 167.
