@@ -62,6 +62,8 @@ import { VistaRelevos } from './VistaRelevos'
 import { VistaTraslados } from './VistaTraslados'
 import { VistaTurnos } from './VistaTurnos'
 import { AvisoModoPruebas } from '@/components/campo/AvisoModoPruebas'
+import { ProveedorModoAcceso } from '@/lib/campo/modoAcceso'
+import { pestanaPermitida, pestanaValida, type AccesoCampo } from '@/lib/campo/pestanas'
 
 type Pestana = 'estacion' | 'general' | 'turnos' | 'bitacora' | 'relevos' | 'traslados'
 type Ventana =
@@ -97,7 +99,11 @@ const PESTANAS: { clave: Pestana; nombre: string }[] = [
   { clave: 'traslados', nombre: 'Traslados' },
 ]
 
-export function CampoFertirriego({ usuarioId, manual }: { usuarioId: string; manual?: string | null }) {
+export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: string; manual?: string | null; acceso?: AccesoCampo }) {
+  // sql/169: pestañas con permiso y modo de acceso del módulo
+  const visibles = useMemo(() => PESTANAS.filter((p) => pestanaPermitida('fertirriego', p.clave, acceso)), [acceso])
+  const clavesVisibles = useMemo(() => visibles.map((p) => p.clave), [visibles])
+  const modoRegistro = useMemo(() => ({ porZona: acceso?.modo === 'zona' }), [acceso?.modo])
   const campo = useCampo(usuarioId)
   // Lo último de Inyección que ya bajó este teléfono (solo lectura, sin red): detalle de los movimientos de Inyección en la bitácora
   const inyGuardada = useInyeccionGuardada(usuarioId)
@@ -116,7 +122,8 @@ export function CampoFertirriego({ usuarioId, manual }: { usuarioId: string; man
     }
   }, [estadoServidor, cola])
   const { estacionId, elegirEstacion: setEstacionId, zona, elegirZona } = useEstacionElegida(usuarioId)
-  const [pestana, setPestana] = useState<Pestana>('estacion')
+  const [pestanaElegida, setPestana] = useState<Pestana>('estacion')
+  const pestana = pestanaValida(pestanaElegida, clavesVisibles)
   const [ventana, setVentana] = useState<Ventana>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   // 115: tras anular la diferencia de un relevo se ofrece registrar la aplicación olvidada
@@ -159,7 +166,7 @@ export function CampoFertirriego({ usuarioId, manual }: { usuarioId: string; man
   const destinoEstacion = alerta.destino.estacion
 
   const estaciones = estado?.estaciones ?? []
-  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones, pestanasValidas: PESTANAS.map((p) => p.clave), pestanaPorDefecto: pestanaPorDefectoFert, setEstacionId, setPestana: ponerPestana, alListo })
+  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones, pestanasValidas: clavesVisibles, pestanaPorDefecto: pestanaPorDefectoFert, setEstacionId, setPestana: ponerPestana, alListo })
   useResaltarDestino(alerta, { listo: preparado, ids: [alerta.destino.registro, alerta.destino.fecha] })
   const estacionServidor = estaciones.find((e) => e.id === estacionId) ?? estaciones[0] ?? null
   // La custodia como la ve ESTE teléfono (incluye los relevos que aún no se envían)
@@ -288,6 +295,7 @@ export function CampoFertirriego({ usuarioId, manual }: { usuarioId: string; man
   if (campo.cargando && !estado) return <ListaEsqueleto filas={4} />
 
   return (
+    <ProveedorModoAcceso valor={modoRegistro}>
     <div className="campo-legible flex flex-col gap-3">
       <RegistroServiceWorker />
       <EncabezadoModulo titulo="Fertirriego" icono="gota" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
@@ -381,8 +389,9 @@ export function CampoFertirriego({ usuarioId, manual }: { usuarioId: string; man
             <span hidden data-estacion={estacion.nombre} />
 
             <AvisoDestinoPerdido alerta={alerta} />
+            {visibles.length === 0 && <Alerta tono="ambar">Tu rol no tiene pestañas en Fertirriego. Se configura en Permisos.</Alerta>}
             <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
-              {PESTANAS.map((p) => (
+              {visibles.map((p) => (
                 <button
                   key={p.clave}
                   type="button"
@@ -490,7 +499,7 @@ export function CampoFertirriego({ usuarioId, manual }: { usuarioId: string; man
                 cola={cola}
                 estacion={estacion}
                 yo={estado.yo}
-                puedeRegistrar={puedeRegistrar(estacion, estado.yo).si}
+                puedeRegistrar={puedeRegistrar(estacion, estado.yo, modoRegistro).si}
                 onNuevo={() => setVentana({ tipo: 'traslado' })}
                 onAccion={(traslado, accion) => setVentana({ tipo: 'resolver_traslado', traslado, accion })}
               />
@@ -707,5 +716,6 @@ export function CampoFertirriego({ usuarioId, manual }: { usuarioId: string; man
       )}
 
     </div>
+    </ProveedorModoAcceso>
   )
 }

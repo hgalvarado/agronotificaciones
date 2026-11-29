@@ -79,6 +79,8 @@ export type AccionCatalogo = {
   nivel?: number | null
   /** 159: da acceso por sí sola (no depende de «Ver» ni lo enciende). */
   abre_sola?: boolean | null
+  /** 169: es una pestaña de la pantalla (acceso sí/no). */
+  pestana?: boolean | null
 }
 
 /** Una llave que la base exige y la matriz no ofrece. Tiene que venir vacía. */
@@ -161,6 +163,7 @@ export function PermisosPantallas({
           nivel: a?.nivel ?? null,
           escribe: a?.escribe ?? codigo !== 'ver',
           abreSola: Boolean(a?.abre_sola),
+          pestana: Boolean(a?.pestana),
           orden: a?.orden ?? 999,
         }
       })
@@ -189,6 +192,15 @@ export function PermisosPantallas({
       const ver = final.get('ver') ?? configDe(rolId, p.codigo, 'ver')
       if (enciende && !ver.permitido) {
         final.set('ver', { permitido: true, alcance: enciende[1].alcance, condicion: 'sin_restriccion' })
+      }
+      // 169: dar «Ver» a un rol que no veía la pantalla le da todas sus pestañas (igual que la base)
+      const verNuevo = final.get('ver')
+      if (verNuevo?.permitido && !configDe(rolId, p.codigo, 'ver').permitido) {
+        for (const a of p.acciones) {
+          if (catalogo.get(a)?.pestana && !final.has(a)) {
+            final.set(a, { permitido: true, alcance: verNuevo.alcance, condicion: 'sin_restriccion' })
+          }
+        }
       }
     }
     return [...final.entries()].map(([accion, config]) => ({ accion, config }))

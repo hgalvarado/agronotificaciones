@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { getPerfilActual, getPermisos, puede } from '@/lib/auth'
 import { CampoFertirriego } from '@/components/fertirriego/CampoFertirriego'
 import { LimiteError } from '@/components/errores/LimiteError'
+import { getAccesoCampo } from '@/lib/campo/accesoCampo'
 
 /** El Manual del estacionero (docs/manuales). next.config lo incluye en el despliegue; si faltara, no hay botón. */
 async function leerManual(): Promise<string | null> {
@@ -19,13 +20,13 @@ async function leerManual(): Promise<string | null> {
  * baja el teléfono (fn_fert_estado_campo) y los guarda para trabajar sin señal.
  */
 export default async function FertirriegoPage() {
-  const [permisos, { perfil }, manual] = await Promise.all([getPermisos(), getPerfilActual(), leerManual()])
+  const [permisos, { perfil }, manual, acceso] = await Promise.all([getPermisos(), getPerfilActual(), leerManual(), getAccesoCampo('fertirriego', 'estacionero')])
   if (!puede(permisos, 'fertirriego', 'ver') || !perfil) redirect('/')
 
   return (
     <div className="anim-aparecer mx-auto flex max-w-2xl flex-col gap-3 p-4 lg:p-6">
       <LimiteError modulo="fertirriego">
-        <CampoFertirriego usuarioId={perfil.id} manual={manual} />
+        <CampoFertirriego usuarioId={perfil.id} manual={manual} acceso={acceso} />
       </LimiteError>
     </div>
   )

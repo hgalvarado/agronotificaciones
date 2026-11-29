@@ -33,6 +33,7 @@ import { VistaHistorialInyeccion } from './VistaHistorialInyeccion'
 import { VistaPlanGeneral } from './VistaPlanGeneral'
 import { VistaPorLote } from './VistaPorLote'
 import { VistaBodegaInyeccion } from './VistaBodegaInyeccion'
+import { pestanaPermitida, pestanaValida, type AccesoCampo } from '@/lib/campo/pestanas'
 
 const RUTAS_SW = ['/inyeccion']
 
@@ -50,7 +51,10 @@ const PESTANAS: [Pestana, string][] = [
 const chip = (activo: boolean) =>
   `min-h-11 shrink-0 rounded-full px-4 text-sm font-bold ring-1 ring-inset transition-colors ${activo ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'}`
 
-export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
+export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acceso?: AccesoCampo }) {
+  // sql/169: pestañas con permiso
+  const visibles = useMemo(() => PESTANAS.filter(([id]) => pestanaPermitida('inyeccion', id, acceso)), [acceso])
+  const clavesVisibles = useMemo(() => visibles.map(([id]) => id), [visibles])
   const campo = useCampo(usuarioId, 'inyeccion')
   const iny = useInyeccion(usuarioId)
   // sql/140: permiso temporal de «Registro histórico» y «Eliminar por completo» (de Inyección)
@@ -59,7 +63,8 @@ export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
   // La estación que usa en Campo: solo para proponer la zona al entrar y la estación de cada producto
   const { estacionId, elegirEstacion } = useEstacionElegida(usuarioId)
   const [zonaGuardada, elegirZona] = useZonaInyeccion(usuarioId)
-  const [pestana, setPestana] = useState<Pestana>('historial')
+  const [pestanaElegida, setPestana] = useState<Pestana>('historial')
+  const pestana = pestanaValida(pestanaElegida, clavesVisibles)
   const [ventana, setVentana] = useState<{ lote?: string; categoria?: string } | null>(null)
   const [ficha, setFicha] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -90,7 +95,7 @@ export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
     },
     [elegirEstacion, elegirZona, estacionesIny]
   )
-  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones: estacionesFert, pestanasValidas: PESTANAS.map(([id]) => id), pestanaPorDefecto: pestanaPorDefectoIny, setEstacionId: irAEstacion, setPestana: ponerPestana, alListo })
+  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones: estacionesFert, pestanasValidas: clavesVisibles, pestanaPorDefecto: pestanaPorDefectoIny, setEstacionId: irAEstacion, setPestana: ponerPestana, alListo })
   useResaltarDestino(alerta, { listo: preparado, ids: [alerta.destino.registro, alerta.destino.fecha] })
 
   // Saldo por estación: si el teléfono tiene la estación en Fertirriego, con lo pendiente de enviar; si no, el del servidor
@@ -168,7 +173,13 @@ export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
 
   if (campo.cargando && !estado) return <ListaEsqueleto filas={4} />
 
-  const marco = zona && estado ? marcoDeZona(zona, estado.yo, { registrar: puedeRegistrar, anular: puedeAnular }) : null
+  // sql/169: modo «estacionero» = hay que tener a cargo una estación de la zona (la base exige lo mismo)
+  const porEstacionero = acceso?.modo === 'estacionero'
+  const aCargoEnZona = Boolean(
+    zona && estado && estacionesFert.some((e) => (e.zona_id ?? '') === zona.id && e.custodio_id === estado.yo.id && e.custodia_estado === 'ACTIVA')
+  )
+  const registraAqui = puedeRegistrar && (!porEstacionero || aCargoEnZona)
+  const marco = zona && estado ? marcoDeZona(zona, estado.yo, { registrar: registraAqui, anular: puedeAnular }) : null
   // Registro histórico: el permiso temporal de alguna estación de la zona (se registra con esa estación)
   const historico = estacionesZona.map((e) => permisoHistoricoDe(extras, e.id)).find((p) => p !== null) ?? null
   const bodega = estacionesZona.find((e) => e.id === bodegaElegida)?.id || estacionPorDefecto(estacionesZona, estacionId) || estacionesZona[0]?.id || ''
@@ -221,7 +232,9 @@ export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
           <AvisoModoPruebas estacionNombre={estacionPrueba} />
           <span hidden data-zona={zona.nombre} />
 
-          {puedeRegistrar ? (
+          {puedeRegistrar && !registraAqui ? (
+            <Alerta tono="ambar">Inyección se registra por estacionero: recibe una estación de esta zona.</Alerta>
+          ) : registraAqui ? (
             <Boton className="min-h-14 w-full text-lg" onClick={() => setVentana({})} data-aplicar-por-lote>
               Aplicar por lote
             </Boton>
@@ -229,8 +242,9 @@ export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
             <Alerta tono="ambar">Tu rol puede ver Inyección pero no registrar. Se configura en Permisos.</Alerta>
           )}
 
-          <div role="tablist" aria-label="Inyección" className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1" data-pestanas-inyeccion>
-            {PESTANAS.map(([id, texto]) => (
+          <div role="tablist" aria-label="Inyección" className={`grid gap-1 rounded-xl bg-slate-100 p-1 ${['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4'][visibles.length] ?? 'grid-cols-4'}`} data-pestanas-inyeccion>
+            {visibles.length === 0 && <span className="p-2 text-sm text-slate-600">Tu rol no tiene pestañas en Inyección. Se configura en Permisos.</span>}
+            {visibles.map(([id, texto]) => (
               <button
                 key={id}
                 type="button"
@@ -272,7 +286,7 @@ export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
               estado={iny.estado}
               cola={cola}
               lineas={planZona}
-              puedeRegistrar={puedeRegistrar}
+              puedeRegistrar={registraAqui}
               onAplicar={(lote, categoria) => setVentana({ lote, categoria })}
             />
           )}

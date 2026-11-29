@@ -14,6 +14,7 @@ import { cantidad } from '@/lib/fertirriego/calculos'
 import { aplicacionesDelTurno, ddtsDelTurno, tarjetasDelTurno, textoDdt, type ProductoTarjeta, type TarjetaDdt } from '@/lib/fertirriego/ddt'
 import type { EstadoCampo, Estacion, Material, Operacion, Persona } from '@/lib/fertirriego/tipos'
 import { puedeRegistrar } from './MarcoRegistro'
+import { useModoAcceso } from '@/lib/campo/modoAcceso'
 
 const DIA = new Intl.DateTimeFormat('es-HN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
 const dia = (iso: string) => DIA.format(new Date(`${iso}T12:00:00Z`))
@@ -43,7 +44,8 @@ export function VistaTurnos({
   onHoras: (turnoId: string, fecha: string) => void
 }) {
   const turnos = estado.turnos.filter((t) => t.estacion_id === estacion.id)
-  const regla = puedeRegistrar(estacion, yo)
+  const modoAcceso = useModoAcceso()
+  const regla = puedeRegistrar(estacion, yo, modoAcceso)
   const [abierto, setAbierto] = useState<string | null>(turnos.length === 1 ? turnos[0].id : null)
   const [todo, setTodo] = useState(false)
   const material = (id: string): Material | undefined => estado.materiales.find((m) => m.id === id)

@@ -20,6 +20,7 @@ import { copiaBorrador, restaurarBorrador, type Borrador } from '@/lib/fertirrie
 import { avisarFallido, avisarIniciado } from '@/lib/fertirriego/guardadoFondo'
 import { nuevoId } from '@/lib/fertirriego/operaciones'
 import { aEntradaLocal, hoyIso } from '@/lib/fechas/zona'
+import { useModoAcceso, type ModoRegistro } from '@/lib/campo/modoAcceso'
 
 /** «hoy a las 10:32» o «el 11/11 a las 18:05» (hora de Honduras). */
 function horaBorrador(iso: string): string {
@@ -39,7 +40,17 @@ const NOMBRE_PERMISO: Record<string, string> = {
 
 export type ContextoRegistro = { ubicacion: Ubicacion | null; enNombreDe: string | null; ejecutor: string }
 
-export function puedeRegistrar(estacion: Estacion, yo: Persona): { si: boolean; porOtro: boolean; motivo: string | null } {
+export function puedeRegistrar(
+  estacion: Estacion,
+  yo: Persona,
+  modo?: ModoRegistro
+): { si: boolean; porOtro: boolean; motivo: string | null } {
+  // sql/169: módulo «por zona del rol»: basta el permiso (la base pide el mismo y el alcance), sin custodia
+  if (modo?.porZona) {
+    return (modo.permitido ?? estacion.permisos.aplicar)
+      ? { si: true, porOtro: false, motivo: null }
+      : { si: false, porOtro: false, motivo: 'Tu rol no tiene permiso para registrar aquí. Se configura en Permisos.' }
+  }
   if (estacion.custodio_id === yo.id && estacion.custodia_estado !== 'EN_ENTREGA') return { si: true, porOtro: false, motivo: null }
   if (estacion.permisos.en_nombre_de) return { si: true, porOtro: true, motivo: null }
   if (!estacion.custodio_id) {
@@ -112,13 +123,14 @@ export function MarcoRegistro({
   children: React.ReactNode
   textoGuardar?: string
 }) {
+  const modoAcceso = useModoAcceso()
   const regla = permisoHistorico
     ? { si: true, porOtro: false, motivo: null }
     : sinCustodia
     ? estacion.permisos[permiso]
       ? { si: true, porOtro: false, motivo: null }
       : { si: false, porOtro: false, motivo: `Tu rol no tiene «${NOMBRE_PERMISO[permiso]}» en esta estación.` }
-    : puedeRegistrar(estacion, yo)
+    : puedeRegistrar(estacion, yo, modoAcceso)
   const [porQuien, setPorQuien] = useState<string>(regla.porOtro ? (estacion.custodio_id ?? '') : yo.id)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)

@@ -34,6 +34,8 @@ export type AccionDePantalla = {
   escribe: boolean
   /** 159: abre la pantalla por sí sola (p. ej. «Ver registros»), sin «Ver». */
   abreSola?: boolean
+  /** 169: pestaña de la pantalla (se muestra aparte, «Pestañas»). */
+  pestana?: boolean
 }
 
 export type CambioCelda = { accion: string; config: ConfigPermiso }
@@ -226,9 +228,16 @@ export function TarjetaPermisosPantalla({
         </div>
       )}
 
-      {/* ---- Las acciones ---- */}
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {acciones.map((a) => {
+      {/* ---- Las acciones y, aparte, las pestañas (169) ---- */}
+      {[
+        { clave: 'acciones', titulo: null as string | null, lista: acciones.filter((a) => !a.pestana) },
+        { clave: 'pestanas', titulo: 'Pestañas', lista: acciones.filter((a) => a.pestana) },
+      ]
+        .filter((g) => g.lista.length > 0)
+        .map((g) => (
+      <div key={g.clave} className="mt-3 flex flex-wrap items-center gap-1.5" data-grupo-acciones={g.clave}>
+        {g.titulo && <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">{g.titulo}</span>}
+        {g.lista.map((a) => {
           const c = configDe(a.codigo)
           const propio = c.permitido && (mixto || c.alcance !== alcance)
           return (
@@ -246,7 +255,7 @@ export function TarjetaPermisosPantalla({
               }`}
             >
               {c.permitido && <IconCheck className="h-3 w-3" />}
-              {a.nombre}
+              {a.pestana ? a.nombre.replace(/^Pestaña /, '') : a.nombre}
               {propio && (
                 <span className="rounded bg-white/70 px-1 text-[10px]">{nombreAlcance(c.alcance, etiquetasAlcance)}</span>
               )}
@@ -254,6 +263,7 @@ export function TarjetaPermisosPantalla({
           )
         })}
       </div>
+        ))}
 
       {/* ---- Comparación ---- */}
       {comparacion && (
