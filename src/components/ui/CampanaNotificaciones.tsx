@@ -79,15 +79,27 @@ export function CampanaNotificaciones({ compacta = false }: { compacta?: boolean
       // Mínimo 2 min, nunca con la pestaña oculta ni sin red, y sin reintento inmediato (lib/datos/frenos.ts)
       if (!sondeo(Date.now(), document.visibilityState === 'visible', navigator.onLine !== false)) return
       try {
-        const { data } = await supabase.rpc('fn_notificaciones_pendientes')
-        if (typeof data === 'number') {
-          ultimoNumero = data
-          oyentes.forEach((f) => f(data))
+        // 165: avisos y alertas en UNA llamada; sin la 165 en la base, las dos de antes
+        let data: unknown = null
+        let nAlertas: unknown = null
+        const juntos = await supabase.rpc('fn_campana_conteos')
+        if (!juntos.error && juntos.data && typeof juntos.data === 'object') {
+          const c = juntos.data as { notificaciones?: unknown; alertas?: unknown }
+          data = c.notificaciones
+          nAlertas = c.alertas
+        } else {
+          data = (await supabase.rpc('fn_notificaciones_pendientes')).data
+          nAlertas = (await supabase.rpc('fn_alertas_no_leidas')).data
         }
-        const { data: nAlertas } = await supabase.rpc('fn_alertas_no_leidas')
+        if (typeof data === 'number') {
+          const n = data
+          ultimoNumero = n
+          oyentes.forEach((f) => f(n))
+        }
         if (typeof nAlertas === 'number') {
-          ultimoAlertas = nAlertas
-          oyentesAlertas.forEach((f) => f(nAlertas))
+          const n = nAlertas
+          ultimoAlertas = n
+          oyentesAlertas.forEach((f) => f(n))
         }
       } catch {
         /* sin señal: se conserva el número anterior; el próximo intento es en 2 min como mínimo */
