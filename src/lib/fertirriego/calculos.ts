@@ -38,9 +38,12 @@ export function efectosDe(op: Operacion, estado: EstadoCampo, saldo: (est: strin
       return lineasDe(d).map((l) => ({ estacion_id: e, material_id: l.material_id, cantidad: num(l.cantidad), tipo: 'DEVOLUCION' }))
     }
     case 'aplicacion_lote':
-      // 143: siempre descuenta de la bodega de la estación, salvo el registro histórico (como lo hace la base)
+      // 163/166: descuenta de la bodega de la que salió cada producto (la suya o la del registro viejo); «llegó directo» y el histórico no
       if (d.historica === true) return []
-      return lineasDe(d).map((l) => ({ estacion_id: est, material_id: l.material_id, cantidad: -num(l.cantidad), tipo: 'APLICACION_LOTE' }))
+      return lineasDe(d)
+        .filter((l) => (l as { de_bodega?: unknown }).de_bodega !== false)
+        .map((l) => ({ estacion_id: String((l as { estacion_id?: unknown }).estacion_id ?? est), material_id: l.material_id, cantidad: -num(l.cantidad), tipo: 'APLICACION_LOTE' as TipoMovimiento }))
+        .filter((e) => e.estacion_id !== '')
     case 'devolucion_bodega':
       return lineasDe(d).map((l) => ({ estacion_id: est, material_id: l.material_id, cantidad: -num(l.cantidad), tipo: 'DEVOLUCION_BODEGA' }))
     case 'diesel_recibir': {

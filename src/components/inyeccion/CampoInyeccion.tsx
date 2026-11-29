@@ -1,10 +1,11 @@
 'use client'
 
 /**
- * Inyección / Drench / Aseguramiento de calidad por lote (Campo). Funciona sin señal igual que Fertirriego (misma cola,
- * misma custodia, misma bodega). Lo principal es REGISTRAR: tras elegir la estación sale arriba, grande, «Aplicar por
- * lote»; debajo, cuatro pestañas: «Historial» (lo registrado, la que abre), «Plan» (plan general por DDT, como en AGL) y
- * «Por lote» (qué le toca a cada lote) y «Bodega» (saldo de los productos de la estación). Solo se ve lo de las zonas de la persona. El cumplimiento y la tendencia son de AGL.
+ * Inyección / Drench / Aseguramiento de calidad por lote (Campo), POR ZONA (sql/166): se elige la ZONA y todo (lotes, plan,
+ * historial) es de esa zona. La estación solo se elige en cada producto cuando salió de una bodega (descuenta de esa).
+ * Funciona sin señal igual que Fertirriego (misma cola, misma bodega). Arriba, grande, «Aplicar por lote»; debajo, cuatro
+ * pestañas: «Historial» (la que abre), «Plan» (por DDT, con filtros rápidos), «Por lote» y «Bodega» (saldo de una estación
+ * de la zona). Solo se ve lo de las zonas de la persona. El cumplimiento y la tendencia son de AGL.
  * El estado de la conexión y los envíos están en el encabezado de toda la app.
  */
 
@@ -12,17 +13,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
 import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
 import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
-import { FiltroEstaciones } from '@/components/campo/FiltroEstaciones'
 import { useEstacionElegida } from '@/lib/campo/estacionElegida'
 import { RegistroServiceWorker } from '@/components/fertirriego/RegistroServiceWorker'
 import { CLAVE_BODEGA_GENERAL, type BodegaGeneral } from '@/lib/fertirriego/bodegaGeneral'
-import { conCustodiaLocal, saldosLocales } from '@/lib/fertirriego/calculos'
+import { saldosLocales } from '@/lib/fertirriego/calculos'
 import { nombrePersona } from '@/lib/fertirriego/bitacora'
 import { EVENTO_GUARDADO_FALLIDO, type GuardadoFallido } from '@/lib/fertirriego/guardadoFondo'
 import { useCampo } from '@/lib/fertirriego/useCampo'
 import { EncabezadoEnvios } from '@/components/fertirriego/EncabezadoEnvios'
 import type { Operacion } from '@/lib/fertirriego/tipos'
 import { useInyeccion } from '@/lib/inyeccion/useInyeccion'
+import { estacionPorDefecto, estacionesDeZona, marcoDeZona, planDeZona, zonaInicial, zonasDisponibles, type EstacionInyeccion } from '@/lib/inyeccion/zona'
+import { useZonaInyeccion } from '@/lib/inyeccion/zonaElegida'
 import { permisoHistoricoDe, useCampoExtras } from '@/lib/campo/useCampoExtras'
 import { AvisoModoPruebas } from '@/components/campo/AvisoModoPruebas'
 import { FichaProducto } from './FichaProducto'
@@ -45,34 +47,67 @@ const PESTANAS: [Pestana, string][] = [
   ['bodega', 'Bodega'],
 ]
 
+const chip = (activo: boolean) =>
+  `min-h-11 shrink-0 rounded-full px-4 text-sm font-bold ring-1 ring-inset transition-colors ${activo ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'}`
+
 export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
   const campo = useCampo(usuarioId)
   const iny = useInyeccion(usuarioId)
   // sql/140: permiso temporal de «Registro histórico» y «Eliminar por completo» (de Inyección)
   const extras = useCampoExtras(usuarioId, 'inyeccion')
   const { estado, cola } = campo
-  const { estacionId, elegirEstacion: setEstacionId, zona, elegirZona } = useEstacionElegida(usuarioId)
+  // La estación que usa en Campo: solo para proponer la zona al entrar y la estación de cada producto
+  const { estacionId, elegirEstacion } = useEstacionElegida(usuarioId)
+  const [zonaGuardada, elegirZona] = useZonaInyeccion(usuarioId)
   const [pestana, setPestana] = useState<Pestana>('historial')
   const [ventana, setVentana] = useState<{ lote?: string; categoria?: string } | null>(null)
   const [ficha, setFicha] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [fallo, setFallo] = useState<GuardadoFallido | null>(null)
+  const [bodegaElegida, setBodegaElegida] = useState('')
 
-  // Enlace profundo de una alerta (?pestana=&estacion=&registro=&fecha=): manda sobre la preferencia
+  // Estaciones (bodegas) de las zonas de la persona: las que bajó Inyección (166); si aún no, las de Fertirriego
+  const estacionesFert = useMemo(() => estado?.estaciones ?? [], [estado?.estaciones])
+  const estacionesIny = useMemo<EstacionInyeccion[]>(
+    () => iny.estado?.estaciones ?? estacionesFert.map((e) => ({ id: e.id, nombre: e.nombre, zona_id: e.zona_id, zona: e.zona })),
+    [iny.estado?.estaciones, estacionesFert]
+  )
+  const zonas = useMemo(() => zonasDisponibles(iny.estado?.lotes ?? [], estacionesIny), [iny.estado?.lotes, estacionesIny])
+  const zonaEstacion = estacionesIny.find((e) => e.id === estacionId)?.zona_id
+  const zona = zonaInicial(zonas, zonaGuardada, estacionId ? zonaEstacion : undefined)
+  const estacionesZona = useMemo(() => (zona ? estacionesDeZona(estacionesIny, zona.id) : []), [estacionesIny, zona])
+
+  // Enlace profundo de una alerta (?pestana=&estacion=&registro=&fecha=): la estación lleva a SU zona
   const alerta = useDestinoAlerta()
   const [preparado, setPreparado] = useState(false)
   const alListo = useCallback(() => setPreparado(true), [])
   const ponerPestana = useCallback((p: string) => setPestana(p as Pestana), [])
-
-  const estaciones = estado?.estaciones ?? []
-  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones, pestanasValidas: PESTANAS.map(([id]) => id), pestanaPorDefecto: pestanaPorDefectoIny, setEstacionId, setPestana: ponerPestana, alListo })
-  useResaltarDestino(alerta, { listo: preparado, ids: [alerta.destino.registro, alerta.destino.fecha] })
-  const estacionServidor = estaciones.find((e) => e.id === estacionId) ?? estaciones[0] ?? null
-  const estacion = useMemo(
-    () => (estacionServidor && estado ? conCustodiaLocal(estacionServidor, cola, estado.yo) : estacionServidor),
-    [estacionServidor, estado, cola]
+  const irAEstacion = useCallback(
+    (id: string) => {
+      elegirEstacion(id)
+      const z = estacionesIny.find((e) => e.id === id)
+      if (z) elegirZona(z.zona_id ?? '')
+    },
+    [elegirEstacion, elegirZona, estacionesIny]
   )
-  const saldos = useMemo(() => (estado && estacion ? saldosLocales(estado, cola, estacion.id) : new Map<string, number>()), [estado, cola, estacion])
+  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones: estacionesFert, pestanasValidas: PESTANAS.map(([id]) => id), pestanaPorDefecto: pestanaPorDefectoIny, setEstacionId: irAEstacion, setPestana: ponerPestana, alListo })
+  useResaltarDestino(alerta, { listo: preparado, ids: [alerta.destino.registro, alerta.destino.fecha] })
+
+  // Saldo por estación: si el teléfono tiene la estación en Fertirriego, con lo pendiente de enviar; si no, el del servidor
+  const saldoDe = useMemo(() => {
+    const cache = new Map<string, Map<string, number>>()
+    return (id: string): Map<string, number> => {
+      if (!id) return new Map()
+      const hit = cache.get(id)
+      if (hit) return hit
+      const m =
+        estado && estacionesFert.some((e) => e.id === id)
+          ? saldosLocales(estado, cola, id)
+          : new Map(Object.entries(estacionesIny.find((e) => e.id === id)?.saldos ?? {}).map(([k, v]) => [k, Number(v) || 0]))
+      cache.set(id, m)
+      return m
+    }
+  }, [estado, cola, estacionesFert, estacionesIny])
 
   // Bodega general: lo último que bajó la sincronización (solo se relee al terminar una sincronización)
   const [bodegaServidor, setBodegaServidor] = useState<BodegaGeneral | null>(null)
@@ -112,6 +147,16 @@ export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
   const nombreProducto = (id: string) => iny.estado?.materiales.find((m) => m.id === id)?.descripcion ?? estado?.materiales.find((m) => m.id === id)?.descripcion ?? 'un producto'
   const unidadProducto = (id: string) => iny.estado?.materiales.find((m) => m.id === id)?.unidad ?? estado?.materiales.find((m) => m.id === id)?.unidad ?? ''
   const puedeRegistrar = iny.estado?.permisos?.registrar ?? false
+  const puedeAnular = iny.estado?.permisos?.anular ?? false
+
+  // El plan de la zona (categorías activas): lo usan Plan y Por lote
+  const planZona = useMemo(
+    () =>
+      iny.estado && zona
+        ? planDeZona(iny.estado.plan, iny.estado.lotes ?? [], estacionesIny, zona.id, new Set(iny.estado.categorias.map((c) => c.clave)))
+        : [],
+    [iny.estado, zona, estacionesIny]
+  )
 
   /** «Corregir y reenviar» (Envíos): abre «Aplicar por lote» con el lote de ese envío. */
   function corregirEnvio(o: Operacion) {
@@ -123,9 +168,15 @@ export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
 
   if (campo.cargando && !estado) return <ListaEsqueleto filas={4} />
 
+  const marco = zona && estado ? marcoDeZona(zona, estado.yo, { registrar: puedeRegistrar, anular: puedeAnular }) : null
+  // Registro histórico: el permiso temporal de alguna estación de la zona (se registra con esa estación)
+  const historico = estacionesZona.map((e) => permisoHistoricoDe(extras, e.id)).find((p) => p !== null) ?? null
+  const bodega = estacionesZona.find((e) => e.id === bodegaElegida)?.id || estacionPorDefecto(estacionesZona, estacionId) || estacionesZona[0]?.id || ''
+  const estacionPrueba = estacionesZona.find((e) => e.nombre.startsWith('PRUEBA · '))?.nombre ?? ''
+
   return (
     <div className="campo-legible flex flex-col gap-3 pb-6">
-      <EncabezadoModulo titulo="Inyección" icono="gota" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
+      <EncabezadoModulo titulo="Inyección" icono="gota" subtitulo={zona ? zona.nombre : null} />
       <RegistroServiceWorker rutas={RUTAS_SW} />
 
       <EncabezadoEnvios campo={campo} onActualizar={iny.actualizar} actualizando={iny.cargando} onCorregir={corregirEnvio} />
@@ -138,7 +189,7 @@ export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
         </div>
       )}
       {fallo && (
-        <div role="alert" data-guardado-fallido className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-300">
+        <div role="alert" data-guardado-fallido className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-100">
           <p className="font-bold">No se pudo guardar «{fallo.formulario}» ({fallo.estacion}, {fallo.hora}).</p>
           <p className="mt-0.5 text-xs">Lo que escribiste quedó como borrador. Abre «Aplicar por lote» para continuarlo. Error: {fallo.error}</p>
           <button type="button" className="mt-2 min-h-11 text-xs font-semibold text-red-800 underline" onClick={() => setFallo(null)}>
@@ -148,15 +199,27 @@ export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
       )}
 
       {!estado || !iny.estado ? (
-        <Alerta tono="ambar">Abre esta pantalla una vez con señal para descargar tus estaciones y el plan. Después funciona sin señal.</Alerta>
-      ) : estaciones.length === 0 || !estacion ? (
-        <Alerta tono="ambar">No tienes estaciones asignadas. Pide a tu jefe que te asigne en Usuarios → Estaciones de riego.</Alerta>
+        <Alerta tono="ambar">Abre esta pantalla una vez con señal para descargar tus zonas y el plan. Después funciona sin señal.</Alerta>
+      ) : !zona || !marco ? (
+        <Alerta tono="ambar">No tienes zonas asignadas. Pide a tu jefe que te asigne una zona en Usuarios.</Alerta>
       ) : (
         <>
-          <FiltroEstaciones estaciones={estaciones} valor={estacion.id} onCambiar={setEstacionId} zona={zona} onZona={elegirZona} />
+          {zonas.length > 1 && (
+            <div className="flex items-center gap-2" data-selector-zona>
+              <span className="w-12 shrink-0 text-xs font-bold uppercase tracking-wide text-slate-500">Zona</span>
+              <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-1">
+                {zonas.map((z) => (
+                  <button key={z.id || 'sin'} type="button" aria-pressed={z.id === zona.id} onClick={() => elegirZona(z.id)} className={chip(z.id === zona.id)} data-zona-iny={z.nombre}>
+                    {z.id === zona.id ? '✓ ' : ''}
+                    {z.nombre}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <AvisoDestinoPerdido alerta={alerta} />
-          <AvisoModoPruebas estacionNombre={estacion.nombre} />
-          <span hidden data-estacion={estacion.nombre} />
+          <AvisoModoPruebas estacionNombre={estacionPrueba} />
+          <span hidden data-zona={zona.nombre} />
 
           {puedeRegistrar ? (
             <Boton className="min-h-14 w-full text-lg" onClick={() => setVentana({})} data-aplicar-por-lote>
@@ -186,9 +249,11 @@ export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
             <VistaHistorialInyeccion
               estado={iny.estado}
               cola={cola}
-              estacion={estacion}
+              estacion={marco}
+              zonaId={zona.id}
+              estacionesZona={estacionesZona}
               yo={estado.yo}
-              puedeAnular={iny.estado.permisos?.anular ?? false}
+              puedeAnular={puedeAnular}
               puedeEliminar={extras.eliminar_definitivo}
               nombreProducto={nombreProducto}
               unidadProducto={unidadProducto}
@@ -201,20 +266,37 @@ export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
               }}
             />
           )}
-          {pestana === 'plan' && <VistaPlanGeneral estado={iny.estado} cola={cola} estacionId={estacion.id} onFicha={setFicha} />}
+          {pestana === 'plan' && <VistaPlanGeneral estado={iny.estado} cola={cola} lineas={planZona} onFicha={setFicha} />}
           {pestana === 'lote' && (
             <VistaPorLote
               estado={iny.estado}
               cola={cola}
-              estacionId={estacion.id}
+              lineas={planZona}
               puedeRegistrar={puedeRegistrar}
               onAplicar={(lote, categoria) => setVentana({ lote, categoria })}
             />
           )}
 
-          {pestana === 'bodega' && (
-            <VistaBodegaInyeccion estacionId={estacion.id} campoEstado={estado} inyeccion={iny.estado} saldos={saldos} servidor={bodegaServidor} />
-          )}
+          {pestana === 'bodega' &&
+            (estacionesZona.length === 0 ? (
+              <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-600 ring-1 ring-inset ring-slate-200" data-bodega-sin-estaciones>
+                Esta zona no tiene estaciones.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {estacionesZona.length > 1 && (
+                  <div className="flex gap-1.5 overflow-x-auto pb-1" data-bodega-estaciones>
+                    {estacionesZona.map((e) => (
+                      <button key={e.id} type="button" aria-pressed={e.id === bodega} onClick={() => setBodegaElegida(e.id)} className={chip(e.id === bodega)} data-bodega-estacion={e.nombre}>
+                        {e.id === bodega ? '✓ ' : ''}
+                        {e.nombre}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <VistaBodegaInyeccion estacionId={bodega} campoEstado={estado} inyeccion={iny.estado} saldos={saldoDe(bodega)} servidor={bodegaServidor} />
+              </div>
+            ))}
 
           {ficha && iny.estado.materiales.find((m) => m.id === ficha) && (
             <FichaProducto producto={iny.estado.materiales.find((m) => m.id === ficha)!} onCerrar={() => setFicha(null)} />
@@ -223,12 +305,15 @@ export function CampoInyeccion({ usuarioId }: { usuarioId: string }) {
           {ventana && (
             <FormAplicacionLote
               inyeccion={iny.estado}
-              estacion={estacion}
+              zona={zona}
+              marco={marco}
+              estacionesZona={estacionesZona}
+              estacionPreferida={estacionId}
               yo={estado.yo}
-              saldos={saldos}
+              saldoDe={saldoDe}
               loteInicial={ventana.lote}
               categoriaInicial={ventana.categoria}
-              historico={permisoHistoricoDe(extras, estacion.id)}
+              historico={historico}
               materialesCampo={estado.materiales}
               registrar={campo.registrar}
               onCerrar={() => setVentana(null)}

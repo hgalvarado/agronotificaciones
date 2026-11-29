@@ -14,8 +14,9 @@ import { hoyIso } from '@/lib/fechas/zona'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import type { Operacion } from '@/lib/fertirriego/tipos'
 import { formatearFechaHora } from '@/lib/estados'
-import { lotesConPlan, objetivosDeLinea, planesAplicados, type EstadoInyeccion } from '@/lib/inyeccion/estado'
-import { lotesDelPlan, planDeEstacion, planDeLote, siguientePlanDeLote, type EstadoPlanLote } from '@/lib/inyeccion/planGeneral'
+import { lotesConPlanDe, objetivosDeLinea, planesAplicados, type EstadoInyeccion } from '@/lib/inyeccion/estado'
+import type { FilaPlanInyeccion } from '@/lib/inyeccion/aplicarLote'
+import { lotesDelPlan, planDeLote, siguientePlanDeLote, type EstadoPlanLote } from '@/lib/inyeccion/planGeneral'
 import { normLote, rotuloLote } from '@/lib/inyeccion/lotes'
 
 const fechaCorta = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('es-HN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : 'sin fecha')
@@ -31,23 +32,22 @@ const ETIQUETA: Record<EstadoPlanLote, { tono: 'verde' | 'rojo' | 'ambar' | 'gri
 export function VistaPorLote({
   estado,
   cola,
-  estacionId,
+  lineas,
   puedeRegistrar,
   onAplicar,
 }: {
   estado: EstadoInyeccion
   cola: Operacion[]
-  estacionId: string
+  /** sql/166: el plan de la zona elegida (categorías activas). */
+  lineas: FilaPlanInyeccion[]
   puedeRegistrar: boolean
   onAplicar: (lote: string, categoria: string) => void
 }) {
   const hoy = hoyIso()
-  const activas = useMemo(() => new Set(estado.categorias.map((c) => c.clave)), [estado.categorias])
-  const lineas = useMemo(() => planDeEstacion(estado.plan, estacionId, activas), [estado.plan, estacionId, activas])
   const hechos = useMemo(() => planesAplicados(lineas, estado.aplicaciones, cola), [lineas, estado.aplicaciones, cola])
   const lotes = useMemo(() => lotesDelPlan(lineas), [lineas])
   // El lote que se abre solo: el primero con algo pendiente (mismo orden que usa la pantalla principal)
-  const sugerido = useMemo(() => lotesConPlan(estado, cola, estacionId, hoy)[0]?.lote ?? lotes[0] ?? '', [estado, cola, estacionId, hoy, lotes])
+  const sugerido = useMemo(() => lotesConPlanDe(lineas, estado, cola, hoy)[0]?.lote ?? lotes[0] ?? '', [lineas, estado, cola, hoy, lotes])
   const [elegido, setElegido] = useState('')
   const lote = elegido && lotes.includes(elegido) ? elegido : sugerido
   const planes = useMemo(() => (lote ? planDeLote(lineas, lote, hechos, hoy) : []), [lineas, lote, hechos, hoy])
@@ -56,14 +56,14 @@ export function VistaPorLote({
   const unidad = (id: string) => estado.materiales.find((m) => m.id === id)?.unidad ?? ''
   const categoriaDe = (turno: string, ddt: number | null) => lineas.find((l) => l.turno_agl_id === turno && l.ddt === ddt)?.categoria_clave ?? ''
   const aplicaciones = useMemo(
-    () => estado.aplicaciones.filter((a) => a.estacion_id === estacionId && !a.anulado_at && normLote(a.lote) === normLote(lote)).sort((a, b) => b.fecha_hora.localeCompare(a.fecha_hora)),
-    [estado.aplicaciones, estacionId, lote]
+    () => estado.aplicaciones.filter((a) => !a.anulado_at && normLote(a.lote) === normLote(lote)).sort((a, b) => b.fecha_hora.localeCompare(a.fecha_hora)),
+    [estado.aplicaciones, lote]
   )
 
   if (lotes.length === 0) {
     return (
       <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500 ring-1 ring-inset ring-slate-200" data-por-lote-vacio>
-        Esta estación no tiene lotes con plan de inyección en tus zonas.
+        Esta zona no tiene lotes con plan de inyección.
       </p>
     )
   }

@@ -9,11 +9,14 @@
 
 import { useMemo, useState } from 'react'
 import { BandaLateral, InsigniaSobria } from '@/components/ui/Banda'
-import { ChipsCategoria, puntoCategoria } from './ChipsCategoria'
+import { puntoCategoria } from './ChipsCategoria'
+import { FiltrosPlanRapidos } from './FiltrosPlanRapidos'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import { planesAplicados, type EstadoInyeccion } from '@/lib/inyeccion/estado'
 import { rotuloLote } from '@/lib/inyeccion/lotes'
-import { planDeEstacion, planGeneralPorDdt, type GrupoDdt } from '@/lib/inyeccion/planGeneral'
+import { planGeneralPorDdt, type GrupoDdt } from '@/lib/inyeccion/planGeneral'
+import type { FilaPlanInyeccion } from '@/lib/inyeccion/aplicarLote'
+import { SIN_FILTRO_PLAN, aplicarFiltroPlan, opcionesFiltroPlan, type FiltroPlan } from '@/lib/inyeccion/filtrosPlan'
 import type { Operacion } from '@/lib/fertirriego/tipos'
 
 const fechaCorta = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('es-HN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '')
@@ -21,30 +24,28 @@ const fechaCorta = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).t
 export function VistaPlanGeneral({
   estado,
   cola,
-  estacionId,
+  lineas,
   onFicha,
 }: {
   estado: EstadoInyeccion
   cola: Operacion[]
-  estacionId: string
+  /** sql/166: el plan de la zona elegida (categorías activas). */
+  lineas: FilaPlanInyeccion[]
   /** Abre la ficha técnica de un producto. */
   onFicha: (materialId: string) => void
 }) {
-  const [ciclo, setCiclo] = useState<string>('')   // '' = todos los ciclos
-  const todos = useMemo<GrupoDdt[]>(() => {
-    const activas = new Set(estado.categorias.map((c) => c.clave))
-    const plan = planDeEstacion(estado.plan, estacionId, activas)
-    return planGeneralPorDdt(plan, planesAplicados(plan, estado.aplicaciones, cola))
-  }, [estado, cola, estacionId])
-  const ciclos = useMemo(() => [...new Set(todos.map((g) => g.ciclo ?? ''))], [todos])
-  const grupos = useMemo(() => (ciclo ? todos.filter((g) => (g.ciclo ?? '') === ciclo) : todos), [todos, ciclo])
+  // Filtros rápidos (tipo, ciclo, variedad, DDT): vacío = todo
+  const [filtro, setFiltro] = useState<FiltroPlan>(SIN_FILTRO_PLAN)
+  const opciones = useMemo(() => opcionesFiltroPlan(lineas), [lineas])
+  const hechosZona = useMemo(() => planesAplicados(lineas, estado.aplicaciones, cola), [lineas, estado.aplicaciones, cola])
+  const grupos = useMemo<GrupoDdt[]>(() => planGeneralPorDdt(aplicarFiltroPlan(lineas, filtro), hechosZona), [lineas, filtro, hechosZona])
+  const ciclos = useMemo(() => [...new Set(grupos.map((g) => g.ciclo ?? ''))], [grupos])
   const claveDe = (g: GrupoDdt) => `${g.ciclo ?? ''}|${g.ddt}`
   const material = (id: string) => estado.materiales.find((m) => m.id === id)
   // Por defecto: con pocos grupos todos abiertos; con muchos, solo el primero que aún tiene lotes por aplicar
   const primero = grupos.findIndex((g) => !g.completo)
   const inicial = useMemo(() => new Set(grupos.filter((g, i) => grupos.length <= 3 || i === Math.max(primero, 0)).map((g) => `${g.ciclo ?? ''}|${g.ddt}`)), [grupos, primero])
   const [abiertos, setAbiertos] = useState<Set<string> | null>(null)
-  const [cats, setCats] = useState<string[]>([])
   const [productosAbiertos, setProductosAbiertos] = useState<Set<string>>(new Set())
   const alternarProducto = (k: string) =>
     setProductosAbiertos((p) => {
@@ -58,13 +59,12 @@ export function VistaPlanGeneral({
     for (const f of estado.plan) if (!m.has(f.material_id)) m.set(f.material_id, f.categoria_clave)
     return m
   }, [estado.plan])
-  const disponibles = useMemo(() => new Set(grupos.flatMap((g) => g.productos.map((p) => catDe.get(p.material_id))).filter((x): x is string => Boolean(x))), [grupos, catDe])
   const actual = abiertos ?? inicial
 
-  if (grupos.length === 0) {
+  if (lineas.length === 0) {
     return (
       <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500 ring-1 ring-inset ring-slate-200" data-plan-vacio>
-        Esta estación no tiene plan de inyección publicado para tus zonas.
+        Esta zona no tiene plan de inyección publicado.
       </p>
     )
   }
@@ -82,22 +82,11 @@ export function VistaPlanGeneral({
           {grupos.length} DDT · {actual.size} abierto(s)
         </span>
       </div>
-      <ChipsCategoria categorias={estado.categorias} elegidas={cats} onCambiar={setCats} disponibles={disponibles} />
-      {ciclos.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2" data-plan-ciclos>
-          {['', ...ciclos].map((c) => (
-            <button
-              key={c || 'todos'}
-              type="button"
-              onClick={() => setCiclo(c)}
-              aria-pressed={ciclo === c}
-              className={`min-h-11 rounded-full px-4 text-sm font-semibold ring-1 ring-inset ${ciclo === c ? 'bg-brand-600 text-white ring-brand-600' : 'text-slate-700 ring-slate-300'}`}
-              data-plan-ciclo={c || 'todos'}
-            >
-              {c === '' ? 'Todos los ciclos' : c || 'Sin ciclo'}
-            </button>
-          ))}
-        </div>
+      <FiltrosPlanRapidos opciones={opciones} valor={filtro} onCambiar={setFiltro} categorias={estado.categorias} />
+      {grupos.length === 0 && (
+        <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500 ring-1 ring-inset ring-slate-200" data-plan-filtro-vacio>
+          Nada con esos filtros.
+        </p>
       )}
       {grupos.map((g, i) => {
         const clave = claveDe(g)
@@ -132,7 +121,6 @@ export function VistaPlanGeneral({
             </summary>
             <div className="divide-y divide-slate-100 border-t border-slate-100">
               {g.productos
-                .filter((p) => cats.length === 0 || cats.includes(catDe.get(p.material_id) ?? ''))
                 .map((p) => ({ p, m: material(p.material_id) }))
                 .sort((a, b) => (a.m?.descripcion ?? a.m?.codigo ?? '').localeCompare(b.m?.descripcion ?? b.m?.codigo ?? '', 'es'))
                 .map(({ p, m }) => {
