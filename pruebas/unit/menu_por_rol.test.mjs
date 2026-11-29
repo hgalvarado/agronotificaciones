@@ -125,11 +125,11 @@ const CAMPO = [
     { tipo: 'pantalla', destino: 'fertirriego', etiqueta: 'Mi estación' },
     { tipo: 'pantalla', destino: 'tickets' },
   ] },
-  { tipo: 'pantalla', destino: 'labores', etiqueta: 'Plata' },
+  { tipo: 'pantalla', destino: 'plan_aps', etiqueta: 'Plata' },
 ]
 
 test('el menú no da acceso: lo que no puede abrir no sale; grupo vacío no sale', () => {
-  const r = armar([{ rol_id: 3, principal: true, disenado: true, nodos: CAMPO, inicio: 'labores', incluir_resto: false }], ['fertirriego:ver'])
+  const r = armar([{ rol_id: 3, principal: true, disenado: true, nodos: CAMPO, inicio: 'plan_aps', incluir_resto: false }], ['fertirriego:ver'])
   assert.deepEqual(limpio(r.entradas), [
     { href: '/fertirriego', pantalla: 'fertirriego', etiqueta: 'Campo', icono: 'gota',
       hijos: [{ href: '/fertirriego', pantalla: 'fertirriego', etiqueta: 'Mi estación', icono: 'gota' }] },
@@ -142,7 +142,7 @@ test('el menú no da acceso: lo que no puede abrir no sale; grupo vacío no sale
 test('etiquetas e íconos propios, inicio y destinos de Administración con acción', () => {
   const nodos = [...CAMPO, { tipo: 'pantalla', destino: 'admin_menu' }, { tipo: 'pantalla', destino: 'no_existe' }]
   const r = armar([{ rol_id: 3, principal: true, disenado: true, nodos, inicio: 'fertirriego', incluir_resto: false }],
-    ['fertirriego:ver', 'tickets:ver', 'labores:ver', 'permisos:disenar_menu'])
+    ['fertirriego:ver', 'tickets:ver', 'plan_aps:ver', 'permisos:disenar_menu'])
   assert.deepEqual(r.entradas.map((e) => e.etiqueta), ['Campo', 'Plata', 'Menú por rol'])
   assert.deepEqual(r.entradas[0].hijos.map((h) => h.etiqueta), ['Mi estación', 'Tickets'])
   assert.equal(r.inicio, '/fertirriego')
