@@ -17,6 +17,7 @@ import {
   FILTROS_VACIOS, POR_PAGINA, POR_PAGINA_GRAFICAS, TOPE_PAGINAS_GRAFICAS, cambiosDeEdicion, filtrarLocal, nombreZona, paramsConsulta, unirPagina, validarEdicion,
   type FiltrosRegistros, type Registro,
 } from '@/lib/agrometricas/registrosPura'
+import { urlInforme } from '@/lib/agrometricas/informeRegistros'
 import { FiltrosRegistrosPanel } from './FiltrosRegistros'
 import { TarjetasRegistros } from './TarjetasRegistros'
 import { TablaRegistros } from './TablaRegistros'
@@ -224,7 +225,14 @@ export function RegistrosTemporada() {
             </button>
           ))}
         </div>
-        {vista !== 'resumen' && <Insignia tono="gris">{visibles.length} de {total} registros</Insignia>}
+        <div className="flex flex-wrap items-center gap-2">
+          {vista !== 'resumen' && <Insignia tono="gris">{visibles.length} de {total} registros</Insignia>}
+          {!esIC && (
+            <BotonLink href={urlInforme(filtros)} target="_blank" rel="noopener" variante="secundario" tamano="md" data-exportar-pdf>
+              Exportar PDF
+            </BotonLink>
+          )}
+        </div>
       </div>
 
       {vista === 'resumen' && vistaLista && <ResumenRegistros />}

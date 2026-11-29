@@ -14,7 +14,8 @@ const COLOR: Record<string, string> = {
   tensiometro_12_pm: 'stroke-amber-600', tensiometro_24_pm: 'stroke-amber-600',
   ce_agua: 'stroke-sky-600', ce_gotero: 'stroke-emerald-600', ce_extractor: 'stroke-violet-600',
   ph_agua: 'stroke-sky-600', ph_gotero: 'stroke-emerald-600', ph_extractor: 'stroke-violet-600',
-  cloro_cinta: 'stroke-teal-600', horas_riego: 'stroke-slate-600', pct_fertilizacion: 'stroke-lime-600',
+  cloro_cinta: 'stroke-teal-600', ppm_cloro_campo: 'stroke-sky-600', ppm_cloro_cabezal: 'stroke-teal-600',
+  horas_riego: 'stroke-slate-600', horas_fertilizacion: 'stroke-violet-600', pct_fertilizacion: 'stroke-lime-600',
   ic_real: 'stroke-emerald-600', ic_plan: 'stroke-slate-500', hojas: 'stroke-sky-600',
 }
 const RELLENO: Record<string, string> = {

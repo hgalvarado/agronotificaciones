@@ -10,7 +10,20 @@ import { Alerta, Boton, Campo, Entrada, Insignia } from '@/components/ui/Primiti
 import { Modal } from '@/components/ui/Modal'
 import { createClient } from '@/lib/supabase/client'
 import { CAMPOS, SECCIONES, revisar, type Rango } from '@/lib/agrometricas/parametros'
-import { cambiosDeEdicion, nombreZona, quienRegistro, validarEdicion, valorNumero, type Registro } from '@/lib/agrometricas/registrosPura'
+import { cambiosDeEdicion, horaHonduras, nombreZona, quienRegistro, validarEdicion, valorNumero, type Registro } from '@/lib/agrometricas/registrosPura'
+
+/** Lo de Fertirriego › Horas del mismo turno y día (sql/126 y 168): [etiqueta, campo, unidad]. Solo lectura. */
+const DATOS_RIEGO: [string, string, string][] = [
+  ['Inicio del riego', 'hora_inicio', ''], ['Fin del riego', 'hora_fin', ''],
+  ['Horas de riego', 'horas_riego', ' h'], ['Horas de fertilización', 'horas_fertilizacion', ' h'],
+  ['% de fertilización', 'pct_fertilizacion', ' %'],
+  ['Cloro en cinta', 'ppm_cloro_campo', ' ppm'], ['Cloro en cabezal', 'ppm_cloro_cabezal', ' ppm'],
+]
+const valorRiego = (r: Registro, clave: string): string => {
+  if (clave === 'hora_inicio' || clave === 'hora_fin') return horaHonduras(r[clave])
+  const n = valorNumero(r, clave)
+  return n === null ? '' : String(n)
+}
 
 const texto = (v: unknown) => (v === null || v === undefined ? '' : String(v))
 const cuando = (iso: unknown) => {
@@ -114,16 +127,19 @@ export function DetalleRegistro({ registro, rangos, onCerrar, onGuardado, onPedi
           </section>
         ))}
 
-        {(valorNumero(registro, 'horas_riego') !== null || valorNumero(registro, 'pct_fertilizacion') !== null) && (
+        {DATOS_RIEGO.some(([, clave]) => valorRiego(registro, clave) !== '') && (
           <section className="flex flex-col gap-2" data-fertirriego>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Riego del día (Fertirriego)</h3>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {[['Horas de riego', 'horas_riego', ' h'], ['% de fertilización', 'pct_fertilizacion', ' %']].map(([etq, clave, u]) => (
-                <div key={clave} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-slate-100 px-3">
-                  <span className="text-sm text-slate-600">{etq}</span>
-                  <span className="text-sm font-semibold tabular-nums text-slate-900">{valorNumero(registro, clave) === null ? '—' : `${valorNumero(registro, clave)}${u}`}</span>
-                </div>
-              ))}
+              {DATOS_RIEGO.map(([etq, clave, u]) => {
+                const v = valorRiego(registro, clave)
+                return (
+                  <div key={clave} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-slate-100 px-3" data-riego={clave}>
+                    <span className="text-sm text-slate-600">{etq}</span>
+                    <span className="text-sm font-semibold tabular-nums text-slate-900">{v === '' ? '—' : `${v}${u}`}</span>
+                  </div>
+                )
+              })}
             </div>
             <p className="text-xs text-slate-500">Se corrigen en Fertirriego › Horas.</p>
           </section>
