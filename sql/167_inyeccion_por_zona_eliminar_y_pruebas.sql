@@ -102,7 +102,7 @@ select pg_temp.parchar('public.fn_campo_eliminar_documento(text, uuid, text)',
     $p$(v_aud, v_modulo, p_tipo, p_documento, v_est, (select nombre from public.estaciones_riego where id = v_est), null, v_cuando,$p$,
     $p$(v_aud, v_modulo, p_tipo, p_documento, v_est,
          coalesce((select nombre from public.estaciones_riego where id = v_est),
-                  (select 'Zona ' || zz.nombre from public.zonas zz where zz.id = v_zona)) /* 167:audit-est */, null, v_cuando,$p$,
+                  (select zz.nombre from public.zonas zz where zz.id = v_zona)) /* 167:audit-est */, null, v_cuando,$p$,
     '167:audit-est');
 
 select pg_temp.parchar('public.fn_campo_eliminar_documento(text, uuid, text)',
@@ -112,7 +112,7 @@ select pg_temp.parchar('public.fn_campo_eliminar_documento(text, uuid, text)',
 
 select pg_temp.parchar('public.fn_campo_eliminar_listar(text, uuid, text, date, date, integer)',
     $p$a.id as documento_id, a.estacion_id, e.nombre as estacion,$p$,
-    $p$a.id as documento_id, a.estacion_id, coalesce(e.nombre, 'Zona ' || zz.nombre) as estacion, /* 167:listar-est */$p$,
+    $p$a.id as documento_id, a.estacion_id, coalesce(e.nombre, zz.nombre) as estacion, /* 167:listar-est */$p$,
     '167:listar-est');
 select pg_temp.parchar('public.fn_campo_eliminar_listar(text, uuid, text, date, date, integer)',
     $p$            from public.iny_aplicaciones a
@@ -234,3 +234,19 @@ select pg_temp.parchar('public.fn_iny_estado_campo(date)',
     '167:prueba-apl');
 
 notify pgrst, 'reload schema';
+
+-- 167 (corrección 2026-11-30): los nombres de zona ya empiezan con «Zona»; una base donde la 167 corrió con el prefijo
+-- «'Zona ' ||» lo pierde aquí (idempotente: solo actúa si el texto viejo sigue en la función).
+do $$
+declare
+    f text;
+    v text;
+begin
+    foreach f in array array['public.fn_campo_eliminar_documento(text, uuid, text)',
+                             'public.fn_campo_eliminar_listar(text, uuid, text, date, date, integer)'] loop
+        v := pg_get_functiondef(f::regprocedure);
+        if position($q$'Zona ' || zz.nombre$q$ in v) > 0 then
+            execute replace(v, $q$'Zona ' || zz.nombre$q$, 'zz.nombre');
+        end if;
+    end loop;
+end $$;
