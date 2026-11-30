@@ -216,7 +216,7 @@ create temp table cf as select fn_fert_correcciones_confirmar((select jsonb_agg(
 select pg_temp.ok((select jsonb_array_length(r->'rechazadas') = 0 from cf)
               and not exists (select 1 from fert_correcciones where bajado_at is null), 'AGL confirma: ya no salen como pendientes');
 select pg_temp.ok((select jsonb_array_length(fn_fert_exportar(0, 5000)->'correcciones')) = 0, 'confirmadas: la exportación no las repite');
-select pg_temp.ok((select jsonb_array_length(fn_fert_correcciones_confirmar('[{"id":"' || (select id from fert_correcciones limit 1) || '","huella":"mala"}]')->'rechazadas')) = 1,
+select pg_temp.ok((select jsonb_array_length(fn_fert_correcciones_confirmar(('[{"id":"' || (select id from fert_correcciones limit 1) || '","huella":"mala"}]')::jsonb)->'rechazadas')) = 1,
                   'huella que no coincide: rechazada');
 
 rollback;

@@ -94,7 +94,7 @@ comment on table public.fert_correcciones is
 alter table public.fert_correcciones enable row level security;
 drop policy if exists fert_correcciones_leer on public.fert_correcciones;
 create policy fert_correcciones_leer on public.fert_correcciones for select to authenticated
-    using (public.fn_es_admin() or (not silenciosa and public._fert_puede_base(estacion_id, 'ver')));
+    using (public.fn_es_admin() or (not silenciosa and public.fn_fert_puede(estacion_id, 'ver')));
 revoke insert, update, delete on public.fert_correcciones from anon, authenticated;
 grant select on public.fert_correcciones to authenticated;
 
