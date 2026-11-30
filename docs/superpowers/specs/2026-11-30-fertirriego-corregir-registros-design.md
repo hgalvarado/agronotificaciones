@@ -35,6 +35,28 @@ y purgado de Supabase (retención 30 días).
 - La exportación a AGL agrega la clave `correcciones`; AGL la baja con huella sha256 como el resto y la purga sigue igual.
 - AGL ya trata anulados + nuevo como hoy; con `correcciones` muestra el enlace original → corregido.
 
+## Corrección silenciosa del administrador (cambio del usuario, 2026-11-30)
+- Si corrige el **administrador** (`public.fn_es_admin()`, nunca nombres de rol) la corrección es **silenciosa**: sin
+  insignia «Corregido», el original anulado y su anulación NO se ven en Bitácora, historiales ni kardex de la app (como si
+  siempre hubiera sido el corregido; el saldo no cambia porque original + anulación suman cero), sin antes → después y
+  sin contar en los «anulados» visibles.
+- Si corrige cualquier otra persona con `corregir`: queda la huella visible (insignia, original anulado con «Reemplazado
+  por una corrección de …», detalle antes → después).
+- Siempre se guarda la fila en `fert_correcciones` con `silenciosa boolean`. Es un rastro técnico: ninguna pantalla de
+  AgroNoti la pinta (la RLS solo deja ver las silenciosas al administrador). Se exporta a AGL con ese campo para que
+  AGL la oculte por omisión.
+- El teléfono recibe en `fn_fert_estado_campo` la clave `correcciones: {ocultos: [ids], visibles: [...]}`; el cliente
+  filtra con `ocultarCorregidos` (`src/lib/fertirriego/corregir.ts`).
+
+## Construido (sql/170)
+- Tipos: aplicación (también histórica), recepción (incluye envases y «solo envases»), conteo (con envases) y horas
+  (bitácora de riego: la fila se reemplaza; se puede cambiar día y turno y borrar datos). Relevo y traslado NO: son un
+  acuerdo entre dos personas con código/autorización y ya tienen su propio camino (anular diferencia, cancelar/rechazar).
+- La anulación del original lleva la fecha del original (así un conteo corregido recalcula bien su saldo del sistema).
+- Guardado solo en línea (`fn_fert_corregir`); sin señal: «Necesitas señal para corregir».
+- AGL confirma con `fn_fert_correcciones_confirmar([{id, huella}])`; lo confirmado hace >30 días cuyo original ya no
+  está se purga.
+
 ## Lo que decide quien construye
 Forma exacta de `antes/despues` (solo campos cambiados está bien), dónde va el botón en cada vista, cómo guarda AGL su
 capa (`data/fertirriego_campo/correcciones/` u otra carpeta ya existente, un archivo por mes), y la pantalla de lista.

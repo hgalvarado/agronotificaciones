@@ -6,6 +6,10 @@
 select set_config('request.jwt.claim.sub', '242d3401-cbc6-47b6-8272-91ce3533f24d', false);
 set client_min_messages = warning;
 
+-- 0) DEMO de «Corregir» (scripts/sembrar-demo-corregir.sql, sql/170): la fila de la corrección (lo demás es de la
+--    estación de prueba y se va en el paso 1; las correcciones también se borran solas con su estación)
+delete from fert_correcciones where documento_nuevo::text like 'd3a00000-0000-4000-8000-%';
+
 -- 1) estación de prueba y todo lo suyo (libro, saldos, Inyección, motor de práctica) + apaga el modo de pruebas.
 --    Solo si la ÚNICA estación de prueba es la DEMO (si hubiera otras pruebas del usuario no se tocan).
 do $$
