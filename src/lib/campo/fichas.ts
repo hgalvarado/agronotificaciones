@@ -55,12 +55,13 @@ const FICHAS: FichaConPantalla[] = [
   },
   {
     codigo: 'analisis_savia',
-    pantalla: 'agrometricas',
+    // sql/171: pantalla propia; quien solo ve resultados, registra o configura también entra
+    pantalla: 'agrometricas_analisis',
     nombre: 'Análisis de extractor y savia',
-    descripcion: 'Ca, K, Na, NO3, pH, CE y P. Próximamente.',
-    ruta: '',
+    descripcion: 'Ca, K, Na, NO3, pH, CE y P por turno: seguimiento, muestras y resultados.',
+    ruta: '/agrometricas/analisis',
     icono: 'gauge',
-    proximamente: true,
+    tambien: ['ver_resultados', 'registrar', 'configurar'],
   },
 ]
 

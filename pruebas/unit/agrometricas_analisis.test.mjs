@@ -2,7 +2,8 @@
 // Los mismos casos los usa AGL (pruebas/prueba_agrometricas_analisis.py).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rangoPara, evaluar, textoDesviacion, textoRango, ddtPlanDe, numeroDe, lunesDe, lecturaAgronomica } from '../../src/lib/agrometricas/analisisPuro.ts'
+import { rangoPara, evaluar, textoDesviacion, textoRango, ddtPlanDe, numeroDe, lunesDe, lecturaAgronomica,
+  agruparPorTurno, serieElemento, urlInformeAnalisis, filtrosDeUrlAnalisis, paramsListar, FILTROS_RESULTADOS_VACIOS } from '../../src/lib/agrometricas/analisisPuro.ts'
 
 const R = (tipo, elemento, ddt_desde, ddt_hasta, minimo, maximo) => ({ tipo, elemento, ddt_desde, ddt_hasta, minimo, maximo })
 const RANGOS = [
@@ -106,4 +107,31 @@ test('lecturaAgronomica: todo bien o sin referencia', () => {
   assert.deepEqual(lecturaAgronomica([{ ddt: 24, elemento: 'CA', estado: 'dentro', valor: 500 }]), ['Todo dentro de rango.'])
   assert.deepEqual(lecturaAgronomica([{ ddt: 24, elemento: 'CA', estado: 'sin_referencia', valor: 500 }]), ['Sin referencia para comparar.'])
   assert.deepEqual(lecturaAgronomica([]), [])
+})
+
+test('agruparPorTurno y serieElemento', () => {
+  const base = { tipo_nombre: 'Savia', temporada: 'T', ciclo: 'Ciclo 1', area_mz: 10, zona_id: 'z', zona: 'Zona 1', k: null, na: null, no3: null,
+    ph: null, ce: null, p: null, observacion: null, variedad: 'SK', variedades: ['SK'], lotes: [] }
+  const ms = [
+    { ...base, id: '2', tipo: 'SAVIA', turno_ciclo_id: 'a', turno: 'T1', fecha: '2026-11-20', ddt: 35, ca: 1200, creado_por_nombre: 'Ana' },
+    { ...base, id: '1', tipo: 'SAVIA', turno_ciclo_id: 'a', turno: 'T1', fecha: '2026-11-10', ddt: 25, ca: 500, creado_por_nombre: 'Ana' },
+    { ...base, id: '3', tipo: 'SAVIA', turno_ciclo_id: 'b', turno: 'T0', fecha: '2026-11-10', ddt: 25, ca: null, creado_por_nombre: 'Luis' },
+  ]
+  const g = agruparPorTurno(ms)
+  assert.deepEqual(g.map((x) => x.turno), ['T0', 'T1'])
+  assert.deepEqual(g[1].tipos[0].muestras.map((m) => m.ddt), [25, 35])
+  assert.deepEqual(g[1].responsables, ['Ana'])
+  const s = serieElemento(g[1].tipos[0].muestras, 'ca', 'CA', 'SAVIA', RANGOS)
+  assert.deepEqual(s.puntos.map((p) => [p.x, p.y, p.fuera]), [[25, 500, false], [35, 1200, true]])
+  assert.deepEqual(s.banda, [{ x: 25, min: 300, max: 900 }, { x: 35, min: 400, max: 1000 }])
+})
+
+test('filtros del informe: ida y vuelta por la dirección', () => {
+  const f = { ...FILTROS_RESULTADOS_VACIOS, temporada: ['Temporada 2026-2027'], turnos: ['a', 'b'], ddts: ['24', '35'] }
+  const url = urlInformeAnalisis(f)
+  const sp = {}
+  for (const [k, v] of new URLSearchParams(url.split('?')[1])) sp[k] = sp[k] ? [].concat(sp[k], v) : v
+  assert.deepEqual(filtrosDeUrlAnalisis(sp), f)
+  assert.deepEqual(paramsListar(f).ddts, [24, 35])
+  assert.equal(paramsListar(f).temporada, 'Temporada 2026-2027')
 })

@@ -143,3 +143,91 @@ export function lecturaAgronomica(serie: PuntoSerie[], nombres: Record<string, s
   else if (!frases.length && sinRef) frases.push('Sin referencia para comparar.')
   return frases
 }
+
+// ---------------------------------------------------------------- vista de resultados e informe
+
+/** Lo mínimo de una muestra que usan la vista y el informe (la forma de fn_agm_analisis_listar). */
+export interface MuestraVista {
+  id: string; tipo: string; tipo_nombre: string; turno_ciclo_id: string; turno: string; temporada: string; ciclo: string | null
+  area_mz: number | null; zona_id: string | null; zona: string | null; fecha: string; ddt: number | null
+  ca: number | null; k: number | null; na: number | null; no3: number | null; ph: number | null; ce: number | null; p: number | null
+  observacion: string | null; creado_por_nombre: string | null; variedad: string | null; variedades: string[]
+  lotes: { lote: string; nombre: string | null; variedad: string | null }[]
+}
+export interface GrupoTipo<M extends MuestraVista = MuestraVista> { tipo: string; tipo_nombre: string; muestras: M[] }
+export interface GrupoTurno<M extends MuestraVista = MuestraVista> {
+  turno_ciclo_id: string; turno: string; temporada: string; ciclo: string | null; zona: string | null; area_mz: number | null
+  variedades: string[]; lotes: MuestraVista['lotes']; responsables: string[]; tipos: GrupoTipo<M>[]
+}
+
+/** Agrupa por turno (orden por zona y turno) y dentro por tipo; muestras por DDT y fecha. */
+export function agruparPorTurno<M extends MuestraVista>(muestras: M[]): GrupoTurno<M>[] {
+  const mapa = new Map<string, GrupoTurno<M>>()
+  for (const m of muestras) {
+    let g = mapa.get(m.turno_ciclo_id)
+    if (!g) {
+      g = { turno_ciclo_id: m.turno_ciclo_id, turno: m.turno, temporada: m.temporada, ciclo: m.ciclo, zona: m.zona, area_mz: m.area_mz,
+        variedades: m.variedades ?? [], lotes: m.lotes ?? [], responsables: [], tipos: [] }
+      mapa.set(m.turno_ciclo_id, g)
+    }
+    if (m.creado_por_nombre && !g.responsables.includes(m.creado_por_nombre)) g.responsables.push(m.creado_por_nombre)
+    let t = g.tipos.find((x) => x.tipo === m.tipo)
+    if (!t) { t = { tipo: m.tipo, tipo_nombre: m.tipo_nombre, muestras: [] }; g.tipos.push(t) }
+    t.muestras.push(m)
+  }
+  const grupos = [...mapa.values()]
+  for (const g of grupos) {
+    g.tipos.sort((a, b) => a.tipo_nombre.localeCompare(b.tipo_nombre))
+    for (const t of g.tipos) t.muestras.sort((a, b) => (a.ddt ?? 9999) - (b.ddt ?? 9999) || a.fecha.localeCompare(b.fecha))
+  }
+  return grupos.sort((a, b) => (a.zona ?? '').localeCompare(b.zona ?? '') || a.turno.localeCompare(b.turno))
+}
+
+/** Serie de un elemento para la gráfica (x = DDT) y la banda de referencia en esos mismos DDT (solo con mínimo y máximo). */
+export function serieElemento(muestras: MuestraVista[], columna: string, codigo: string, tipo: string, rangos: Rango[]) {
+  const puntos: { x: number; y: number; fecha: string; fuera: boolean }[] = []
+  const banda: { x: number; min: number; max: number }[] = []
+  for (const m of muestras) {
+    const y = (m as unknown as Record<string, number | null>)[columna]
+    if (m.ddt === null || y === null || y === undefined) continue
+    const r = rangoPara(rangos, tipo, codigo, m.ddt)
+    const e = evaluar(Number(y), r)
+    puntos.push({ x: m.ddt, y: Number(y), fecha: m.fecha, fuera: e.estado === 'alto' || e.estado === 'bajo' })
+    if (r && r.minimo !== null && r.maximo !== null && !banda.some((b) => b.x === m.ddt)) banda.push({ x: m.ddt, min: Number(r.minimo), max: Number(r.maximo) })
+  }
+  return { puntos, banda }
+}
+
+/** Filtros de Resultados (todos listas: vacío = todos). Se pasan al informe por la dirección. */
+export interface FiltrosResultados { temporada: string[]; zonas: string[]; turnos: string[]; ddts: string[]; variedades: string[]; tipos: string[] }
+export const FILTROS_RESULTADOS_VACIOS: FiltrosResultados = { temporada: [], zonas: [], turnos: [], ddts: [], variedades: [], tipos: [] }
+const CLAVES_FILTRO: (keyof FiltrosResultados)[] = ['temporada', 'zonas', 'turnos', 'ddts', 'variedades', 'tipos']
+
+/** Lo que se manda a fn_agm_analisis_listar. */
+export function paramsListar(f: FiltrosResultados, pagina = 0, limite = 1000): Record<string, unknown> {
+  const p: Record<string, unknown> = { pagina, limite, orden: 'asc' }
+  if (f.temporada.length === 1) p.temporada = f.temporada[0]
+  if (f.zonas.length) p.zonas = f.zonas
+  if (f.turnos.length) p.turnos = f.turnos
+  if (f.tipos.length) p.tipos = f.tipos
+  if (f.variedades.length) p.variedades = f.variedades
+  const ddts = f.ddts.map(Number).filter((n) => Number.isInteger(n))
+  if (ddts.length) p.ddts = ddts
+  return p
+}
+
+export function urlInformeAnalisis(f: FiltrosResultados): string {
+  const q = new URLSearchParams()
+  for (const k of CLAVES_FILTRO) for (const v of f[k]) q.append(k, v)
+  const s = q.toString()
+  return `/agrometricas/analisis/informe${s ? `?${s}` : ''}`
+}
+
+export function filtrosDeUrlAnalisis(sp: Record<string, string | string[] | undefined>): FiltrosResultados {
+  const f: FiltrosResultados = { ...FILTROS_RESULTADOS_VACIOS }
+  for (const k of CLAVES_FILTRO) {
+    const v = sp[k]
+    f[k] = (Array.isArray(v) ? v : v ? [v] : []).map((x) => x.trim()).filter(Boolean)
+  }
+  return f
+}
