@@ -133,8 +133,16 @@ export function FormRecepcion({
   // sql/152: si lo recibido pasa la capacidad de una solución, se pide confirmar (no se bloquea)
   const caps = useMemo(() => capacidadesDeEstacion(estado.capacidades, estacion.id), [estado.capacidades, estacion.id])
   const excesos = useMemo(
-    () => excedentesDeRecepcion(caps, saldos, lineas.map((l) => ({ material_id: l.material_id, cantidad: Number(String(l.cantidad).replace(',', '.')) || 0 }))),
-    [caps, saldos, lineas]
+    () => {
+      // sql/170 · Corregir: el saldo ya incluye la recepción original; se descuenta para no contarla dos veces
+      let base = saldos
+      if (correccion && inicial?.lineas?.length) {
+        base = new Map(saldos)
+        for (const l of inicial.lineas) base.set(l.material_id, (base.get(l.material_id) ?? 0) - (Number(String(l.cantidad).replace(',', '.')) || 0))
+      }
+      return excedentesDeRecepcion(caps, base, lineas.map((l) => ({ material_id: l.material_id, cantidad: Number(String(l.cantidad).replace(',', '.')) || 0 })))
+    },
+    [caps, saldos, lineas, correccion, inicial]
   )
   const firmaExceso = excesos.map((x) => `${x.material_id}:${x.exceso}`).join('|')
   const [excesoAceptado, setExcesoAceptado] = useState<string | null>(null)

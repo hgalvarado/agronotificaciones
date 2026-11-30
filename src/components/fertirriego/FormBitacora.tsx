@@ -127,7 +127,7 @@ export function FormBitacora({
         />
       )}
       {puedeCorregir && !corrigiendo && (
-        <Boton variante="secundario" onClick={() => setCorrigiendo(true)} data-corregir-horas>
+        <Boton variante="secundario" onClick={() => { setCorrigiendo(true); setEjecutor(actual?.ejecutor_id ?? ''); setEjecutor2(actual?.ejecutor2_id ?? '') }} data-corregir-horas>
           Corregir (día, turno o borrar datos)
         </Boton>
       )}
