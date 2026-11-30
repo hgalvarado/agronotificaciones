@@ -12,7 +12,9 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Modal } from '@/components/ui/Modal'
-import { Alerta, Boton } from '@/components/ui/Primitivos'
+import { Alerta, AreaTexto, Boton, Campo } from '@/components/ui/Primitivos'
+import { armarCorreccion, validarMotivo } from '@/lib/fertirriego/corregir'
+import { useCorreccion, type ContextoCorreccion } from './Correccion'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { obtenerUbicacion, type ResultadoUbicacion } from '@/lib/fertirriego/ubicacion'
 import type { Estacion, Operacion, Persona, Ubicacion } from '@/lib/fertirriego/tipos'
@@ -124,7 +126,14 @@ export function MarcoRegistro({
   textoGuardar?: string
 }) {
   const modoAcceso = useModoAcceso()
-  const regla = permisoHistorico
+  // sql/170 · «Corregir»: el mismo formulario, con motivo y permiso «Corregir» (sin custodia), guardado en línea
+  const correccion = useCorreccion()
+  const [motivoCorreccion, setMotivoCorreccion] = useState('')
+  const regla = correccion
+    ? estacion.permisos.corregir
+      ? { si: true, porOtro: false, motivo: null }
+      : { si: false, porOtro: false, motivo: 'Tu rol no tiene «Corregir» en esta estación.' }
+    : permisoHistorico
     ? { si: true, porOtro: false, motivo: null }
     : sinCustodia
     ? estacion.permisos[permiso]
@@ -167,6 +176,7 @@ export function MarcoRegistro({
     setError(null)
     if (!regla.si) return setError(regla.motivo)
     if (regla.porOtro && !porQuien) return setError('Elige a nombre de quién registras.')
+    if (correccion) return void corregir(correccion)
     setGuardando(true)
     try {
       // La ubicación es OPCIONAL: sin permiso o sin GPS se guarda igual (la base lo anota «sin ubicación»)
@@ -206,6 +216,30 @@ export function MarcoRegistro({
     }
   }
 
+  /** sql/170: arma el registro corregido y lo manda EN LÍNEA (una sola transacción en la base). */
+  async function corregir(c: ContextoCorreccion) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return setError('Necesitas señal para corregir.')
+    const sinMotivo = validarMotivo(motivoCorreccion)
+    if (sinMotivo) return setError(sinMotivo)
+    setGuardando(true)
+    try {
+      const u = await ubicacionAhora()
+      const ubicacion = u.tipo === 'ok' ? u.ubicacion : null
+      const r = await construir({ ubicacion, enNombreDe: null, ejecutor: c.ejecutor ?? yo.id })
+      if (typeof r === 'string') return setError(r)
+      const llamada = armarCorreccion(r, { tipo: c.tipo, documentoId: c.documentoId, motivo: motivoCorreccion, fijos: c.fijos, extra: c.extra })
+      if (typeof llamada === 'string') return setError(llamada)
+      await c.enviar(llamada)
+      borrador?.terminar()
+      onGuardado('Corregido.')
+      onCerrar()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo corregir.')
+    } finally {
+      setGuardando(false)
+    }
+  }
+
   async function terminarEnFondo(id: string, ops: Operacion[], copia: string | null) {
     try {
       const u = await ubicacionAhora()
@@ -228,7 +262,7 @@ export function MarcoRegistro({
     <Modal
       abierto
       onCerrar={onCerrar}
-      titulo={`${titulo} · ${estacion.nombre}`}
+      titulo={`${correccion ? 'Corregir · ' : ''}${titulo} · ${estacion.nombre}`}
       pie={
         soloLectura ? (
           <Boton className="w-full" onClick={onCerrar} data-listo-detalle>
@@ -270,7 +304,22 @@ export function MarcoRegistro({
           </div>
         )}
         {!soloLectura && !regla.si && <Alerta tono="ambar">{regla.motivo}</Alerta>}
-        {!soloLectura && regla.si && regla.porOtro && (
+        {correccion && (
+          <div className="flex flex-col gap-2" data-correccion>
+            <Alerta tono="azul">Se anula el original y se guarda este. Necesita señal.</Alerta>
+            <Campo etiqueta="Motivo de la corrección" requerido>
+              <AreaTexto
+                value={motivoCorreccion}
+                onChange={(e) => setMotivoCorreccion(e.target.value)}
+                rows={2}
+                maxLength={500}
+                placeholder="Ej. la dosis era 12, no 10"
+                data-motivo-correccion
+              />
+            </Campo>
+          </div>
+        )}
+        {!soloLectura && regla.si && regla.porOtro && !correccion && (
           <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-inset ring-amber-200">
             <p className="mb-1.5 text-xs font-semibold text-amber-800">
               Registras por otra persona (queda anotado que lo hiciste tú)

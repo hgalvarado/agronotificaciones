@@ -23,6 +23,8 @@ import { esTipoEliminable } from '@/lib/fertirriego/eliminar'
 import { DESTINOS_DEVOLUCION, SIN_DATO_ANTERIOR, esDocumentoAnulable, rotuloDevolucion, vistaDevolucion } from '@/lib/fertirriego/devolucionBodega'
 import { EditorLineas, leerLineas, type LineaEditable } from './EditorLineas'
 import { EliminarPorCompleto } from './EliminarPorCompleto'
+import { correccionDelNuevo, correccionDelOriginal, esCorregible } from '@/lib/fertirriego/corregir'
+import { DetalleCorreccion } from './Correccion'
 import { MarcoRegistro } from './MarcoRegistro'
 
 const NOMBRE_DOC: Record<string, string> = {
@@ -77,7 +79,10 @@ export function DetalleDocumento({
   onCerrar,
   onGuardado,
   onEliminado,
+  onCorregir,
 }: {
+  /** sql/170: abre el mismo formulario lleno para corregir (solo con «Corregir»). */
+  onCorregir?: () => void
   estado: EstadoCampo
   estacion: Estacion
   yo: Persona
@@ -147,6 +152,18 @@ export function DetalleDocumento({
         : []
 
   const puedeEliminar = Boolean(onEliminado) && Boolean(estacion.permisos.eliminar_definitivo) && esTipoEliminable(documentoTipo)
+  // sql/170: «Corregir» (mismo formulario lleno). Lo visible de una corrección hecha por otra persona (no administrador)
+  const puedeCorregir = Boolean(onCorregir) && Boolean(estacion.permisos.corregir) && esCorregible(documentoTipo) && !anulado && !dev && (Boolean(recepcion) || Boolean(aplicacion) || Boolean(conteo))
+  const corregido = correccionDelNuevo(estado, documentoId)
+  const reemplazado = anulado ? correccionDelOriginal(estado, documentoId) : null
+  const resolutor = {
+    material: (id: string) => material(id)?.descripcion ?? undefined,
+    persona: (id: string) => persona(id),
+    turno: (id: string) => turno(id),
+    chofer: (id: string) => estado.choferes.find((c) => c.id === id)?.nombre,
+    vehiculo: (id: string) => estado.vehiculos.find((v) => v.id === id)?.placa,
+    envase: (id: string) => envase(id),
+  }
   if (eliminando && onEliminado) {
     return <EliminarPorCompleto tipo={documentoTipo as never} documentoId={documentoId} descripcion={titulo} onCerrar={() => setEliminando(false)} onEliminado={onEliminado} />
   }
@@ -197,6 +214,12 @@ export function DetalleDocumento({
         {historica && (
           <p className="text-xs text-slate-500" data-detalle-historico>
             Registro histórico (registro inicial del proceso): no movió el inventario.
+          </p>
+        )}
+        {corregido && <DetalleCorreccion correccion={corregido} resolutor={resolutor} />}
+        {reemplazado && (
+          <p className="text-xs font-semibold text-sky-800" data-detalle-reemplazado>
+            Reemplazado por una corrección de {reemplazado.corregido_por_nombre ?? 'persona sin nombre'}.
           </p>
         )}
         {anulado && (
@@ -408,8 +431,13 @@ export function DetalleDocumento({
       </div>
 
       {/* ---- Acciones secundarias: sus campos aparecen solo al tocar una ---- */}
-      {modo === null && (puedeAnular || puedeDevolver || puedeEliminar) && (
+      {modo === null && (puedeAnular || puedeDevolver || puedeEliminar || puedeCorregir) && (
         <div className="flex flex-wrap gap-2" data-acciones-detalle>
+          {puedeCorregir && (
+            <Boton variante="secundario" className="flex-1" onClick={onCorregir} data-modo-corregir>
+              Corregir
+            </Boton>
+          )}
           {puedeDevolver && (
             <Boton variante="secundario" className="flex-1" onClick={() => setModo('devolver')} data-modo-devolver>
               Devolver sobrante

@@ -30,6 +30,7 @@ import type { Chofer, EnvaseTipo, EstadoCampo, Estacion, Operacion, Persona, Veh
 import { EditorLineas, leerLineas, SIN_LINEAS, useCrearProducto, type LineaEditable } from './EditorLineas'
 import { BloqueEnvases, SelectorChofer, SelectorVehiculo } from './ChoferVehiculo'
 import { MarcoRegistro } from './MarcoRegistro'
+import { useCorreccion } from './Correccion'
 
 /** Días de plan que se muestran como guía junto a cada producto. */
 const DIAS_PLAN = 7
@@ -59,10 +60,13 @@ export function FormRecepcion({
   saldosEnvases,
   choferesPendientes,
   vehiculosPendientes,
+  inicial,
   registrar,
   onCerrar,
   onGuardado,
 }: {
+  /** sql/170 · Corregir: el formulario lleno con la recepción original (dentro de ProveedorCorreccion). */
+  inicial?: DatosRecepcion
   estado: EstadoCampo
   estacion: Estacion
   yo: Persona
@@ -87,8 +91,9 @@ export function FormRecepcion({
     () => productosDelPlan(estado.plan, estado.turnos, estacion.id, hoyIso(), DIAS_PLAN),
     [estado.plan, estado.turnos, estacion.id]
   )
-  const borrador = useBorrador<DatosRecepcion>(claveBorrador('recepcion', yo.id, estacion.id))
-  const b = borrador.inicial
+  const correccion = useCorreccion()
+  const borrador = useBorrador<DatosRecepcion>(claveBorrador('recepcion', yo.id, estacion.id, correccion ? `corregir@${correccion.documentoId}` : ''))
+  const b = borrador.inicial ?? inicial
   const [fechaHora, setFechaHora] = useState(b?.fechaHora ?? aEntradaLocal(ahoraIso()))
   const [chofer, setChofer] = useState(b?.chofer ?? '')
   const [vehiculo, setVehiculo] = useState(b?.vehiculo ?? '')
@@ -128,8 +133,16 @@ export function FormRecepcion({
   // sql/152: si lo recibido pasa la capacidad de una solución, se pide confirmar (no se bloquea)
   const caps = useMemo(() => capacidadesDeEstacion(estado.capacidades, estacion.id), [estado.capacidades, estacion.id])
   const excesos = useMemo(
-    () => excedentesDeRecepcion(caps, saldos, lineas.map((l) => ({ material_id: l.material_id, cantidad: Number(String(l.cantidad).replace(',', '.')) || 0 }))),
-    [caps, saldos, lineas]
+    () => {
+      // sql/170 · Corregir: el saldo ya incluye la recepción original; se descuenta para no contarla dos veces
+      let base = saldos
+      if (correccion && inicial?.lineas?.length) {
+        base = new Map(saldos)
+        for (const l of inicial.lineas) base.set(l.material_id, (base.get(l.material_id) ?? 0) - (Number(String(l.cantidad).replace(',', '.')) || 0))
+      }
+      return excedentesDeRecepcion(caps, base, lineas.map((l) => ({ material_id: l.material_id, cantidad: Number(String(l.cantidad).replace(',', '.')) || 0 })))
+    },
+    [caps, saldos, lineas, correccion, inicial]
   )
   const firmaExceso = excesos.map((x) => `${x.material_id}:${x.exceso}`).join('|')
   const [excesoAceptado, setExcesoAceptado] = useState<string | null>(null)

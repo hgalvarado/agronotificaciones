@@ -18,6 +18,8 @@ export type PermisosEstacion = {
   eliminar_definitivo?: boolean
   /** sql/152: puede declarar el préstamo de tanque Vegetativa↔Generativa. */
   capacidad?: boolean
+  /** sql/170: «Corregir» cualquier registro de la estación (anula el original y guarda el corregido). */
+  corregir?: boolean
 }
 
 export type Persona = { id: string; nombre: string }
@@ -357,6 +359,8 @@ export type EstadoCampo = {
   devoluciones_bodega?: DevolucionBodega[]
   /** sql/152 (puede faltar si la base aún no tiene la 152): capacidad de almacenaje por estación y solución */
   capacidades?: import('./capacidad').CapacidadSolucion[]
+  /** sql/170: correcciones. `ocultos` = lo que el administrador corrigió en silencio (no se muestra). */
+  correcciones?: import('./corregir').CorreccionesEstado | null
 }
 
 export type TipoOperacion =
