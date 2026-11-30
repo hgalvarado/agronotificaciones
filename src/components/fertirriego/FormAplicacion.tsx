@@ -30,6 +30,7 @@ import { armarBitacora, horasCambiadas, horasDesde, type DatosHoras } from '@/li
 import { CamposHoras } from './CamposHoras'
 import { EditorLineas, leerLineas, useCrearProducto, type LineaEditable } from './EditorLineas'
 import { MarcoRegistro } from './MarcoRegistro'
+import { useCorreccion } from './Correccion'
 
 /** Cuántos DDT se muestran antes de «Ver más». */
 const DDT_VISIBLES = 6
@@ -60,10 +61,13 @@ export function FormAplicacion({
   fechaInicial,
   eleccionInicial,
   historico,
+  inicial,
   registrar,
   onCerrar,
   onGuardado,
 }: {
+  /** sql/170 · Corregir: el formulario lleno con la aplicación original (dentro de ProveedorCorreccion). */
+  inicial?: DatosAplicacion
   estado: EstadoCampo
   /** Lo pendiente de enviar (para saber qué DDT ya se aplicaron sin señal). */
   cola?: Operacion[]
@@ -85,11 +89,18 @@ export function FormAplicacion({
     () => estado.turnos.filter((t) => t.estacion_id === estacion.id).sort((a, b) => a.turno.localeCompare(b.turno, 'es', { numeric: true })),
     [estado.turnos, estacion.id]
   )
-  // Un borrador por turno y día cuando se abre desde uno (Por turno); si no, uno general de la estación
+  // Un borrador por turno y día cuando se abre desde uno (Por turno); si no, uno general de la estación.
+  // Al corregir (sql/170), uno propio de esa corrección
+  const correccion = useCorreccion()
   const borrador = useBorrador<DatosAplicacion>(
-    claveBorrador(historico ? 'aplicacion_historica' : 'aplicacion', yo.id, estacion.id, [turnoInicial, fechaInicial, eleccionInicial].filter(Boolean).join('@'))
+    claveBorrador(
+      historico ? 'aplicacion_historica' : 'aplicacion',
+      yo.id,
+      estacion.id,
+      correccion ? `corregir@${correccion.documentoId}` : [turnoInicial, fechaInicial, eleccionInicial].filter(Boolean).join('@')
+    )
   )
-  const b = borrador.inicial
+  const b = borrador.inicial ?? inicial
   const [turno, setTurno] = useState(b?.turno ?? turnoInicial ?? (turnos.length === 1 ? turnos[0].id : ''))
   const ultimoDia = historico ? ayerIso() : hoyIso()   // histórico: solo días pasados
   const [fecha, setFecha] = useState(b?.fecha ?? fechaInicial ?? ultimoDia)
@@ -103,7 +114,8 @@ export function FormAplicacion({
   const productos = useCrearProducto(estado.materiales, b?.productosNuevos, con99 && estacion.permisos.recibir)
   // Horas de riego en el mismo formulario (también en el histórico). La base pide «Aplicar» en la estación para la
   // bitácora (la misma regla del botón Horas): sin ese permiso la sección no se ofrece
-  const puedeHoras = estacion.permisos.aplicar
+  // Al corregir no se ofrecen las horas (se corrigen aparte)
+  const puedeHoras = estacion.permisos.aplicar && !correccion
   const [horasAbierto, setHorasAbierto] = useState(b?.horasAbierto ?? false)
   const [horasEditadas, setHorasEditadas] = useState<DatosHoras | null>(b?.horas ?? null)
   useAutoguardado(borrador, { turno, fecha, ejecutor2, editadas, eleccion: elegida, productosNuevos: productos.nuevos, horas: horasEditadas, horasAbierto })
@@ -132,7 +144,8 @@ export function FormAplicacion({
   const lineas = editadas ?? propuestas
 
   // Histórico: no se mira el inventario (no lo mueve)
-  const faltante = historico ? [] : lineas.filter((l) => l.material_id && Number(l.cantidad.replace(',', '.')) > (saldos.get(l.material_id) ?? 0))
+  // Al corregir tampoco: el saldo todavía incluye lo que descontó el original
+  const faltante = historico || correccion ? [] : lineas.filter((l) => l.material_id && Number(l.cantidad.replace(',', '.')) > (saldos.get(l.material_id) ?? 0))
   const firmaFaltante = faltante.map((l) => `${l.material_id}:${l.cantidad.trim()}`).join('|')
   const aceptaNegativo = faltante.length > 0 && aceptada === firmaFaltante
 
@@ -249,7 +262,7 @@ export function FormAplicacion({
         ]
       }}
     >
-      {historico && (
+      {historico && !correccion && (
         // Nota discreta y en línea (no flota ni tapa el formulario): una línea pequeña al inicio
         <p className="text-xs leading-snug text-slate-500" role="note" data-alerta-historico>
           Registro inicial del proceso: lo aplicado antes de usar el sistema; no mueve el inventario.{' '}

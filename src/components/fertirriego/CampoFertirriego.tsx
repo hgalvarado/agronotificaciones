@@ -58,6 +58,8 @@ import { PanelEstacion } from './PanelEstacion'
 import { RegistroServiceWorker } from './RegistroServiceWorker'
 import { VistaBitacora } from './VistaBitacora'
 import { VistaEnvios } from './VistaEnvios'
+import { CorregirRegistro } from './CorregirRegistro'
+import { correccionDeHoras } from '@/lib/fertirriego/corregir'
 import { VistaRelevos } from './VistaRelevos'
 import { VistaTraslados } from './VistaTraslados'
 import { VistaTurnos } from './VistaTurnos'
@@ -75,6 +77,7 @@ type Ventana =
   | { tipo: 'devolver_bodega' }
   | { tipo: 'horas'; turno: string; fecha: string }
   | { tipo: 'documento'; documentoTipo: string; documentoId: string }
+  | { tipo: 'corregir'; documentoTipo: string; documentoId: string }
   | { tipo: 'custodia' }
   | { tipo: 'prestamo'; estacionId: string }
   | { tipo: 'capacidad'; estacionId: string }
@@ -574,6 +577,9 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 turno={estado.turnos.find((t) => t.id === ventana.turno)!}
                 fecha={ventana.fecha}
                 actual={estado.bitacora_riego.find((b) => b.turno_ciclo_id === ventana.turno && b.fecha === ventana.fecha) ?? null}
+                turnos={estado.turnos.filter((t) => t.estacion_id === estacion.id)}
+                corregir={campo.corregir}
+                correccionVisible={correccionDeHoras(estado, ventana.turno, ventana.fecha)}
                 registrar={campo.registrar}
                 onCerrar={() => setVentana(null)}
                 onGuardado={guardado}
@@ -596,6 +602,25 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                   guardado(m)
                   void campo.sincronizarAhora()
                 }}
+                onCorregir={() => setVentana({ tipo: 'corregir', documentoTipo: ventana.documentoTipo, documentoId: ventana.documentoId })}
+              />
+            )}
+            {ventana?.tipo === 'corregir' && (
+              <CorregirRegistro
+                estado={estado}
+                estacion={estacion}
+                yo={estado.yo}
+                cola={cola}
+                saldos={saldos}
+                saldosEnvases={saldosEnvases}
+                choferesPendientes={choferesPendientes}
+                vehiculosPendientes={vehiculosPendientes}
+                documentoTipo={ventana.documentoTipo}
+                documentoId={ventana.documentoId}
+                corregir={campo.corregir}
+                registrar={campo.registrar}
+                onCerrar={() => setVentana(null)}
+                onGuardado={guardado}
               />
             )}
             {ventana?.tipo === 'anular_diferencia' && (

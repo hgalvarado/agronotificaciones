@@ -27,6 +27,7 @@ import {
   type TipoFila,
 } from '@/lib/fertirriego/bitacora'
 import { lineaRetiro, rotuloDevolucion, vistaDevolucion } from '@/lib/fertirriego/devolucionBodega'
+import { idsCorregidos } from '@/lib/fertirriego/corregir'
 import { ordenarPorClase } from '@/lib/fertirriego/productos'
 import type { EstadoCampo, Operacion } from '@/lib/fertirriego/tipos'
 import { colorBanda, familiaDe } from '@/lib/fertirriego/coloresMovimiento'
@@ -88,6 +89,8 @@ export function VistaBitacora({
       ]),
     [estado, cola, estacionId]
   )
+  // sql/170: registros corregidos por alguien que no es el administrador (lo del administrador no deja huella aquí)
+  const corregidos = useMemo(() => idsCorregidos(estado), [estado])
   const [origen, setOrigen] = useState<Origen>('todo')
   const f: FiltrosBitacora = { ...filtros, productos }
   const filas = filtrarBitacora(
@@ -457,6 +460,11 @@ export function VistaBitacora({
           {esHistorico && (
             <span className="mr-1 inline-block" data-insignia-historico>
               <Insignia tono="azul">Histórico</Insignia>
+            </span>
+          )}
+          {corregidos.has(x.documento_id) && (
+            <span className="mr-1 inline-block" data-insignia-corregido>
+              <Insignia tono="violeta">Corregido</Insignia>
             </span>
           )}
           {x.pendiente && <Insignia tono="ambar">por enviar</Insignia>}

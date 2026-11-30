@@ -17,6 +17,7 @@ import { creacionDeProducto, opcionesPorClase, useCrearProducto } from './Editor
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
 import type { EstadoCampo, Estacion, Operacion, Persona } from '@/lib/fertirriego/tipos'
 import { MarcoRegistro } from './MarcoRegistro'
+import { useCorreccion } from './Correccion'
 
 export function FormConteo({
   estado,
@@ -24,10 +25,13 @@ export function FormConteo({
   yo,
   saldos,
   saldosEnvases,
+  inicial,
   registrar,
   onCerrar,
   onGuardado,
 }: {
+  /** sql/170 · Corregir: el conteo original (dentro de ProveedorCorreccion). */
+  inicial?: { extra: string[]; contado: Record<string, string>; envases?: Record<string, string> }
   estado: EstadoCampo
   estacion: Estacion
   yo: Persona
@@ -46,15 +50,17 @@ export function FormConteo({
     return estado.materiales.filter((m) => ids.has(m.id))
   }, [estado, estacion.id, saldos])
 
+  const correccion = useCorreccion()
   const borrador = useBorrador<{
     extra: string[]
     contado: Record<string, string>
     envases?: Record<string, string>
     productosNuevos?: Operacion[]
-  }>(claveBorrador('conteo', yo.id, estacion.id))
-  const [extra, setExtra] = useState<string[]>(borrador.inicial?.extra ?? [])
-  const [contado, setContado] = useState<Record<string, string>>(borrador.inicial?.contado ?? {})
-  const [envases, setEnvases] = useState<Record<string, string>>(borrador.inicial?.envases ?? {})
+  }>(claveBorrador('conteo', yo.id, estacion.id, correccion ? `corregir@${correccion.documentoId}` : ''))
+  const ini = borrador.inicial ?? inicial
+  const [extra, setExtra] = useState<string[]>(ini?.extra ?? [])
+  const [contado, setContado] = useState<Record<string, string>>(ini?.contado ?? {})
+  const [envases, setEnvases] = useState<Record<string, string>>(ini?.envases ?? {})
   const productos = useCrearProducto(estado.materiales, borrador.inicial?.productosNuevos, con99 && estacion.permisos.recibir)
   useAutoguardado(borrador, { extra, contado, envases, productosNuevos: productos.nuevos })
   const lista = [...sugeridos, ...productos.materiales.filter((m) => extra.includes(m.id) && !sugeridos.some((s) => s.id === m.id))]

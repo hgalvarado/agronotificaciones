@@ -15,6 +15,7 @@ import { EVENTO_COLA_CAMBIO } from '@/lib/campo/eventos'
 import { esperaMs } from '@/lib/errores/cola'
 import { enviarLatido, registrarError } from '@/lib/errores/registrador'
 import { quitarDocumentoDelEstado } from './eliminar'
+import { ocultarCorregidos, type LlamadaCorregir } from './corregir'
 import { nuevoId } from './operaciones'
 import { sincronizar, type ModuloLiviano } from './sincronizador'
 import type { LlavePersona } from './codigo'
@@ -219,9 +220,30 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     await almacen.current?.guardarPreferencia(clave, valor)
   }, [])
 
+  /**
+   * sql/170 · «Corregir»: SIEMPRE en línea (la base anula y guarda en una sola transacción). Sin señal, avisa.
+   * Después se sincroniza para traer lo corregido (y, si fue el administrador, quitar el original de la vista).
+   */
+  const corregir = useCallback(
+    async (llamada: LlamadaCorregir) => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Necesitas señal para corregir.')
+      const { error: e } = await supabase.rpc('fn_fert_corregir', llamada)
+      if (e) {
+        if (/fetch|network|Failed/i.test(e.message)) throw new Error('Necesitas señal para corregir.')
+        throw new Error(e.message)
+      }
+      await sincronizarAhora()
+    },
+    [supabase, sincronizarAhora]
+  )
+
+  // sql/170: lo que el administrador corrigió en silencio no se muestra en ninguna vista (como si siempre fuera el corregido)
+  const estadoVisible = useMemo(() => (estado ? ocultarCorregidos(estado) : estado), [estado])
+
   return {
     supabase,
-    estado,
+    estado: estadoVisible,
+    corregir,
     cola,
     llaves,
     sincronizadoEn,

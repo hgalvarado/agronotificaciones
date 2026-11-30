@@ -15,6 +15,7 @@ import { crearOperacion } from '@/lib/fertirriego/operaciones'
 import type { Chofer, EnvaseTipo, EstadoCampo, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
 import { BloqueEnvases, SelectorChofer, SelectorVehiculo, type ValoresEnvases } from './ChoferVehiculo'
 import { MarcoRegistro } from './MarcoRegistro'
+import { useCorreccion } from './Correccion'
 
 type DatosEnvases = {
   fechaHora: string
@@ -35,10 +36,13 @@ export function FormEnvases({
   saldosEnvases,
   choferesPendientes,
   vehiculosPendientes,
+  inicial,
   registrar,
   onCerrar,
   onGuardado,
 }: {
+  /** sql/170 · Corregir: la recepción de solo envases original (dentro de ProveedorCorreccion). */
+  inicial?: Pick<DatosEnvases, 'fechaHora' | 'chofer' | 'vehiculo' | 'comentario' | 'envases'>
   estado: EstadoCampo
   estacion: Estacion
   yo: Persona
@@ -49,8 +53,9 @@ export function FormEnvases({
   onCerrar: () => void
   onGuardado: (m: string) => void
 }) {
-  const borrador = useBorrador<DatosEnvases>(claveBorrador('envases', yo.id, estacion.id))
-  const b = borrador.inicial
+  const correccion = useCorreccion()
+  const borrador = useBorrador<DatosEnvases>(claveBorrador('envases', yo.id, estacion.id, correccion ? `corregir@${correccion.documentoId}` : ''))
+  const b: Partial<DatosEnvases> | undefined = borrador.inicial ?? inicial
   const [fechaHora, setFechaHora] = useState(b?.fechaHora ?? aEntradaLocal(ahoraIso()))
   const [chofer, setChofer] = useState(b?.chofer ?? '')
   const [vehiculo, setVehiculo] = useState(b?.vehiculo ?? '')
