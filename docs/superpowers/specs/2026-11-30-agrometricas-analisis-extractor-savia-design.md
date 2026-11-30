@@ -63,6 +63,12 @@ antes, después); AGL lo baja, lo aplica a SU configuración y al publicar no pi
 - Importador: hoja «RegistroAnalisis» del Excel de AppSheet → formato nuevo (sin mín./máx.; turno enlazado como en
   `agrometricas_importar.py`, banderas si no enlaza). Temporada 2026-2027 se sube también a Supabase (como la 125).
 
+## Quién hace qué (aclaración del usuario 2026-11-30)
+- La ingeniera del laboratorio (y el usuario) ALIMENTAN el módulo: registran muestras y configuración.
+- Los demás SOLO VEN (Seguimiento, Resultados, informe). El usuario da a cada persona el alcance: **sus zonas** o
+  **todas** (casilla «Todas las zonas» que ya existe en Usuarios, `perfiles.todas_las_zonas`). Sin permiso de
+  registrar no aparece ningún botón de Guardar/Editar/Eliminar.
+
 ## No metas
 - Guardar mín./máx. en cada muestra. Gráficas fuera de la plataforma. Captura sin señal (la ingeniera registra con
   señal; si no hay, «Necesitas señal»). Fotos de laboratorio (se puede agregar después).
@@ -72,7 +78,8 @@ antes, después); AGL lo baja, lo aplica a SU configuración y al publicar no pi
   el lector propio del proyecto (`lib/manual/markdown.tsx`), sin librerías nuevas.
 - «Hecho» en Seguimiento = muestra del mismo tipo dentro de ±3 días del DDT plan.
 - Desviación en % respecto al límite más cercano; «sin referencia» si no hay rango para ese DDT.
-- Responsables en el informe = personas que registraron las muestras del turno.
+- Responsables en el informe = el encargado del turno que trae AGL (estacionero / jefe de zona); si no hay, la persona
+  del laboratorio que registró.
 - Informe por impresión del navegador (como Registros y el Reporte de Trasplante), no un PDF generado.
 
 ## Orden de construcción
