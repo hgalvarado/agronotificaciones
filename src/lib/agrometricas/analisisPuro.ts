@@ -1,0 +1,145 @@
+/**
+ * AgroMétricas › Análisis de extractor y savia: lógica pura (sin React ni red). La misma lógica vive en AGL
+ * (`backend/agrometricas_analisis_puro.py`) con los mismos casos de prueba.
+ *  - rangoPara: el tramo de referencia de un tipo × elemento para un DDT (si dos tramos se tocan, manda el de ddt_desde mayor).
+ *  - evaluar: dentro / bajo / alto (desviación en % respecto al límite más cercano, 1 decimal) / sin_referencia / no_medido.
+ *  - ddtPlanDe: los DDT programados de una variedad (los suyos o, si no tiene, los de '*').
+ *  - lecturaAgronomica: frases cortas por turno (fuera de rango, tendencia en las 3 últimas, N seguidas fuera).
+ */
+
+export interface Rango { tipo: string; elemento: string; ddt_desde: number; ddt_hasta: number; minimo: number | null; maximo: number | null }
+export interface DdtPlan { variedad: string; ddt: number }
+export type Estado = 'dentro' | 'bajo' | 'alto' | 'sin_referencia' | 'no_medido'
+export interface Evaluacion { estado: Estado; desviacionPct: number | null }
+export interface PuntoSerie { ddt: number; elemento: string; estado: string; valor: number | null }
+
+/** Elementos y la columna de la muestra que los guarda (catálogo fijo de la base). */
+export const ELEMENTOS: { codigo: string; columna: 'ca' | 'k' | 'na' | 'no3' | 'ph' | 'ce' | 'p'; nombre: string }[] = [
+  { codigo: 'CA', columna: 'ca', nombre: 'Ca' },
+  { codigo: 'K', columna: 'k', nombre: 'K' },
+  { codigo: 'NA', columna: 'na', nombre: 'Na' },
+  { codigo: 'NO3', columna: 'no3', nombre: 'NO3' },
+  { codigo: 'PH', columna: 'ph', nombre: 'pH' },
+  { codigo: 'CE', columna: 'ce', nombre: 'CE' },
+  { codigo: 'P', columna: 'p', nombre: 'P' },
+]
+
+const igual = (a: string | null | undefined, b: string | null | undefined) =>
+  (a ?? '').trim().toUpperCase() === (b ?? '').trim().toUpperCase()
+
+const redondear1 = (n: number) => Math.round(n * 10) / 10
+
+/** Tramo que aplica a ese DDT; con dos tramos que se tocan (0–30 y 30–61), el DDT 30 usa el de ddt_desde mayor. */
+export function rangoPara(rangos: Rango[], tipo: string, elemento: string, ddt: number | null | undefined): Rango | null {
+  if (ddt === null || ddt === undefined || !Number.isFinite(ddt)) return null
+  let mejor: Rango | null = null
+  for (const r of rangos) {
+    if (!igual(r.tipo, tipo) || !igual(r.elemento, elemento)) continue
+    if (ddt < Number(r.ddt_desde) || ddt > Number(r.ddt_hasta)) continue
+    if (!mejor || Number(r.ddt_desde) > Number(mejor.ddt_desde)) mejor = r
+  }
+  return mejor
+}
+
+/** Evalúa un valor contra su tramo. Vacío = «no medido»; sin tramo = «sin referencia» (nunca «fuera de rango»). */
+export function evaluar(valor: number | null | undefined, rango: Rango | null): Evaluacion {
+  if (valor === null || valor === undefined || !Number.isFinite(valor)) return { estado: 'no_medido', desviacionPct: null }
+  if (!rango) return { estado: 'sin_referencia', desviacionPct: null }
+  const min = rango.minimo === null || rango.minimo === undefined ? null : Number(rango.minimo)
+  const max = rango.maximo === null || rango.maximo === undefined ? null : Number(rango.maximo)
+  if (min !== null && valor < min) return { estado: 'bajo', desviacionPct: min === 0 ? null : redondear1(((valor - min) / min) * 100) }
+  if (max !== null && valor > max) return { estado: 'alto', desviacionPct: max === 0 ? null : redondear1(((valor - max) / max) * 100) }
+  return { estado: 'dentro', desviacionPct: null }
+}
+
+/** «dentro», «bajo −4,6 %», «alto +20,0 %», «sin referencia», «no medido». */
+export function textoDesviacion(e: Evaluacion): string {
+  if (e.estado === 'dentro') return 'dentro'
+  if (e.estado === 'sin_referencia') return 'sin referencia'
+  if (e.estado === 'no_medido') return 'no medido'
+  if (e.desviacionPct === null) return e.estado
+  const n = Math.abs(e.desviacionPct).toFixed(1).replace('.', ',')
+  return `${e.estado} ${e.desviacionPct < 0 ? '−' : '+'}${n} %`
+}
+
+/** «300–1000», «≥ 300», «≤ 7» o «—». */
+export function textoRango(r: Rango | null): string {
+  if (!r) return '—'
+  const f = (n: number) => String(Number(n)).replace('.', ',')
+  if (r.minimo !== null && r.maximo !== null) return `${f(r.minimo)}–${f(r.maximo)}`
+  if (r.minimo !== null) return `≥ ${f(r.minimo)}`
+  if (r.maximo !== null) return `≤ ${f(r.maximo)}`
+  return '—'
+}
+
+/** DDT programados de la variedad (sin distinguir mayúsculas); si no tiene plan propio, los de '*'. Ordenados, sin repetir. */
+export function ddtPlanDe(plan: DdtPlan[], variedad: string | null | undefined): number[] {
+  const propios = variedad ? plan.filter((p) => igual(p.variedad, variedad)) : []
+  const usar = propios.length ? propios : plan.filter((p) => p.variedad === '*')
+  return [...new Set(usar.map((p) => Number(p.ddt)))].sort((a, b) => a - b)
+}
+
+/** Número escrito con coma o punto; vacío → null; otra cosa → NaN (para avisar). */
+export function numeroDe(texto: string | null | undefined): number | null {
+  const t = (texto ?? '').trim()
+  if (!t) return null
+  if (!/^-?\d+([.,]\d+)?$/.test(t)) return NaN
+  return Number(t.replace(',', '.'))
+}
+
+/** Lunes (ISO, UTC-6 ya resuelto: recibe 'AAAA-MM-DD') de la semana de esa fecha. */
+export function lunesDe(iso: string): string {
+  const [a, m, d] = iso.split('-').map(Number)
+  const f = new Date(Date.UTC(a, m - 1, d))
+  const dia = (f.getUTCDay() + 6) % 7   // lunes = 0
+  f.setUTCDate(f.getUTCDate() - dia)
+  return f.toISOString().slice(0, 10)
+}
+
+const FUERA = new Set(['bajo', 'alto'])
+const lista = (ns: number[]) => (ns.length <= 1 ? String(ns[0]) : `${ns.slice(0, -1).join(', ')} y ${ns[ns.length - 1]}`)
+
+/**
+ * Lectura corta de un turno. `serie` = una fila por muestra × elemento (estado de `evaluar`). Frases:
+ *  - «Ca alto en DDT 28 y 35.» / «pH bajo en DDT 41.» (por elemento y sentido)
+ *  - «Ca: 3 muestras seguidas fuera de rango.» (racha al final, 2 o más)
+ *  - «K sube en las últimas 3 muestras.» / «baja» (3 últimas medidas, estrictamente)
+ *  - Sin nada que decir y con algo medido: «Todo dentro de rango.»
+ */
+export function lecturaAgronomica(serie: PuntoSerie[], nombres: Record<string, string> = {}): string[] {
+  const porElemento = new Map<string, PuntoSerie[]>()
+  for (const p of serie) {
+    const k = p.elemento.toUpperCase()
+    if (!porElemento.has(k)) porElemento.set(k, [])
+    porElemento.get(k)!.push(p)
+  }
+  const orden = [...porElemento.keys()].sort((a, b) => {
+    const ia = ELEMENTOS.findIndex((e) => e.codigo === a), ib = ELEMENTOS.findIndex((e) => e.codigo === b)
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b)
+  })
+  const frases: string[] = []
+  let medidos = 0
+  let sinRef = 0
+  for (const el of orden) {
+    const nombre = nombres[el] ?? ELEMENTOS.find((e) => e.codigo === el)?.nombre ?? el
+    const pts = porElemento.get(el)!.filter((p) => p.valor !== null && p.valor !== undefined && p.estado !== 'no_medido')
+      .sort((a, b) => a.ddt - b.ddt)
+    medidos += pts.filter((p) => p.estado === 'dentro').length
+    sinRef += pts.filter((p) => p.estado === 'sin_referencia').length
+    for (const sentido of ['alto', 'bajo'] as const) {
+      const ddts = pts.filter((p) => p.estado === sentido).map((p) => p.ddt)
+      if (ddts.length) frases.push(`${nombre} ${sentido} en DDT ${lista(ddts)}.`)
+    }
+    let racha = 0
+    for (let i = pts.length - 1; i >= 0 && FUERA.has(pts[i].estado); i--) racha++
+    if (racha >= 2) frases.push(`${nombre}: ${racha} muestras seguidas fuera de rango.`)
+    if (pts.length >= 3) {
+      const [a, b, c] = pts.slice(-3).map((p) => p.valor as number)
+      if (a < b && b < c) frases.push(`${nombre} sube en las últimas 3 muestras.`)
+      else if (a > b && b > c) frases.push(`${nombre} baja en las últimas 3 muestras.`)
+    }
+  }
+  if (!frases.length && medidos) frases.push('Todo dentro de rango.')
+  else if (!frases.length && sinRef) frases.push('Sin referencia para comparar.')
+  return frases
+}

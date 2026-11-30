@@ -1,0 +1,109 @@
+// Pruebas de src/lib/agrometricas/analisisPuro.ts. Correr: node --test pruebas/unit/agrometricas_analisis.test.mjs
+// Los mismos casos los usa AGL (pruebas/prueba_agrometricas_analisis.py).
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { rangoPara, evaluar, textoDesviacion, textoRango, ddtPlanDe, numeroDe, lunesDe, lecturaAgronomica } from '../../src/lib/agrometricas/analisisPuro.ts'
+
+const R = (tipo, elemento, ddt_desde, ddt_hasta, minimo, maximo) => ({ tipo, elemento, ddt_desde, ddt_hasta, minimo, maximo })
+const RANGOS = [
+  R('SAVIA', 'CA', 0, 30, 300, 900),
+  R('SAVIA', 'CA', 30, 61, 400, 1000),
+  R('SAVIA', 'PH', 0, 61, 6.5, 7),
+  R('SAVIA', 'K', 0, 61, 1500, null),
+]
+
+test('rangoPara: tramos que se tocan -> manda ddt_desde mayor', () => {
+  assert.equal(rangoPara(RANGOS, 'SAVIA', 'CA', 30).ddt_desde, 30)
+  assert.equal(rangoPara(RANGOS, 'SAVIA', 'CA', 29).ddt_desde, 0)
+  assert.equal(rangoPara(RANGOS, 'savia', 'ca', 61).minimo, 400)
+})
+
+test('rangoPara: sin tramo para el DDT, tipo o elemento -> null', () => {
+  assert.equal(rangoPara(RANGOS, 'SAVIA', 'CA', 62), null)
+  assert.equal(rangoPara(RANGOS, 'EXTRACTOR', 'CA', 20), null)
+  assert.equal(rangoPara(RANGOS, 'SAVIA', 'NA', 20), null)
+  assert.equal(rangoPara(RANGOS, 'SAVIA', 'CA', null), null)
+})
+
+test('evaluar: desviaciones exactas', () => {
+  const ca = evaluar(1200, R('SAVIA', 'CA', 0, 61, 300, 1000))
+  assert.deepEqual(ca, { estado: 'alto', desviacionPct: 20 })
+  assert.equal(textoDesviacion(ca), 'alto +20,0 %')
+  const ph = evaluar(6.2, R('SAVIA', 'PH', 0, 61, 6.5, 7))
+  assert.deepEqual(ph, { estado: 'bajo', desviacionPct: -4.6 })
+  assert.equal(textoDesviacion(ph), 'bajo −4,6 %')
+  assert.deepEqual(evaluar(6.8, R('SAVIA', 'PH', 0, 61, 6.5, 7)), { estado: 'dentro', desviacionPct: null })
+  assert.equal(evaluar(7, R('SAVIA', 'PH', 0, 61, 6.5, 7)).estado, 'dentro')   // el límite cuenta como dentro
+})
+
+test('evaluar: vacío = no medido; sin rango = sin referencia (nunca fuera de rango)', () => {
+  assert.equal(evaluar(null, RANGOS[0]).estado, 'no_medido')
+  assert.equal(evaluar(undefined, RANGOS[0]).estado, 'no_medido')
+  assert.equal(evaluar(5000, null).estado, 'sin_referencia')
+  assert.equal(textoDesviacion(evaluar(5000, null)), 'sin referencia')
+  assert.equal(textoDesviacion(evaluar(null, null)), 'no medido')
+})
+
+test('evaluar: solo mínimo', () => {
+  assert.equal(evaluar(9000, RANGOS[3]).estado, 'dentro')
+  assert.deepEqual(evaluar(1200, RANGOS[3]), { estado: 'bajo', desviacionPct: -20 })
+})
+
+test('textoRango', () => {
+  assert.equal(textoRango(R('S', 'PH', 0, 61, 6.5, 7)), '6,5–7')
+  assert.equal(textoRango(RANGOS[3]), '≥ 1500')
+  assert.equal(textoRango(null), '—')
+})
+
+test('ddtPlanDe: variedad propia o la de todas', () => {
+  const plan = [
+    ...[24, 29, 35].map((ddt) => ({ variedad: '*', ddt })),
+    { variedad: 'Sugar Kiss', ddt: 40 }, { variedad: 'Sugar Kiss', ddt: 28 }, { variedad: 'Sugar Kiss', ddt: 28 },
+  ]
+  assert.deepEqual(ddtPlanDe(plan, 'sugar kiss'), [28, 40])
+  assert.deepEqual(ddtPlanDe(plan, 'Gallicum'), [24, 29, 35])
+  assert.deepEqual(ddtPlanDe(plan, null), [24, 29, 35])
+})
+
+test('primera variedad del turno = la del primer lote por orden (la elige quien llama)', () => {
+  const lotes = [{ lote: 'B', orden: 2, variedad: 'Gallicum' }, { lote: 'A', orden: 1, variedad: 'Sugar Kiss' }]
+  const primera = lotes.slice().sort((a, b) => a.orden - b.orden)[0].variedad
+  assert.deepEqual(ddtPlanDe([{ variedad: '*', ddt: 24 }, { variedad: 'Sugar Kiss', ddt: 28 }], primera), [28])
+})
+
+test('numeroDe: coma o punto, vacío y basura', () => {
+  assert.equal(numeroDe('6,2'), 6.2)
+  assert.equal(numeroDe(' 1200 '), 1200)
+  assert.equal(numeroDe(''), null)
+  assert.ok(Number.isNaN(numeroDe('abc')))
+})
+
+test('lunesDe', () => {
+  assert.equal(lunesDe('2026-11-30'), '2026-11-30')   // lunes
+  assert.equal(lunesDe('2026-12-06'), '2026-11-30')   // domingo
+  assert.equal(lunesDe('2026-12-02'), '2026-11-30')
+})
+
+test('lecturaAgronomica: fuera de rango, racha y tendencia', () => {
+  const serie = [
+    { ddt: 24, elemento: 'CA', estado: 'dentro', valor: 800 },
+    { ddt: 29, elemento: 'CA', estado: 'alto', valor: 1100 },
+    { ddt: 35, elemento: 'CA', estado: 'alto', valor: 1200 },
+    { ddt: 24, elemento: 'K', estado: 'dentro', valor: 2000 },
+    { ddt: 29, elemento: 'K', estado: 'dentro', valor: 2500 },
+    { ddt: 35, elemento: 'K', estado: 'dentro', valor: 3000 },
+    { ddt: 35, elemento: 'PH', estado: 'no_medido', valor: null },
+  ]
+  assert.deepEqual(lecturaAgronomica(serie), [
+    'Ca alto en DDT 29 y 35.',
+    'Ca: 2 muestras seguidas fuera de rango.',
+    'Ca sube en las últimas 3 muestras.',
+    'K sube en las últimas 3 muestras.',
+  ])
+})
+
+test('lecturaAgronomica: todo bien o sin referencia', () => {
+  assert.deepEqual(lecturaAgronomica([{ ddt: 24, elemento: 'CA', estado: 'dentro', valor: 500 }]), ['Todo dentro de rango.'])
+  assert.deepEqual(lecturaAgronomica([{ ddt: 24, elemento: 'CA', estado: 'sin_referencia', valor: 500 }]), ['Sin referencia para comparar.'])
+  assert.deepEqual(lecturaAgronomica([]), [])
+})
