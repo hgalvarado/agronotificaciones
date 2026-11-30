@@ -1,8 +1,10 @@
 'use client'
 
 /**
- * Aplicar por lote (Inyección / Drench / Aseguramiento de calidad): la persona con la estación a cargo registra un
- * lote completo (o una parte: área editable) con sus productos. El producto se elige del catálogo. Cada producto dice si salió de la bodega de la estación (por defecto sí: descuenta; sin saldo, confirmar con la casilla roja) o llegó directo al lote (no descuenta, sql/163). Sin señal:
+ * Aplicar por lote (Inyección / Drench / Aseguramiento de calidad), POR ZONA (sql/166): zona (en la pantalla) → lote de esa
+ * zona → CICLO → TIPO de plan → fecha y área; la temporada es siempre la activa (no se elige). Cada producto dice si salió de
+ * una bodega y DE QUÉ ESTACIÓN de la zona (descuenta de esa) o si llegó directo (no descuenta).
+ * Se registra un lote completo (o una parte: área editable) con sus productos. El producto se elige del catálogo. Cada producto dice si salió de la bodega de la estación (por defecto sí: descuenta; sin saldo, confirmar con la casilla roja) o llegó directo al lote (no descuenta, sql/163). Sin señal:
  * se guarda en el teléfono y se envía solo (operación `aplicacion_lote`, sql/129).
  *
  * Sin plan también se puede registrar: queda «Sin plan» y la base lo anota (SIN_PLAN).
@@ -20,9 +22,11 @@ import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/b
 import { cantidad } from '@/lib/fertirriego/calculos'
 import { crearOperacion, nuevoId } from '@/lib/fertirriego/operaciones'
 import type { Estacion, Material, Operacion, Persona, PermisoHistorico } from '@/lib/fertirriego/tipos'
-import { areaDelLote, areaPropuesta, armarAplicacionLote, dosisPorMz, lineasDelPlan } from '@/lib/inyeccion/aplicarLote'
+import { ERR_SIN_ESTACION, areaDelLote, areaPropuesta, armarAplicacionLote, dosisPorMz, lineasDelPlan } from '@/lib/inyeccion/aplicarLote'
 import { textoDato, type EstadoInyeccion } from '@/lib/inyeccion/estado'
 import { loteCanonico, normLote, opcionesDeLotes, temporadaDeLote } from '@/lib/inyeccion/lotes'
+import { etiquetaCategoria } from '@/lib/inyeccion/filtrosPlan'
+import { SIN_ZONA, ciclosParaLote, estacionPorDefecto, planDeZona, type EstacionInyeccion, type ZonaInyeccion } from '@/lib/inyeccion/zona'
 import { normalizarObjetivo, objetivosParaEnviar, type ObjetivoCatalogo } from '@/lib/inyeccion/objetivos'
 import { EditorLineas, leerLineas, type LineaEditable } from '@/components/fertirriego/EditorLineas'
 import { MarcoRegistro } from '@/components/fertirriego/MarcoRegistro'
@@ -44,15 +48,22 @@ type Datos = {
   objetivosNuevos?: ObjetivoCatalogo[]
   /** sql/163: productos que NO salieron de la bodega de la estación (llegaron directo al lote): no descuentan. */
   fueraDeBodega?: string[]
+  /** sql/166: ciclo elegido. */
+  ciclo?: string
+  /** sql/166: estación de la que salió cada producto (material_id → estación). */
+  estacionDe?: Record<string, string>
 }
 
 const num = (t: string) => Number(t.replace(',', '.'))
 
 export function FormAplicacionLote({
   inyeccion,
-  estacion,
+  zona,
+  marco,
+  estacionesZona,
+  estacionPreferida,
   yo,
-  saldos,
+  saldoDe,
   loteInicial,
   categoriaInicial,
   historico,
@@ -62,13 +73,20 @@ export function FormAplicacionLote({
   onGuardado,
 }: {
   inyeccion: EstadoInyeccion
-  estacion: Estacion
+  /** sql/166: la zona elegida en la pantalla (lo principal del registro). */
+  zona: ZonaInyeccion
+  /** Marco del formulario: la zona como «estación» del encabezado (la persona registra a su nombre). */
+  marco: Estacion
+  /** Estaciones (bodegas) de la zona para «¿De qué estación salió?». */
+  estacionesZona: EstacionInyeccion[]
+  /** La estación que la persona usa en Campo (se propone si es de la zona). */
+  estacionPreferida?: string | null
   yo: Persona
-  /** Saldo por producto de la estación (con lo pendiente de enviar). */
-  saldos: Map<string, number>
+  /** Saldo por producto de una estación (con lo pendiente de enviar si el teléfono la conoce). */
+  saldoDe: (estacionId: string) => Map<string, number>
   loteInicial?: string
   categoriaInicial?: string
-  /** sql/140: permiso temporal «Registro histórico» de esta estación (si lo tiene, se ofrece la casilla). */
+  /** sql/140: permiso temporal «Registro histórico» de alguna estación de la zona (si lo tiene, se ofrece la casilla). */
   historico?: PermisoHistorico | null
   /** Los demás productos que AGL publicó a las estaciones (catálogo `materiales` de Fertirriego): también se pueden aplicar sin plan. */
   materialesCampo?: Material[]
@@ -76,11 +94,16 @@ export function FormAplicacionLote({
   onCerrar: () => void
   onGuardado: (m: string) => void
 }) {
-  const borrador = useBorrador<Datos>(claveBorrador('aplicacion_lote', yo.id, estacion.id, [loteInicial, categoriaInicial].filter(Boolean).join('@')))
+  const borrador = useBorrador<Datos>(claveBorrador('aplicacion_lote', yo.id, `zona:${zona.id || 'sin'}`, [loteInicial, categoriaInicial].filter(Boolean).join('@')))
   const b = borrador.inicial
   const categorias = inyeccion.categorias
-  // El lote es SOLO del catálogo de lotes (lotes + lotes_temporada) y de las zonas de la persona: no se escribe ni se crea uno
-  const catalogoLotes = useMemo(() => inyeccion.lotes ?? [], [inyeccion.lotes])
+  // El lote es SOLO del catálogo de lotes (lotes + lotes_temporada), de la ZONA elegida y de la temporada ACTIVA (no se elige)
+  const catalogoLotes = useMemo(() => {
+    const deZona = (inyeccion.lotes ?? []).filter((l) => (l.zona_id ?? SIN_ZONA) === zona.id)
+    const activos = deZona.filter((l) => l.activa)
+    return activos.length > 0 ? activos : deZona
+  }, [inyeccion.lotes, zona.id])
+  const temporadaActiva = catalogoLotes.find((l) => l.activa)?.temporada ?? null
   const [lote, setLote] = useState(() => loteCanonico(catalogoLotes, b?.lote ?? loteInicial ?? '') ?? '')
   const [categoria, setCategoria] = useState(b?.categoria ?? categoriaInicial ?? (categorias.length === 1 ? categorias[0].clave : ''))
   const [fechaHora, setFechaHora] = useState(b?.fechaHora ?? aEntradaLocal(ahoraIso()))
@@ -97,6 +120,14 @@ export function FormAplicacionLote({
   const [objProducto, setObjProducto] = useState<Record<string, string[]>>(b?.objetivosPorProducto ?? {})
   const [fueraDeBodega, setFueraDeBodega] = useState<string[]>(b?.fueraDeBodega ?? [])
   const deBodega = (id: string) => !fueraDeBodega.includes(id)
+  // 166: la estación de la que salió cada producto (por defecto la que usa en Campo, o la única de la zona)
+  const [estacionDe, setEstacionDe] = useState<Record<string, string>>(b?.estacionDe ?? {})
+  const defectoEstacion = estacionPorDefecto(estacionesZona, estacionPreferida)
+  const estacionDeLinea = (id: string) => {
+    const e = estacionDe[id]
+    return e && estacionesZona.some((x) => x.id === e) ? e : defectoEstacion
+  }
+  const nombreEstacion = (id: string) => estacionesZona.find((e) => e.id === id)?.nombre ?? 'estación'
   const objetivosDe = (materialId: string) => objProducto[materialId] ?? objetivosBase
   const [comentario, setComentario] = useState(b?.comentario ?? '')
   const [verObservaciones, setVerObservaciones] = useState(Boolean(b?.comentario))
@@ -105,17 +136,31 @@ export function FormAplicacionLote({
   // sql/140 · Registro histórico: día pasado, sin custodia y SIN descontar la bodega (la base lo vuelve a validar)
   const [esHistorico, setEsHistorico] = useState(false)
   const [ficha, setFicha] = useState<string | null>(null)
-  useAutoguardado(borrador, { lote, categoria, fechaHora, area, objetivosPorProducto: objProducto, comentario, editadas, objetivosNuevos, fueraDeBodega })
+  const [cicloElegido, setCiclo] = useState(b?.ciclo ?? '')
+  useAutoguardado(borrador, { lote, categoria, fechaHora, area, objetivosPorProducto: objProducto, comentario, editadas, objetivosNuevos, fueraDeBodega, ciclo: cicloElegido, estacionDe })
 
-  const planEstacion = useMemo(() => inyeccion.plan.filter((p) => p.estacion_id === null || p.estacion_id === estacion.id), [inyeccion.plan, estacion.id])
-  // Los lotes con plan en la estación salen primero y marcados; se puede elegir cualquier lote de SUS zonas (sin plan = «sin plan»)
+  // El plan de la ZONA (166): los lotes de la zona, de cualquier estación
+  const planEstacion = useMemo(
+    () => planDeZona(inyeccion.plan, inyeccion.lotes ?? [], inyeccion.estaciones ?? estacionesZona, zona.id, new Set(categorias.map((c) => c.clave))),
+    [inyeccion.plan, inyeccion.lotes, inyeccion.estaciones, estacionesZona, zona.id, categorias]
+  )
+  // Los lotes con plan en la zona salen primero y marcados; se puede elegir cualquier lote de la zona (sin plan = «sin plan»)
   const opcionesLote = useMemo(() => opcionesDeLotes(catalogoLotes, planEstacion.map((p) => p.lote)), [catalogoLotes, planEstacion])
+
+  // Ciclo (166): se aplica por temporada + lote + ciclo; solo los ciclos del plan (nunca texto libre). Uno solo = elegido solo
+  const ciclos = useMemo(
+    () => (lote ? ciclosParaLote(planEstacion.filter((p) => !categoria || p.categoria_clave === categoria), lote) : []),
+    [planEstacion, lote, categoria]
+  )
+  const ciclo = ciclos.includes(cicloElegido) ? cicloElegido : ciclos.length === 1 ? ciclos[0] : ''
+  // Tipo de plan: con uno solo, ya va elegido
+  const categoriaEfectiva = categoria || (categorias.length === 1 ? categorias[0].clave : '')
 
   // La fecha de la aplicación es la que se escribió (hora de Honduras): no se pasa por UTC
   const dia = fechaHora.slice(0, 10) || hoyIso()
   const grupo = useMemo(
-    () => (lote ? lineasDelPlan(planEstacion, { lote, categoriaClave: categoria || null, fecha: dia }) : []),
-    [planEstacion, lote, categoria, dia]
+    () => (lote ? lineasDelPlan(planEstacion, { lote, categoriaClave: categoriaEfectiva || null, fecha: dia, ciclo: ciclo || null }) : []),
+    [planEstacion, lote, categoriaEfectiva, dia, ciclo]
   )
   const sinPlan = Boolean(lote) && grupo.length === 0
   // Área del lote (todas las cohortes del plan): solo para avisar; la base decide
@@ -146,8 +191,11 @@ export function FormAplicacionLote({
   const lineas = editadas ?? propuestas
 
   // 163: se descuenta de la bodega de la estación lo que salió de ahí (por defecto sí); el registro histórico no mueve inventario
-  const usaLinea = (l: LineaEditable) => Boolean(l.material_id) && num(l.cantidad || '0') > 0 && deBodega(l.material_id)
-  const faltante = esHistorico ? [] : lineas.filter((l) => usaLinea(l) && num(l.cantidad) > (saldos.get(l.material_id) ?? 0))
+  // 166: cada producto se descuenta de la bodega de SU estación
+  const usaLinea = (l: LineaEditable) => Boolean(l.material_id) && num(l.cantidad || '0') > 0 && deBodega(l.material_id) && Boolean(estacionDeLinea(l.material_id))
+  const saldoLinea = (materialId: string) => saldoDe(estacionDeLinea(materialId)).get(materialId) ?? 0
+  const saldos = new Map(lineas.filter((l) => l.material_id && deBodega(l.material_id) && estacionDeLinea(l.material_id)).map((l) => [l.material_id, saldoLinea(l.material_id)]))
+  const faltante = esHistorico ? [] : lineas.filter((l) => usaLinea(l) && num(l.cantidad) > saldoLinea(l.material_id))
   const firmaFaltante = faltante.map((l) => `${l.material_id}:${l.cantidad.trim()}`).join('|')
   const aceptaNegativo = faltante.length > 0 && aceptada === firmaFaltante
   const nombre = nombreDe
@@ -155,9 +203,9 @@ export function FormAplicacionLote({
   const avisoArea = areaLote !== null && Number.isFinite(areaNum) && areaNum > areaLote + 0.0001
   const avisoPie =
     faltante.length > 0 ? (
-      <label className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-900 ring-1 ring-inset ring-red-300" role="alert" data-alerta-sin-inventario>
+      <label className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-900 ring-1 ring-inset ring-red-100" role="alert" data-alerta-sin-inventario>
         <input type="checkbox" checked={aceptaNegativo} onChange={(e) => setAceptada(e.target.checked ? firmaFaltante : null)} className="h-6 w-6 shrink-0" data-acepta-negativo />
-        <span className="min-w-0 flex-1 break-words leading-snug" title={faltante.map((l) => `${nombre(l.material_id)}: hay ${cantidad(saldos.get(l.material_id) ?? 0)}, aplicas ${l.cantidad}`).join(' · ')}>
+        <span className="min-w-0 flex-1 break-words leading-snug" title={faltante.map((l) => `${nombre(l.material_id)}: hay ${cantidad(saldoLinea(l.material_id))} en ${nombreEstacion(estacionDeLinea(l.material_id))}, aplicas ${l.cantidad}`).join(' · ')}>
           <strong>Sin inventario</strong> en {faltante.length === 1 ? '1 producto' : `${faltante.length} productos`} (mira «En bodega» en cada fila).{' '}
           <span className="font-semibold">Marca para confirmar que sí se aplicó.</span>
         </span>
@@ -167,7 +215,7 @@ export function FormAplicacionLote({
   return (
     <MarcoRegistro
       titulo="Aplicar por lote"
-      estacion={estacion}
+      estacion={marco}
       yo={yo}
       registrar={registrar}
       onCerrar={onCerrar}
@@ -187,6 +235,11 @@ export function FormAplicacionLote({
         // El objetivo es de CADA producto
         const sinObjetivo = r.lineas.filter((l) => objetivosDe(l.material_id).length === 0)
         if (sinObjetivo.length) return `Elige el objetivo de: ${[...new Set(sinObjetivo.map((l) => nombre(l.material_id)))].join(', ')}.`
+        if (ciclos.length > 0 && !ciclo) return 'Elige el ciclo.'
+        if (categorias.length > 1 && !categoriaEfectiva) return 'Elige el tipo de plan.'
+        if (esHistorico && !historico) return 'No tienes el permiso de registro histórico.'
+        const sinEstacion = esHistorico ? [] : r.lineas.filter((l) => deBodega(l.material_id) && !estacionDeLinea(l.material_id))
+        if (sinEstacion.length) return `Elige de qué estación salió: ${[...new Set(sinEstacion.map((l) => nombre(l.material_id)))].join(', ')} (o «No, llegó directo»).`
         if (faltante.length && !aceptaNegativo) {
           return 'No hay inventario suficiente para algún producto. Marca la casilla roja de abajo (sobre el botón Guardar) para confirmar que de verdad se aplicó, o corrige la cantidad.'
         }
@@ -195,11 +248,13 @@ export function FormAplicacionLote({
         if (!canonico) return 'Elige el lote de la lista (solo salen los lotes de tu zona).'
         const temporadaPlan = grupo[0]?.temporada ?? planEstacion.find((p) => normLote(p.lote) === normLote(canonico))?.temporada ?? null
         const a = armarAplicacionLote({
-          estacionId: estacion.id,
+          // 166: por zona (sin estación del registro); el histórico va con la estación de su permiso
+          estacionId: esHistorico ? historico?.estacion_id ?? null : null,
+          zonaId: zona.id,
           lote: canonico,
-          categoriaClave: categoria || null,
-          temporada: temporadaDeLote(catalogoLotes, canonico, temporadaPlan) ?? '',
-          ciclo: grupo[0]?.ciclo ?? null,
+          categoriaClave: categoriaEfectiva || null,
+          temporada: temporadaActiva ?? temporadaDeLote(catalogoLotes, canonico, temporadaPlan) ?? '',
+          ciclo: ciclo || grupo[0]?.ciclo || null,
           turnoAglId: grupo[0]?.turno_agl_id ?? null,
           areaMz: areaNum,
           areaLote,
@@ -208,11 +263,12 @@ export function FormAplicacionLote({
           lineas: r.lineas.map((l) => ({
             ...l,
             de_bodega: !esHistorico && deBodega(l.material_id),
+            estacion_id: !esHistorico && deBodega(l.material_id) ? estacionDeLinea(l.material_id) || null : null,
             objetivos: objetivosParaEnviar(objetivosDe(l.material_id), todosObjetivos),
           })),
           fechaHora: fh,
         })
-        if ('error' in a) return a.error === 'Indica el área cubierta' ? 'Indica el área cubierta.' : a.error
+        if ('error' in a) return a.error === 'Indica el área cubierta' ? 'Indica el área cubierta.' : a.error === ERR_SIN_ESTACION ? 'Elige de qué estación salió cada producto.' : a.error
         return [
           crearOperacion('aplicacion_lote', esHistorico ? { ...a.datos, historica: true } : a.datos, {
             ubicacion,
@@ -224,6 +280,10 @@ export function FormAplicacionLote({
     >
       {ficha && tecnico(ficha) && <FichaProducto producto={tecnico(ficha)!} onCerrar={() => setFicha(null)} />}
 
+      <p className="-mb-2 text-xs font-bold uppercase tracking-wide text-slate-500" data-paso-lote>
+        Lote · {zona.nombre}
+        {temporadaActiva ? ` · ${temporadaActiva}` : ''}
+      </p>
       <div data-selector-lote>
         <SelectorBuscable
           valor={lote}
@@ -240,8 +300,37 @@ export function FormAplicacionLote({
       </div>
       {catalogoLotes.length === 0 && (
         <p className="-mt-2 text-xs font-semibold text-amber-700" data-sin-catalogo-lotes>
-          No hay lotes de tu zona en el teléfono todavía. Conéctate y actualiza para poder elegir el lote.
+          No hay lotes de esta zona en el teléfono todavía. Conéctate y actualiza para poder elegir el lote.
         </p>
+      )}
+      {lote && ciclos.length > 0 && (
+        <div className="flex flex-col gap-1.5" data-selector-ciclo>
+          <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Ciclo</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Ciclo">
+            {ciclos.map((c) => {
+              const marcado = ciclo === c
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  aria-pressed={marcado}
+                  data-ciclo={c}
+                  onClick={() => {
+                    setCiclo(c)
+                    setEditadas(null)
+                    setArea(null)
+                  }}
+                  className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-inset transition-colors ${
+                    marcado ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'
+                  }`}
+                >
+                  {marcado ? '✓ ' : ''}
+                  {c}
+                </button>
+              )
+            })}
+          </div>
+        </div>
       )}
       {sinPlan && (
         <p className="-mt-2 text-xs font-semibold text-amber-700" data-sin-plan>
@@ -256,10 +345,11 @@ export function FormAplicacionLote({
         </p>
       )}
 
+      {categorias.length > 1 && <p className="-mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Tipo de plan</p>}
       {categorias.length > 1 && (
-        <div className="flex flex-wrap gap-2" data-selector-categoria role="group" aria-label="Categoría">
+        <div className="flex flex-wrap gap-2" data-selector-categoria role="group" aria-label="Tipo de plan">
           {categorias.map((c) => {
-            const marcado = categoria === c.clave
+            const marcado = categoriaEfectiva === c.clave
             return (
               <button
                 key={c.clave}
@@ -275,7 +365,7 @@ export function FormAplicacionLote({
                 }`}
               >
                 {marcado ? '✓ ' : ''}
-                {c.etiqueta ?? c.categoria ?? c.clave}
+                {etiquetaCategoria(categorias, c.clave)}
               </button>
             )
           })}
@@ -393,7 +483,7 @@ export function FormAplicacionLote({
                 </div>
                 {!esHistorico && (
                   <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label={`¿${nombre(l.material_id)} salió de la bodega de la estación?`} data-origen-producto={l.material_id}>
-                    <span className="text-xs font-semibold text-slate-700">¿Salió de la bodega de la estación?</span>
+                    <span className="text-xs font-semibold text-slate-700">¿Salió de una bodega?</span>
                     {[true, false].map((si) => (
                       <button
                         key={String(si)}
@@ -406,6 +496,37 @@ export function FormAplicacionLote({
                         {si ? 'Sí' : 'No, llegó directo'}
                       </button>
                     ))}
+                  </div>
+                )}
+                {!esHistorico && deBodega(l.material_id) && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label={`¿De qué estación salió ${nombre(l.material_id)}?`} data-estacion-producto={l.material_id}>
+                    {estacionesZona.length === 0 ? (
+                      <span className="text-xs font-semibold text-amber-700" data-zona-sin-estaciones>
+                        Esta zona no tiene estaciones en el teléfono: marca «No, llegó directo» o actualiza con señal.
+                      </span>
+                    ) : (
+                      <>
+                        <span className="text-xs font-semibold text-slate-700">Estación:</span>
+                        {estacionesZona.map((e) => {
+                          const marcada = estacionDeLinea(l.material_id) === e.id
+                          const hay = saldoDe(e.id).get(l.material_id) ?? 0
+                          return (
+                            <button
+                              key={e.id}
+                              type="button"
+                              aria-pressed={marcada}
+                              onClick={() => setEstacionDe((x) => ({ ...x, [l.material_id]: e.id }))}
+                              className={`min-h-11 rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 ring-inset ${marcada ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'}`}
+                              data-estacion-linea={e.nombre}
+                            >
+                              {marcada ? '✓ ' : ''}
+                              {e.nombre}
+                              <span className={`ml-1 text-xs font-normal tabular-nums ${marcada ? 'text-white' : 'text-slate-500'}`}>{cantidad(hay)}</span>
+                            </button>
+                          )
+                        })}
+                      </>
+                    )}
                   </div>
                 )}
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600">

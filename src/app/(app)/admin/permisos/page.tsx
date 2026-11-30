@@ -9,6 +9,7 @@ import {
   type RolFila,
 } from '@/components/admin/PermisosPantallas'
 import { Alerta } from '@/components/ui/Primitivos'
+import { ModoAccesoCampo, type ModuloModo } from '@/components/admin/ModoAccesoCampo'
 import { getPermisos, puede } from '@/lib/auth'
 
 export default async function PermisosPage() {
@@ -40,6 +41,15 @@ export default async function PermisosPage() {
   ])
   // 97: qué roles administra cada rol (sin la migración: null y la pantalla no lo ofrece)
   const administra = await supabase.rpc('fn_roles_administra')
+  // 169: modo de acceso de los módulos de Campo (sin la migración: error y no se muestra)
+  const modos = await supabase.from('pantallas').select('codigo, nombre, modo_acceso').not('modo_acceso', 'is', null).order('orden')
+  const modulosModo: ModuloModo[] = modos.error
+    ? []
+    : ((modos.data as { codigo: string; nombre: string; modo_acceso: string }[] | null) ?? []).map((m) => ({
+        codigo: m.codigo,
+        nombre: m.nombre,
+        modo: m.modo_acceso === 'zona' ? 'zona' : 'estacionero',
+      }))
 
   // Sin la 92 todavía, las columnas nuevas no existen: se piden las de antes y la pantalla agrupa en «Otros».
   const { data: pantallas, error } = pantallasV2.error
@@ -65,6 +75,8 @@ export default async function PermisosPage() {
           «pantallas», falta ejecutar la migración 12 en el SQL Editor de Supabase.
         </Alerta>
       ) : (
+        <>
+        <ModoAccesoCampo modulos={modulosModo} />
         <PermisosPantallas
           roles={(roles as RolFila[] | null) ?? []}
           pantallas={(pantallas as Pantalla[] | null) ?? []}
@@ -73,6 +85,7 @@ export default async function PermisosPage() {
           sinCasilla={(sinCasilla as LlaveSinCasilla[] | null) ?? []}
           administra={administra.error ? null : ((administra.data as { rol_id: number; administra_rol_id: number }[] | null) ?? [])}
         />
+        </>
       )}
     </div>
   )

@@ -8,6 +8,7 @@ import { lineasDelPlan, type FilaPlanInyeccion } from './aplicarLote'
 import { marcaHecho } from './planGeneral'
 import type { LoteCatalogo } from './lotes'
 import type { ObjetivoCatalogo } from './objetivos'
+import type { EstacionInyeccion } from './zona'
 
 export type CategoriaInyeccion = { clave: string; departamento: string | null; categoria: string | null; tipo: string; etiqueta: string | null }
 
@@ -36,6 +37,8 @@ export type LineaAplicacionInyeccion = {
   /** sql/141: objetivos de ESTE producto (nombres). Registros anteriores: vacío → se usan los del registro. */
   objetivos?: string[] | null
   objetivo_ids?: string[] | null
+  /** sql/166: estación de cuya bodega salió este producto (null = llegó directo, histórico o registro anterior). */
+  estacion_id?: string | null
 }
 
 /** Los objetivos de un producto: los suyos (141) o, si el registro es anterior, los del registro. */
@@ -45,7 +48,10 @@ export function objetivosDeLinea(a: Pick<AplicacionInyeccion, 'objetivos'>, l: L
 
 export type AplicacionInyeccion = {
   id: string
-  estacion_id: string
+  /** sql/166: null en los registros por zona (la estación va en cada producto). */
+  estacion_id: string | null
+  /** sql/166: zona del lote (null = registro anterior a la 166). */
+  zona_id?: string | null
   lote: string
   temporada: string | null
   ciclo: string | null
@@ -76,6 +82,8 @@ export type EstadoInyeccion = {
   objetivos?: ObjetivoCatalogo[]
   /** sql/132: lotes del catálogo (lotes + lotes_temporada) de la temporada activa y de las del plan. */
   lotes?: LoteCatalogo[]
+  /** sql/166: estaciones (bodegas) de las zonas de la persona, con su saldo, para «¿De qué estación salió?». */
+  estaciones?: EstacionInyeccion[]
 }
 
 const llave = (s: string) => s.replace(/\s+/g, '').toLowerCase()
@@ -135,7 +143,11 @@ export function planesAplicados(plan: FilaPlanInyeccion[], aplicaciones: Aplicac
  */
 export function lotesConPlan(estado: EstadoInyeccion, cola: Operacion[], estacionId: string, hoy: string): LoteConPlan[] {
   const activas = new Set(estado.categorias.map((c) => c.clave))
-  const plan = estado.plan.filter((p) => (p.estacion_id === null || p.estacion_id === estacionId) && activas.has(p.categoria_clave))
+  return lotesConPlanDe(estado.plan.filter((p) => (p.estacion_id === null || p.estacion_id === estacionId) && activas.has(p.categoria_clave)), estado, cola, hoy)
+}
+
+/** Igual que `lotesConPlan`, sobre un plan ya recortado (por ejemplo, el de una zona, sql/166). */
+export function lotesConPlanDe(plan: FilaPlanInyeccion[], estado: EstadoInyeccion, cola: Operacion[], hoy: string): LoteConPlan[] {
   const hechos = planesAplicados(plan, estado.aplicaciones, cola)
   const pares = new Map<string, { lote: string; cat: string }>()
   for (const p of plan) pares.set(`${llave(p.lote)}|${p.categoria_clave}`, { lote: p.lote, cat: p.categoria_clave })

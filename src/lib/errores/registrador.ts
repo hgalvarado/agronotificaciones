@@ -31,6 +31,27 @@ let proximoIntento = 0
 let pausadoHasta = 0
 let temporizador: ReturnType<typeof setTimeout> | null = null
 let ultimoLatido = 0
+
+/**
+ * 165: la hora del último latido se recuerda en el navegador (por persona). Antes vivía solo en memoria y cada carga
+ * completa de página mandaba uno nuevo. Si el almacenamiento falla (privado, bloqueado), se usa solo la memoria.
+ */
+const CLAVE_LATIDO = 'agn:ultimo-latido:'
+function leerUltimoLatido(usuario: string): number {
+  try {
+    const v = Number(window.localStorage.getItem(CLAVE_LATIDO + usuario))
+    return Number.isFinite(v) ? v : 0
+  } catch {
+    return 0
+  }
+}
+function guardarUltimoLatido(usuario: string, t: number) {
+  try {
+    window.localStorage.setItem(CLAVE_LATIDO + usuario, String(t))
+  } catch {
+    /* sin almacenamiento: queda en memoria */
+  }
+}
 const pasa = crearLimitador(20, 60_000)
 const dedupe = crearDedupe({ ventanaMs: 60_000, maxSesion: 20 })
 
@@ -260,10 +281,13 @@ export async function enviarLatido(forzar = false): Promise<void> {
   try {
     if (!usuarioActual || typeof window === 'undefined') return
     const ahora = Date.now()
-    if (!forzar && ahora - ultimoLatido < 120_000) return
+    const usuario = usuarioActual
+    const ultimo = Math.max(ultimoLatido, leerUltimoLatido(usuario))
+    // Un reloj del teléfono que se atrasó no debe dejar el latido parado: si «el último» está en el futuro, se ignora
+    if (!forzar && ultimo <= ahora && ahora - ultimo < 120_000) return
     if (navigator.onLine === false) return
     ultimoLatido = ahora
-    const usuario = usuarioActual
+    guardarUltimoLatido(usuario, ahora)
     const c = await colaFertirriego(usuario)
     const datos: Record<string, unknown> = { ...contexto(), intentos_max: c.intentos }
     try {

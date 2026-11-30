@@ -23,8 +23,12 @@ export interface Registro {
   comentario: string | null
   puede_editar: boolean
   puede_eliminar: boolean
-  /** true = día con horas de riego / % de fertilización de Fertirriego y SIN parámetros (id «h:…»; solo lectura). */
+  /** true = día con horas, cloro o % de Fertirriego y SIN parámetros (id «h:…»; solo lectura). */
   solo_horas?: boolean
+  /** De Fertirriego › Horas del mismo turno y día (sql/126 y 168): horas_riego, horas_fertilizacion, pct_fertilizacion,
+   *  ppm_cloro_campo (cloro en cinta), ppm_cloro_cabezal, hora_inicio y hora_fin (instantes ISO). */
+  hora_inicio?: string | null
+  hora_fin?: string | null
   creado_por_nombre?: string | null
   creado_por_email?: string | null
   [campo: string]: unknown
@@ -32,11 +36,13 @@ export interface Registro {
 
 /** Un parámetro clave = una idea = una gráfica; `campos` son sus series. */
 export interface GrupoParametro {
-  clave: 'ce' | 'ph' | 'tensiometros' | 'cloro' | 'horas' | 'pct'
+  clave: 'ce' | 'ph' | 'tensiometros' | 'cloro' | 'cabezal' | 'horas' | 'horas_fert' | 'pct'
   etiqueta: string
   unidad: string
   decimales: number
   campos: { clave: string; etiqueta: string }[]
+  /** true = sale de Fertirriego › Horas: sin dato no se muestra (ni tarjeta ni gráfica). */
+  fertirriego?: boolean
 }
 
 export const GRUPOS: GrupoParametro[] = [
@@ -47,11 +53,24 @@ export const GRUPOS: GrupoParametro[] = [
   { clave: 'tensiometros', etiqueta: 'Tensiómetros', unidad: 'cb', decimales: 1,
     campos: [{ clave: 'tensiometro_12_am', etiqueta: '12 cm AM' }, { clave: 'tensiometro_24_am', etiqueta: '24 cm AM' },
       { clave: 'tensiometro_12_pm', etiqueta: '12 cm PM' }, { clave: 'tensiometro_24_pm', etiqueta: '24 cm PM' }] },
-  { clave: 'cloro', etiqueta: 'Cloro', unidad: 'ppm', decimales: 2, campos: [{ clave: 'cloro_cinta', etiqueta: 'Cinta' }] },
-  // Horas de riego y % de fertilización salen de Fertirriego › Horas (sql/126 los trae en cada registro); sin dato queda «—»
-  { clave: 'horas', etiqueta: 'Horas de riego', unidad: 'h', decimales: 1, campos: [{ clave: 'horas_riego', etiqueta: 'Horas' }] },
-  { clave: 'pct', etiqueta: '% de fertilización', unidad: '%', decimales: 1, campos: [{ clave: 'pct_fertilizacion', etiqueta: '%' }] },
+  // Cloro en cinta: el de Parámetros y el de Fertirriego › Horas (ppm_cloro_campo, sql/168) son la misma medida; dos series
+  { clave: 'cloro', etiqueta: 'Cloro en cinta', unidad: 'ppm', decimales: 2,
+    campos: [{ clave: 'cloro_cinta', etiqueta: 'Parámetros' }, { clave: 'ppm_cloro_campo', etiqueta: 'Fertirriego' }] },
+  // Lo demás sale de Fertirriego › Horas del mismo turno y día (sql/126 y 168); sin dato no se muestra
+  { clave: 'cabezal', etiqueta: 'Cloro en cabezal', unidad: 'ppm', decimales: 2, fertirriego: true, campos: [{ clave: 'ppm_cloro_cabezal', etiqueta: 'Cabezal' }] },
+  { clave: 'horas', etiqueta: 'Horas de riego', unidad: 'h', decimales: 1, fertirriego: true, campos: [{ clave: 'horas_riego', etiqueta: 'Riego' }] },
+  { clave: 'horas_fert', etiqueta: 'Horas de fertilización', unidad: 'h', decimales: 1, fertirriego: true, campos: [{ clave: 'horas_fertilizacion', etiqueta: 'Fertilización' }] },
+  { clave: 'pct', etiqueta: '% de fertilización', unidad: '%', decimales: 1, fertirriego: true, campos: [{ clave: 'pct_fertilizacion', etiqueta: '%' }] },
 ]
+
+/** Hora «HH:MM» en hora de Honduras (UTC-6, sin horario de verano) de un instante guardado (hora_inicio / hora_fin). '' si no hay. */
+export function horaHonduras(valor: unknown): string {
+  if (valor === null || valor === undefined || valor === '') return ''
+  const t = new Date(String(valor)).getTime()
+  if (!Number.isFinite(t)) return ''
+  const d = new Date(t - 6 * 3600 * 1000)
+  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`
+}
 
 /** Columnas de valores que se pueden editar (las mismas que acepta fn_agm_editar_parametro). */
 export const CAMPOS_EDITABLES = [

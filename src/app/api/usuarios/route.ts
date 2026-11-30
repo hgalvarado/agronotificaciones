@@ -4,6 +4,27 @@ import { exigirPermiso } from '@/lib/permisos/portero'
 import { accesosSinMigracion93, leerRoles, rolesPorPerfil, validarRoles } from '@/lib/usuarios/rolesPerfil'
 import { guardarAccesos, motivoNoAsignar, personasVisibles } from '@/lib/usuarios/accesos'
 
+type CuentaAuth = { id: string; email: string | null; banned_until: string | null }
+
+/**
+ * Correo y bloqueo de cada cuenta. 165: una consulta a auth.users (`fn_auth_correos`, solo llave de servicio) en vez
+ * de listar toda la base de Auth por la API (~1,6 s). Si la base aún no tiene la 165, se usa la API como antes.
+ */
+async function cuentasAuth(admin: ReturnType<typeof createAdminClient>): Promise<{ data: CuentaAuth[]; error: unknown }> {
+  const { data, error } = await admin.rpc('fn_auth_correos')
+  if (!error && Array.isArray(data)) return { data: data as CuentaAuth[], error: null }
+  const r = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 })
+  if (r.error) return { data: [], error: r.error }
+  return {
+    data: r.data.users.map((u) => ({
+      id: u.id,
+      email: u.email ?? null,
+      banned_until: (u as { banned_until?: string }).banned_until ?? null,
+    })),
+    error: null,
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* GET · listar usuarios (perfil + correo de Supabase Auth)            */
 /* ------------------------------------------------------------------ */
@@ -25,7 +46,7 @@ export async function GET() {
     ] = await Promise.all([
       // La relación se nombra: con la 92 hay más de un camino entre perfiles y roles para quien mire
       admin.from('perfiles').select('*, roles!perfiles_rol_id_fkey(*)').order('nombre'),
-      admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+      cuentasAuth(admin),
       admin.from('perfiles_zonas').select('perfil_id, zona_id'),
       // Migración 92 (varios roles) y 91 (estaciones). Sin ellas: un rol y sin estaciones.
       rolesPorPerfil(admin),
@@ -49,17 +70,10 @@ export async function GET() {
     const estacionesPorPerfil = agrupar(estacionesAsignadas, 'estacion_id') as Map<string, string[]>
 
     // El correo vive en auth.users, no en perfiles: se cruzan por id.
-    const correos = new Map(authData.users.map((u) => [u.id, u.email ?? '']))
-    const baneados = new Map(
-      authData.users.map((u) => [
-        u.id,
-        // banned_until viene del Admin API; si es futuro, está bloqueado.
-        Boolean(
-          (u as { banned_until?: string }).banned_until &&
-            new Date((u as { banned_until?: string }).banned_until!) > new Date()
-        ),
-      ])
-    )
+    const correos = new Map(authData.map((u) => [u.id, u.email ?? '']))
+    // banned_until: si es futuro, está bloqueado.
+    const ahora = Date.now()
+    const baneados = new Map(authData.map((u) => [u.id, Boolean(u.banned_until && Date.parse(u.banned_until) > ahora)]))
 
     const usuarios = (perfiles ?? []).filter((p) => !visibles || visibles.has(p.id)).map((p) => ({
       ...p,

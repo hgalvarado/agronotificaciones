@@ -19,11 +19,11 @@ import { cantidad } from '@/lib/fertirriego/calculos'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
 import { hoyIso } from '@/lib/fechas/zona'
 import type { Estacion, Operacion, Persona } from '@/lib/fertirriego/tipos'
-import { type AplicacionInyeccion, type EstadoInyeccion, historialDeEstacion, objetivosDeLinea } from '@/lib/inyeccion/estado'
+import { type AplicacionInyeccion, type EstadoInyeccion, objetivosDeLinea } from '@/lib/inyeccion/estado'
+import { historialDeZona, planDeZona } from '@/lib/inyeccion/zona'
 import { comparativaPlanReal, indicePorAplicacion } from '@/lib/inyeccion/cumplimiento'
 import { SIN_FILTROS_INY, filaCumple, lineaCumple, type FiltrosInyeccion } from '@/lib/inyeccion/filtrosInyeccion'
 import { rotuloLote } from '@/lib/inyeccion/lotes'
-import { planDeEstacion } from '@/lib/inyeccion/planGeneral'
 import { FiltrosHistorialInyeccion } from './FiltrosHistorialInyeccion'
 import { EstadoCompacto, InsigniasCumplimiento, PUNTO_TONO, TONO_TIEMPO } from './InsigniasCumplimiento'
 import { VistaCalendarioLote } from './VistaCalendarioLote'
@@ -64,14 +64,15 @@ function FormAnular({
         return [
           crearOperacion(
             'anulacion',
-            { estacion_id: estacion.id, documento_tipo: 'aplicacion_lote', documento_id: aplicacion.id, motivo: motivo.trim() },
+            // 166: el registro por zona no tiene estación; cada producto vuelve a la bodega de la que salió
+            { estacion_id: aplicacion.estacion_id ?? null, zona_id: aplicacion.zona_id ?? null, documento_tipo: 'aplicacion_lote', documento_id: aplicacion.id, motivo: motivo.trim() },
             { ubicacion, enNombreDe, resumen: `Anulación · Inyección por lote · ${aplicacion.lote}` }
           ),
         ]
       }}
     >
       <p className="text-sm text-slate-700">
-        Lote <strong>{rotulo}</strong> · {aplicacion.fecha}. Los productos vuelven al inventario de la estación.
+        Lote <strong>{rotulo}</strong> · {aplicacion.fecha}. Los productos vuelven a la bodega de la que salieron.
       </p>
       <Campo etiqueta="Motivo" requerido>
         <AreaTexto value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} data-motivo-anulacion />
@@ -84,6 +85,8 @@ export function VistaHistorialInyeccion({
   estado,
   cola,
   estacion,
+  zonaId,
+  estacionesZona,
   yo,
   puedeAnular,
   puedeEliminar = false,
@@ -96,7 +99,12 @@ export function VistaHistorialInyeccion({
 }: {
   estado: EstadoInyeccion
   cola: Operacion[]
+  /** Marco de los formularios (la zona, sql/166). */
   estacion: Estacion
+  /** sql/166: zona elegida (historial y plan de esa zona). */
+  zonaId: string
+  /** Estaciones de la zona (para los envíos pendientes viejos y para mostrar de qué estación salió cada producto). */
+  estacionesZona: { id: string; nombre: string; zona_id: string | null }[]
   yo: Persona
   puedeAnular: boolean
   /** sql/140: «Eliminar por completo» (solo con el permiso; en línea). */
@@ -115,7 +123,9 @@ export function VistaHistorialInyeccion({
   const [filtros, setFiltros] = useState<FiltrosInyeccion>(SIN_FILTROS_INY)
   const hoy = hoyIso()
 
-  const todas = useMemo(() => historialDeEstacion(estado, estacion.id), [estado, estacion.id])
+  const estacionesTodas = useMemo(() => estado.estaciones ?? estacionesZona, [estado.estaciones, estacionesZona])
+  const todas = useMemo(() => historialDeZona(estado.aplicaciones, estado.lotes ?? [], estacionesTodas, zonaId), [estado.aplicaciones, estado.lotes, estacionesTodas, zonaId])
+  const nombreEstacion = (id: string | null | undefined) => (id ? estacionesTodas.find((e) => e.id === id)?.nombre ?? null : null)
   const rotulo = useMemo(() => {
     const m = new Map<string, string>()
     return (lote: string) => {
@@ -128,7 +138,10 @@ export function VistaHistorialInyeccion({
   }, [estado.lotes])
   const unidad = unidadProducto
 
-  const planDe = useMemo(() => planDeEstacion(estado.plan, estacion.id, new Set(estado.categorias.map((c) => c.clave))), [estado.plan, estado.categorias, estacion.id])
+  const planDe = useMemo(
+    () => planDeZona(estado.plan, estado.lotes ?? [], estacionesTodas, zonaId, new Set(estado.categorias.map((c) => c.clave))),
+    [estado.plan, estado.lotes, estado.categorias, estacionesTodas, zonaId]
+  )
   const comparativa = useMemo(() => comparativaPlanReal(planDe, todas, hoy), [planDe, todas, hoy])
   const indice = useMemo(() => indicePorAplicacion(comparativa), [comparativa])
 
@@ -155,7 +168,13 @@ export function VistaHistorialInyeccion({
     return [...ids].map((id) => ({ valor: id, etiqueta: nombreQuien(id) ?? 'Persona sin nombre en este teléfono' })).sort((x, y) => x.etiqueta.localeCompare(y.etiqueta, 'es'))
   }, [todas, nombreQuien])
 
-  const pendientes = cola.filter((o) => o.tipo === 'aplicacion_lote' && o.datos.estacion_id === estacion.id && o.estado_local !== 'ACEPTADO')
+  const idsZona = new Set(estacionesZona.map((e) => e.id))
+  const pendientes = cola.filter(
+    (o) =>
+      o.tipo === 'aplicacion_lote' &&
+      o.estado_local !== 'ACEPTADO' &&
+      (o.datos.estacion_id ? idsZona.has(String(o.datos.estacion_id)) : (o.datos.zona_id ?? '') === zonaId)
+  )
 
   const [modo, setModo] = useState<'lista' | 'tabla'>('lista')
   const [limite, setLimite] = useState(40)
@@ -199,6 +218,7 @@ export function VistaHistorialInyeccion({
               <strong className="text-slate-800">{nombreProducto(l.material_id)}</strong>
               {objetivos.length > 0 ? ` · Objetivo: ${objetivos.join(', ')}` : ''}
               {l.de_bodega === false && !a.observaciones?.includes('REGISTRO_HISTORICO') && <span className="ml-1 font-semibold text-slate-700" data-llego-directo> · Llegó directo (no salió de bodega)</span>}
+              {l.de_bodega !== false && nombreEstacion(l.estacion_id ?? a.estacion_id) && <span className="ml-1 text-slate-600" data-salio-de> · De {nombreEstacion(l.estacion_id ?? a.estacion_id)}</span>}
               {fila && fila.tiempo !== 'sin_plan' && (
                 <div className="mt-0.5">
                   Plan: {cantidad(fila.cantidad_plan)} {u} · DDT {fila.ddt ?? '—'}
@@ -269,7 +289,7 @@ export function VistaHistorialInyeccion({
         </div>
       ))}
       {todas.length === 0 && pendientes.length === 0 && (
-        <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500 ring-1 ring-inset ring-slate-200">Todavía no hay aplicaciones por lote en esta estación.</p>
+        <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500 ring-1 ring-inset ring-slate-200">Todavía no hay aplicaciones por lote en esta zona.</p>
       )}
 
       {vista === 'plan' && todas.length > 0 && (

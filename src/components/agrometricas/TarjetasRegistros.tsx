@@ -38,6 +38,7 @@ export function TarjetasRegistros({ registros, onAbrir }: { registros: Registro[
                   <ul className="flex flex-col divide-y divide-slate-100">
                     {GRUPOS.map((gr) => {
                       const v = valorGrupo(r, gr)
+                      if (v === null && gr.fertirriego) return null   // lo de Fertirriego solo si ese día hay dato
                       const puntos = sparks.get(r.turno)?.[gr.clave] ?? []
                       const fuera = grupoFuera(r, gr)
                       return (

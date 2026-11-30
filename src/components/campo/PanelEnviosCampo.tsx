@@ -12,7 +12,7 @@ import { EVENTO_ABRIR_ENVIOS } from '@/lib/campo/eventos'
 import { useCampo } from '@/lib/fertirriego/useCampo'
 
 function ConLogica({ usuarioId }: { usuarioId: string }) {
-  const campo = useCampo(usuarioId)
+  const campo = useCampo(usuarioId, 'envios')
   return <PanelEnvios campo={campo} abrirAlMontar />
 }
 

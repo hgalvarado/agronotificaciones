@@ -96,10 +96,14 @@ export function areaPropuesta(args: { areaPlan: number | null; areaLote: number 
  */
 export function lineasDelPlan(
   plan: FilaPlanInyeccion[],
-  args: { lote: string; categoriaClave?: string | null; ddt?: number; fecha?: string }
+  args: { lote: string; categoriaClave?: string | null; ddt?: number; fecha?: string; ciclo?: string | null }
 ): LineaDelPlan[] {
+  // 166: con ciclo elegido, solo el plan de ese ciclo (o líneas sin ciclo)
   const delLote = plan.filter(
-    (p) => llave(p.lote) === llave(args.lote) && (!args.categoriaClave || p.categoria_clave === args.categoriaClave)
+    (p) =>
+      llave(p.lote) === llave(args.lote) &&
+      (!args.categoriaClave || p.categoria_clave === args.categoriaClave) &&
+      (!args.ciclo || !p.ciclo || p.ciclo === args.ciclo)
   )
   if (delLote.length === 0) return []
   const grupos = new Map<string, FilaPlanInyeccion[]>()
@@ -137,7 +141,10 @@ export function lineasDelPlan(
 }
 
 export type EntradaAplicacionLote = {
-  estacionId: string
+  /** Solo envíos por estación (viejos) o el registro histórico (la estación de su permiso). Por zona (166) = null. */
+  estacionId?: string | null
+  /** sql/166: zona elegida (lo principal del registro). */
+  zonaId?: string | null
   lote: string
   categoriaClave: string | null
   temporada: string
@@ -156,7 +163,7 @@ export type EntradaAplicacionLote = {
    * `de_bodega` (143): true = descuenta de la bodega de la estación (siempre, salvo registro histórico → false).
    * `objetivos` (sql/141): el objetivo de ESTE producto.
    */
-  lineas: { material_id: string; cantidad: number; de_bodega?: boolean; objetivos?: ObjetivoElegido[] }[]
+  lineas: { material_id: string; cantidad: number; de_bodega?: boolean; estacion_id?: string | null; objetivos?: ObjetivoElegido[] }[]
   fechaHora: string
 }
 
@@ -164,6 +171,7 @@ export const ERR_SIN_LOTE = 'Elige el lote'
 export const ERR_SIN_AREA = 'Indica el área cubierta'
 export const ERR_SIN_OBJETIVO = 'Elige al menos un objetivo'
 export const ERR_SIN_PRODUCTOS = 'Indica al menos un producto'
+export const ERR_SIN_ESTACION = 'Elige de qué estación salió'
 
 /**
  * Arma los `datos` de la operación `aplicacion_lote`. Las líneas con cantidad 0 (o no numérica) se descartan; si no
@@ -182,6 +190,8 @@ export function armarAplicacionLote(a: EntradaAplicacionLote): { datos: Record<s
     return propios.length > 0 ? propios : delRegistro
   })
   if (porLinea.some((o) => o.length === 0)) return { error: ERR_SIN_OBJETIVO }
+  // 166: lo que salió de una bodega dice de qué estación (por zona no hay estación del registro)
+  if (lineas.some((l) => l.de_bodega !== false && !l.estacion_id && !a.estacionId)) return { error: ERR_SIN_ESTACION }
   // Unión (compatibilidad con la base y con AGL): sin repetir, en el orden en que se eligieron
   const objetivos = delRegistro.length > 0 && lineas.every((l) => limpiar(l.objetivos).length === 0) ? delRegistro : limpiar(porLinea.flat())
   const avisos: string[] = []
@@ -189,7 +199,9 @@ export function armarAplicacionLote(a: EntradaAplicacionLote): { datos: Record<s
     avisos.push(`El área cubierta (${a.areaMz}) es mayor que el área del lote (${a.areaLote}).`)
   }
   const datos: Record<string, unknown> = {
-    estacion_id: a.estacionId,
+    // 166: por zona va sin estación (la base lo reconoce así); los envíos viejos e históricos la traen
+    ...(a.estacionId ? { estacion_id: a.estacionId } : {}),
+    ...(a.zonaId !== undefined ? { zona_id: a.zonaId || null } : {}),
     fecha_hora: a.fechaHora,
     lote: a.lote.trim(),
     categoria_clave: a.categoriaClave,
@@ -203,6 +215,7 @@ export function armarAplicacionLote(a: EntradaAplicacionLote): { datos: Record<s
       material_id: l.material_id,
       cantidad: Number(l.cantidad),
       de_bodega: l.de_bodega !== false,
+      ...(l.de_bodega !== false && l.estacion_id ? { estacion_id: l.estacion_id } : {}),
       // solo cuando el producto tiene objetivo propio (el envío viejo, con uno solo para todo, no lo trae)
       ...(limpiar(l.objetivos).length > 0 ? { objetivos: porLinea[i] } : {}),
     })),

@@ -121,6 +121,14 @@ type FilaLabor = {
 
 type Fila = FilaLabor & { id: string }
 
+/**
+ * Solo las columnas que usan la tabla, los filtros, la edición y la exportación SAP (reglas de velocidad: nunca
+ * `select('*')`). Fuera: created_at, implemento_nombre, puesto_implemento, descripcion_equipo, departamento, lote_id,
+ * zona_id (nadie las lee). Al agregar una columna a la tabla, agregarla aquí.
+ */
+const COLUMNAS_LABORES =
+  'detalle_id,registro_id,ticket_id,horometro_id,fecha,lote_temporada_id,ut,lote_nombre,tarea_id,tarea_codigo,tarea_nombre,ciclo,avance_mz,labor_id,labor_nombre,categoria_labor,equipo_codigo,turno,horas_maquina,horas_hombre,horas_notificadas,horas_costeadas,operador_codigo,operador_nombre,implemento_id,implemento_codigo,operacion_implemento,puesto_equipo,operacion_equipo,ticket_codigo,ticket_estado,ticket_proceso,comentarios,usuario_id,usuario_nombre,lotes_del_registro,temporada_id,temporada_nombre,implemento_fisico_id,codigo_implemento,etapa,con_moto,proveedor_plastico_id,proveedor_plastico,proveedor_manguera_id,proveedor_manguera,detalle_comentarios,detalle_fecha,equipo_id,operador_id,horometro_inicial,horometro_final,registros_del_horometro,horas_linea,requiere_etapa,horas_manual,zona_nombre'
+
 export type TemporadaOpcion = { id: string; nombre: string; activa: boolean }
 
 const VACIOS = {
@@ -257,7 +265,7 @@ export function ControlLabores({
     return leerTodo<FilaLabor>((desde, hasta) => {
       let q = supabase
         .from('v_labores_control')
-        .select('*')
+        .select(COLUMNAS_LABORES)
         .gte('fecha', consulta.desde)
         .lte('fecha', consulta.hasta)
         .order('fecha', { ascending: true })
@@ -802,7 +810,7 @@ export function ControlLabores({
     const firmaPedida = firmaVista.current
     void (async () => {
       const pedir = () => {
-        let q = supabase.from('v_labores_control').select('*').in('horometro_id', ids)
+        let q = supabase.from('v_labores_control').select(COLUMNAS_LABORES).in('horometro_id', ids)
         // Lo mismo que la lectura completa: respeta el filtro de temporada
         if (temporadas_.length > 0) q = q.in('temporada_id', temporadas_)
         return q

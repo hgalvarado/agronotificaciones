@@ -14,6 +14,7 @@ import type { EstadoCampo, Estacion, Persona, PermisoHistorico } from '@/lib/fer
 import { NOMBRE_BORRADOR, useBorradoresEstacion } from '@/lib/fertirriego/borrador'
 import { NOMBRE_TIPO, ORDEN_TIPOS, conteoPorTipo, type FilaBodega, type TipoBodega } from '@/lib/fertirriego/bodegaGeneral'
 import { puedeRegistrar } from './MarcoRegistro'
+import { useModoAcceso } from '@/lib/campo/modoAcceso'
 
 /** Un renglón de la bodega: nombre, saldo, de dónde vino. Los productos abren su bitácora. */
 export function FilaDeBodega({ fila: f, onVerProducto }: { fila: FilaBodega; onVerProducto: (materialId: string) => void }) {
@@ -93,7 +94,8 @@ export function PanelEstacion({
   onAplicarTurno: (turnoId: string) => void
   onVerProducto: (materialId: string) => void
 }) {
-  const regla = puedeRegistrar(estacion, yo)
+  const modoAcceso = useModoAcceso()
+  const regla = puedeRegistrar(estacion, yo, modoAcceso)
   const borradores = useBorradoresEstacion(yo.id, estacion.id)
   const hoy = hoyIso()
   const turnos = estado.turnos.filter((t) => t.estacion_id === estacion.id)

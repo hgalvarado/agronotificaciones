@@ -41,6 +41,8 @@ import { PestanaHoy, type AccionHoy } from './PestanaHoy'
 import { DetalleMotor, PestanaMotores, type AccionMotor } from './PestanaMotores'
 import { DetalleTanque, PestanaTanques } from './PestanaTanques'
 import { VistaGeneral } from './VistaGeneral'
+import { ProveedorModoAcceso } from '@/lib/campo/modoAcceso'
+import { pestanaPermitida, pestanaValida, type AccesoCampo } from '@/lib/campo/pestanas'
 
 const RUTAS_SW = ['/motores']
 
@@ -57,14 +59,14 @@ type Ventana = {
   recepcionId?: string
 }
 
-export function CampoMotores({ usuarioId }: { usuarioId: string }) {
-  const campo = useCampo(usuarioId)
+export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?: AccesoCampo }) {
+  const campo = useCampo(usuarioId, 'motores')
   const mot = useMotores(usuarioId)
   // sql/140: permiso temporal de «Registro histórico» y «Eliminar por completo» (de Motores)
   const extras = useCampoExtras(usuarioId, 'motores')
   const { estado, cola } = campo
   const { estacionId, elegirEstacion: setEstacionId, zona, elegirZona } = useEstacionElegida(usuarioId)
-  const [pestana, setPestana] = useState<Pestana>('hoy')
+  const [pestanaElegida, setPestana] = useState<Pestana>('hoy')
   const [preparado, setPreparado] = useState(false)
   const [ventana, setVentana] = useState<Ventana | null>(null)
   const [motorHistorial, setMotorHistorial] = useState<string | undefined>(undefined)
@@ -205,15 +207,20 @@ export function CampoMotores({ usuarioId }: { usuarioId: string }) {
 
   if (campo.cargando && !estado) return <ListaEsqueleto filas={4} />
 
-  const pestanas: [Pestana, string][] = [
+  const pestanas = ([
     ['hoy', pendientesHoy > 0 ? `Hoy · ${pendientesHoy}` : 'Hoy'],
     ['motores', 'Motores'],
     ['historial', 'Historial'],
     ['tanques', 'Tanques'],
     ...(puedeGeneral ? ([['general', 'General']] as [Pestana, string][]) : []),
-  ]
+  ] as [Pestana, string][]).filter(([id]) => pestanaPermitida('motores', id, acceso)) // sql/169: pestañas con permiso
+  const pestana = pestanaValida(pestanaElegida, pestanas.map(([id]) => id))
+  // sql/169: en modo «zona» se registra con el permiso de Motores, sin custodia
+  const modoRegistro = { porZona: acceso?.modo === 'zona', permitido: puedeRegistrar }
+  const COLUMNAS = ['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4', 'grid-cols-5']
 
   return (
+    <ProveedorModoAcceso valor={modoRegistro}>
     <div className="campo-legible flex flex-col gap-3 pb-24">
       <EncabezadoModulo titulo="Motores y combustible" icono="tractor" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
       <RegistroServiceWorker rutas={RUTAS_SW} />
@@ -248,7 +255,7 @@ export function CampoMotores({ usuarioId }: { usuarioId: string }) {
           <AvisoModoPruebas estacionNombre={estacion.nombre} />
           <span hidden data-estacion={estacion.nombre} />
 
-          <div role="tablist" aria-label="Motores" className={`grid gap-1 rounded-xl bg-slate-100 p-1 ${pestanas.length > 4 ? 'grid-cols-5' : 'grid-cols-4'}`} data-pestanas-motores>
+          <div role="tablist" aria-label="Motores" className={`grid gap-1 rounded-xl bg-slate-100 p-1 ${COLUMNAS[pestanas.length] ?? 'grid-cols-5'}`} data-pestanas-motores>
             {pestanas.map(([id, texto]) => (
               <button
                 key={id}
@@ -518,5 +525,6 @@ export function CampoMotores({ usuarioId }: { usuarioId: string }) {
         </>
       )}
     </div>
+    </ProveedorModoAcceso>
   )
 }

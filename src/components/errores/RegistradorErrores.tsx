@@ -24,7 +24,8 @@ export function RegistradorErrores({ usuarioId }: { usuarioId: string }) {
       const quitar = instalarCapturaGlobal()
       alMostrarError((e) => registrarError(e, { origen: 'guardado', severidad: severidadDe(e) }))
       void enviarPendientes(true)
-      void enviarLatido(true)
+      // Sin forzar (165): como mucho un latido cada 2 minutos aunque se recargue la página (la hora queda en el navegador)
+      void enviarLatido()
       const alVolver = () => {
         if (document.visibilityState === 'visible') {
           void enviarPendientes()
