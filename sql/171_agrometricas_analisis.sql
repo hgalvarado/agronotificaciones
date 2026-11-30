@@ -401,7 +401,9 @@ revoke execute on function public._agm_an_codigo(text) from public, anon, authen
  * Configuración vigente. p = {cambios_desde?: timestamptz}.
  * -> {tipos:[{codigo,nombre,activo,orden}], elementos:[{codigo,nombre,unidad,orden,columna}], ddt_plan:[{variedad,ddt}],
  *     rangos:[{id,tipo,elemento,ddt_desde,ddt_hasta,minimo,maximo}], leido_at, puede_configurar,
- *     cambios? (solo administrador, «Configurar» o Conexión AGL): [{id,objeto,clave,antes,despues,por,cambiado_en}]}
+ *     cambios? (solo administrador, «Configurar» o Conexión AGL):
+ *       [{id, objeto ('tipo'|'ddt_plan'|'rango'), clave, antes, despues, cambiado_por (nombre), cambiado_por_id, cambiado_en}]}
+ * Se llama sin parámetros (AGL) o con {cambios_desde} (por omisión, últimos 90 días).
  */
 create or replace function public.fn_agm_analisis_config(p jsonb default '{}'::jsonb)
 returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
@@ -439,9 +441,26 @@ begin
         'puede_configurar', v_conf);
     if v_conf or v_agl then
         v_res := v_res || jsonb_build_object('cambios', coalesce((
-            select jsonb_agg(jsonb_build_object('id', c.id, 'objeto', c.objeto, 'clave', c.clave, 'antes', c.antes,
-                                                'despues', c.despues, 'por', coalesce(pf.nombre, 'Sin nombre'),
-                                                'cambiado_en', c.cambiado_en) order by c.cambiado_en)
+            -- Contrato con AGL: objeto 'tipo' | 'ddt_plan' | 'rango'. antes/despues se describen solos (cada uno es la
+            -- parte COMPLETA que reemplaza): tipo {codigo,nombre,activo,orden} (null = no existía);
+            -- ddt_plan {variedad, ddts:[…]} (lista vacía = sin plan propio); rango {tipo, elemento, tramos:[{ddt_desde,
+            -- ddt_hasta,minimo,maximo}]} (lista vacía = sin referencia).
+            select jsonb_agg(jsonb_build_object(
+                       'id', c.id,
+                       'objeto', case c.objeto when 'rangos' then 'rango' else c.objeto end,
+                       'clave', c.clave,
+                       'antes', case c.objeto
+                                    when 'tipo' then c.antes
+                                    when 'ddt_plan' then jsonb_build_object('variedad', c.clave, 'ddts', coalesce(c.antes, '[]'::jsonb))
+                                    else jsonb_build_object('tipo', split_part(c.clave, '|', 1), 'elemento', split_part(c.clave, '|', 2),
+                                                            'tramos', coalesce(c.antes, '[]'::jsonb)) end,
+                       'despues', case c.objeto
+                                    when 'tipo' then c.despues
+                                    when 'ddt_plan' then jsonb_build_object('variedad', c.clave, 'ddts', coalesce(c.despues, '[]'::jsonb))
+                                    else jsonb_build_object('tipo', split_part(c.clave, '|', 1), 'elemento', split_part(c.clave, '|', 2),
+                                                            'tramos', coalesce(c.despues, '[]'::jsonb)) end,
+                       'cambiado_por', coalesce(pf.nombre, 'Sin nombre'), 'cambiado_por_id', c.cambiado_por,
+                       'cambiado_en', c.cambiado_en) order by c.cambiado_en)
               from public.agm_analisis_config_cambios c
               left join public.perfiles pf on pf.id = c.cambiado_por
              where c.cambiado_en > v_desde), '[]'::jsonb));
@@ -532,11 +551,13 @@ grant  execute on function public.fn_agm_analisis_config_guardar(jsonb) to authe
  *   p = {tipos?: [{codigo,nombre,activo?,orden?}] (los que no vienen quedan inactivos),
  *        elementos?: [{codigo,nombre,unidad?,orden?}] (solo CA,K,NA,NO3,PH,CE,P),
  *        ddt_plan?: [{variedad, ddt}], rangos?: [{tipo, elemento, ddt_desde, ddt_hasta, minimo, maximo}]}
- * leido_at = el `leido_at` de la última lectura de AGL (fn_agm_analisis_config): los cambios de campo POSTERIORES se
- * vuelven a aplicar al final (el último de cada parte), así no se pierden. Sin leido_at no se repone nada.
- * -> {tipos, elementos, ddt_plan, rangos (cuántos), cambios_campo_respetados, invalidos:[{parte, dato, error}]}
+ *        leido_at?: el `leido_at` de la última lectura de AGL (fn_agm_analisis_config)}
+ * Los cambios de campo POSTERIORES a leido_at se vuelven a aplicar al final (el último de cada parte), así no se
+ * pierden. Sin leido_at no se repone nada.
+ * -> {tipos, elementos, ddt_plan, rangos (cuántos), cambios_campo_respetados, omitidos:[{parte, dato, error}]}
  */
-create or replace function public.fn_agm_analisis_publicar_config(p jsonb, leido_at timestamptz default null)
+drop function if exists public.fn_agm_analisis_publicar_config(jsonb, timestamptz);
+create or replace function public.fn_agm_analisis_publicar_config(p jsonb)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare
     x      jsonb;
@@ -551,7 +572,7 @@ declare
     v_col  text;
     v_mi   numeric;
     v_ma   numeric;
-    v_lei  timestamptz := fn_agm_analisis_publicar_config.leido_at;
+    v_lei  timestamptz := nullif(coalesce(p, '{}'::jsonb) ->> 'leido_at', '')::timestamptz;
 begin
     perform public._agm_exigir_agl('publicar');
     p := coalesce(p, '{}'::jsonb);
@@ -646,10 +667,10 @@ begin
     end if;
 
     return jsonb_build_object('tipos', v_nt, 'elementos', v_ne, 'ddt_plan', v_nd, 'rangos', v_nr,
-                              'cambios_campo_respetados', v_nc, 'invalidos', v_inv);
+                              'cambios_campo_respetados', v_nc, 'omitidos', v_inv);
 end $$;
-revoke execute on function public.fn_agm_analisis_publicar_config(jsonb, timestamptz) from public, anon;
-grant  execute on function public.fn_agm_analisis_publicar_config(jsonb, timestamptz) to authenticated;
+revoke execute on function public.fn_agm_analisis_publicar_config(jsonb) from public, anon;
+grant  execute on function public.fn_agm_analisis_publicar_config(jsonb) to authenticated;
 
 -- ---------------------------------------------------------------- 7 · turnos para los selectores
 /**
@@ -702,11 +723,49 @@ returns jsonb language sql immutable set search_path = public, pg_temp as $$
 $$;
 revoke execute on function public._agm_an_sin_marcas(jsonb) from public, anon, authenticated;
 
-create or replace function public._agm_an_huella(j jsonb)
-returns text language sql immutable set search_path = public, pg_temp as $$
-    select encode(sha256(convert_to(public._agm_an_sin_marcas(j)::text, 'UTF8')), 'hex')
+/**
+ * Documento de una muestra tal como lo baja AGL (contrato 2026-11-30). turno_ciclo_id = agl_id del turno.
+ * Huella = sha256 hex de este documento como texto (jsonb canónico).
+ */
+drop function if exists public._agm_an_huella(jsonb);
+create or replace function public._agm_an_doc(a public.agm_analisis)
+returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
+    select jsonb_build_object(
+        'id', a.id, 'tipo', a.tipo, 'turno_ciclo_id', tc.agl_id, 'fecha', a.fecha, 'ddt', a.ddt,
+        'ca', a.ca, 'k', a.k, 'na', a.na, 'no3', a.no3, 'ph', a.ph, 'ce', a.ce, 'p', a.p,
+        'observacion', a.observacion, 'origen', a.origen, 'id_appsheet', a.id_appsheet, 'usuario_appsheet', a.usuario_appsheet,
+        'creado_por', a.creado_por, 'creado_por_email', (select lower(u.email) from auth.users u where u.id = a.creado_por),
+        'creado_en', a.creado_en,
+        'editado_por', a.editado_por, 'editado_por_email', (select lower(u.email) from auth.users u where u.id = a.editado_por),
+        'editado_en', a.editado_en,
+        'eliminado_en', a.eliminado_en, 'eliminado_por', a.eliminado_por,
+        'eliminado_por_email', (select lower(u.email) from auth.users u where u.id = a.eliminado_por),
+        'motivo_eliminacion', a.eliminado_motivo,
+        'turno', tu.codigo, 'ciclo', tc.ciclo, 'temporada', tc.temporada, 'zona', z.nombre,
+        'variedad', (select tl.variedad from public.turno_lotes tl where tl.turno_ciclo_id = tc.id and tl.variedad is not null
+                      order by tl.orden nulls last, tl.lote limit 1))
+      from public.turnos_ciclo tc
+      join public.turnos tu on tu.id = tc.turno_id
+      left join public.estaciones_riego e on e.id = tc.estacion_id
+      left join public.zonas z on z.id = coalesce(e.zona_id, tc.zona_id)
+     where tc.id = a.turno_ciclo_id
 $$;
-revoke execute on function public._agm_an_huella(jsonb) from public, anon, authenticated;
+revoke execute on function public._agm_an_doc(public.agm_analisis) from public, anon, authenticated;
+
+create or replace function public._agm_an_huella(a public.agm_analisis)
+returns text language sql stable security definer set search_path = public, pg_temp as $$
+    select encode(sha256(convert_to(public._agm_an_doc(a)::text, 'UTF8')), 'hex')
+$$;
+revoke execute on function public._agm_an_huella(public.agm_analisis) from public, anon, authenticated;
+
+/** UUID del histórico: sha256('agm_analisis_appsheet:' || id), 32 primeros hex con formato v5 (igual que _agm_uuid_appsheet, 125). */
+create or replace function public._agm_an_uuid_appsheet(p_id text)
+returns uuid language sql immutable set search_path = public, pg_temp as $$
+    select (substr(h, 1, 8) || '-' || substr(h, 9, 4) || '-5' || substr(h, 14, 3) || '-'
+            || substr('89ab', (('x' || substr(h, 17, 1))::bit(4)::int & 3) + 1, 1) || substr(h, 18, 3) || '-' || substr(h, 21, 12))::uuid
+      from (select encode(sha256(convert_to('agm_analisis_appsheet:' || p_id, 'UTF8')), 'hex') as h) x
+$$;
+revoke execute on function public._agm_an_uuid_appsheet(text) from public, anon, authenticated;
 
 /** ¿Edita/elimina ESTA muestra? Administrador; su autor con «Registrar» en la zona; o quien tenga «Configurar» en la zona. */
 create or replace function public._agm_an_puede_editar(p_creado_por uuid, p_zona uuid)
@@ -1085,11 +1144,13 @@ grant  execute on function public.fn_agm_analisis_seguimiento(date) to authentic
 -- ---------------------------------------------------------------- 10 · AGL: exportar, confirmar, purgar, histórico
 /**
  * Lo «por bajar» (nunca confirmado o cambiado desde la confirmación), incluidas las tumbas. Conexión AGL · ver.
+ * Contrato con AGL (igual que fn_agm_exportar de la 122):
  * p = {limite? (1..1000, 200), despues_de? (cursor = id texto)}
- * Huella = sha256 hex de `texto` = (fila sin 'huella' ni 'bajado_a_agl_en')::text (jsonb canónico).
- * -> {generado, hay_mas, siguiente, cuantos, sha256_lote (sha256 de las huellas unidas con '|', orden por cursor collate "C"),
- *     filas:[{cursor, id, turno_ciclo_id, turno_agl_id, turno, temporada, ciclo, zona_id, zona, tipo, fecha, ddt, eliminado,
- *             creado_por_email, creado_por_nombre, variedad, lotes:[{lote,nombre,variedad,area_mz,orden}], fila, texto, huella}]}
+ * -> {generado, hay_mas, siguiente, cuantos, sha256_lote, filas:[{cursor, id, huella, texto}]}
+ *    texto = _agm_an_doc (id, tipo, turno_ciclo_id = agl_id, fecha, ddt, ca…p, observacion, origen, id_appsheet,
+ *            usuario_appsheet, creado_por(+_email), creado_en, editado_por(+_email), editado_en, eliminado_en,
+ *            eliminado_por(+_email), motivo_eliminacion, turno, ciclo, temporada, zona, variedad)
+ *    huella = sha256 hex de texto; sha256_lote = sha256 de las huellas unidas con '|', ordenadas por cursor (collate "C").
  */
 create or replace function public.fn_agm_analisis_exportar(p jsonb default '{}'::jsonb)
 returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
@@ -1104,40 +1165,26 @@ declare
     v_lote text;
 begin
     perform public._agm_exigir_agl('ver');
-    with f as (
-        select a.id, a.id::text as cursor, public._agm_an_sin_marcas(to_jsonb(a)) as fila
+    with d as (
+        select a.id, a.id::text as cursor, public._agm_an_doc(a) as doc, a.huella as hg, a.bajado_a_agl_en as bj
           from public.agm_analisis a
-         where (a.bajado_a_agl_en is null or a.huella is distinct from public._agm_an_huella(to_jsonb(a)))
-           and (v_desp is null or a.id::text collate "C" > v_desp collate "C")
-         order by a.id::text collate "C"
+         where (v_desp is null or a.id::text collate "C" > v_desp collate "C")
+    ), f as (
+        select d.id, d.cursor, d.doc::text as texto, encode(sha256(convert_to(d.doc::text, 'UTF8')), 'hex') as huella
+          from d
+         where d.bj is null or d.hg is distinct from encode(sha256(convert_to(d.doc::text, 'UTF8')), 'hex')
+         order by d.cursor collate "C"
          limit v_lim + 1
     ), lim as (
-        select f.*, encode(sha256(convert_to(f.fila::text, 'UTF8')), 'hex') as huella
-          from f order by f.cursor collate "C" limit v_lim
+        select * from f order by cursor collate "C" limit v_lim
     )
     select (select count(*) > v_lim from f),
-           coalesce(jsonb_agg(jsonb_build_object(
-               'cursor', l.cursor, 'id', l.id, 'turno_ciclo_id', tc.id, 'turno_agl_id', tc.agl_id, 'turno', tu.codigo,
-               'temporada', tc.temporada, 'ciclo', tc.ciclo, 'zona_id', z.id, 'zona', z.nombre,
-               'tipo', l.fila ->> 'tipo', 'fecha', l.fila ->> 'fecha', 'ddt', l.fila -> 'ddt',
-               'eliminado', (l.fila ->> 'eliminado_en') is not null,
-               'creado_por_email', (select lower(u.email) from auth.users u where u.id = nullif(l.fila ->> 'creado_por', '')::uuid),
-               'creado_por_nombre', coalesce(pf.nombre, l.fila ->> 'usuario_appsheet'),
-               'variedad', (select tl.variedad from public.turno_lotes tl where tl.turno_ciclo_id = tc.id and tl.variedad is not null
-                             order by tl.orden nulls last, tl.lote limit 1),
-               'lotes', coalesce((select jsonb_agg(jsonb_build_object('lote', tl.lote, 'nombre', tl.nombre, 'variedad', tl.variedad,
-                                                                     'area_mz', tl.area_mz, 'orden', tl.orden) order by tl.orden nulls last, tl.lote)
-                                    from public.turno_lotes tl where tl.turno_ciclo_id = tc.id), '[]'::jsonb),
-               'fila', l.fila, 'texto', l.fila::text, 'huella', l.huella) order by l.cursor collate "C"), '[]'::jsonb),
+           coalesce(jsonb_agg(jsonb_build_object('cursor', l.cursor, 'id', l.id, 'huella', l.huella, 'texto', l.texto)
+                              order by l.cursor collate "C"), '[]'::jsonb),
            max(l.cursor collate "C"), count(*),
            encode(sha256(convert_to(coalesce(string_agg(l.huella, '|' order by l.cursor collate "C"), ''), 'UTF8')), 'hex')
       into v_mas, v_filas, v_sig, v_n, v_lote
-      from lim l
-      left join public.turnos_ciclo tc on tc.id = (l.fila ->> 'turno_ciclo_id')::uuid
-      left join public.turnos tu on tu.id = tc.turno_id
-      left join public.estaciones_riego e on e.id = tc.estacion_id
-      left join public.zonas z on z.id = coalesce(e.zona_id, tc.zona_id)
-      left join public.perfiles pf on pf.id = nullif(l.fila ->> 'creado_por', '')::uuid;
+      from lim l;
     return jsonb_build_object('generado', now(), 'hay_mas', coalesce(v_mas, false), 'siguiente', v_sig,
                               'cuantos', v_n, 'sha256_lote', v_lote, 'filas', v_filas);
 end $$;
@@ -1145,36 +1192,45 @@ revoke execute on function public.fn_agm_analisis_exportar(jsonb) from public, a
 grant  execute on function public.fn_agm_analisis_exportar(jsonb) to authenticated;
 
 /**
- * AGL confirma lo que guardó. p = [{id, huella}] (o {lote: [...]}). La base recalcula la huella: si coincide, marca
- * bajado_a_agl_en y huella; si la muestra cambió entre la lectura y la confirmación, queda por bajar. Conexión AGL · publicar.
- * -> {confirmadas, cambiadas:[id], no_existen:[id]}
+ * AGL confirma lo que guardó. p = {lote: [{id, huella}], cuantos?, sha256_lote?} (también acepta el arreglo solo).
+ * Si viene sha256_lote y no coincide con las huellas recibidas (o cuantos no coincide), se rechaza TODO el lote.
+ * La base recalcula la huella de cada muestra: si coincide, marca bajado_a_agl_en y huella; si cambió entre la lectura y
+ * la confirmación, va a «rechazadas» y queda por bajar. Conexión AGL · publicar.
+ * -> {confirmadas:[id], rechazadas:[id], error?}
  */
 create or replace function public.fn_agm_analisis_confirmar(p jsonb)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare
     v_lote jsonb := case when jsonb_typeof(p) = 'array' then p else p -> 'lote' end;
-    v_ok   integer;
-    v_camb jsonb;
-    v_no   jsonb;
+    v_sha  text := case when jsonb_typeof(p) = 'object' then nullif(p ->> 'sha256_lote', '') end;
+    v_cuan integer := case when jsonb_typeof(p) = 'object' then nullif(p ->> 'cuantos', '')::integer end;
+    v_ok   jsonb;
+    v_mal  jsonb;
 begin
     perform public._agm_exigir_agl('publicar');
     if jsonb_typeof(v_lote) is distinct from 'array' then
-        raise exception 'Se esperaba [{id, huella}].' using errcode = '22023';
+        raise exception 'Se esperaba {lote: [{id, huella}]}.' using errcode = '22023';
+    end if;
+    if (v_cuan is not null and v_cuan <> jsonb_array_length(v_lote))
+       or (v_sha is not null and v_sha <> (
+            select encode(sha256(convert_to(coalesce(string_agg(e ->> 'huella', '|' order by (e ->> 'id') collate "C"), ''), 'UTF8')), 'hex')
+              from jsonb_array_elements(v_lote) e)) then
+        return jsonb_build_object('confirmadas', '[]'::jsonb,
+                                  'rechazadas', coalesce((select jsonb_agg(e -> 'id') from jsonb_array_elements(v_lote) e), '[]'::jsonb),
+                                  'error', 'El lote no coincide (cuantos o sha256_lote).');
     end if;
     with x as (
         select nullif(e ->> 'id', '')::uuid as id, e ->> 'huella' as huella from jsonb_array_elements(v_lote) e
     ), u as (
         update public.agm_analisis a set bajado_a_agl_en = now(), huella = x.huella
           from x
-         where a.id = x.id and x.huella is not null and public._agm_an_huella(to_jsonb(a)) = x.huella
+         where a.id = x.id and x.huella is not null and public._agm_an_huella(a) = x.huella
         returning a.id
     )
-    select (select count(*) from u),
-           coalesce((select jsonb_agg(x.id) from x where exists (select 1 from public.agm_analisis a where a.id = x.id)
-                                                    and not exists (select 1 from u where u.id = x.id)), '[]'::jsonb),
-           coalesce((select jsonb_agg(x.id) from x where not exists (select 1 from public.agm_analisis a where a.id = x.id)), '[]'::jsonb)
-      into v_ok, v_camb, v_no;
-    return jsonb_build_object('confirmadas', v_ok, 'cambiadas', v_camb, 'no_existen', v_no);
+    select coalesce((select jsonb_agg(u.id) from u), '[]'::jsonb),
+           coalesce((select jsonb_agg(x.id) from x where not exists (select 1 from u where u.id = x.id)), '[]'::jsonb)
+      into v_ok, v_mal;
+    return jsonb_build_object('confirmadas', v_ok, 'rechazadas', v_mal);
 end $$;
 revoke execute on function public.fn_agm_analisis_confirmar(jsonb) from public, anon;
 grant  execute on function public.fn_agm_analisis_confirmar(jsonb) to authenticated;
@@ -1202,7 +1258,7 @@ begin
          where a.bajado_a_agl_en is not null and a.huella is not null
            and a.bajado_a_agl_en < now() - make_interval(days => v_ret)
            and (a.eliminado_en is not null or not tc.activo)
-           and public._agm_an_huella(to_jsonb(a)) = a.huella
+           and public._agm_an_huella(a) = a.huella
          order by a.id
          limit v_lim + 1
     ), d as (
@@ -1247,11 +1303,12 @@ grant  execute on function public.fn_agm_purgar_bajadas(jsonb) to authenticated;
 
 /**
  * Histórico de AppSheet (hoja RegistroAnalisis), Conexión AGL · publicar.
- * p = {muestras: [{id_appsheet, tipo (código o nombre: Extractor/Savia), fecha, turno_ciclo_id (= turnos_ciclo.agl_id),
- *                  usuario_appsheet, ca…p, observacion?, lotes?: [{lote,nombre?,area_mz?,variedad?,orden?}]}],
+ * p = {registros (o muestras): [{id_appsheet, tipo (código o nombre: Extractor/Savia), fecha, turno_ciclo_id (= turnos_ciclo.agl_id),
+ *                  usuario_appsheet, ca…p, observacion?, creado_en?, lotes?: [{lote,nombre?,area_mz?,variedad?,orden?}]}],
  *      mapa_usuarios: {usuarioAppSheet: 'correo@…'}}
- * id = _agm_uuid_appsheet('analisis:' || id_appsheet) (= sha256('agm_appsheet:analisis:' || id) con formato v5; AGL lo
- * recalcula igual). Idempotente: lo ya cargado no se toca. Sin turno: no se carga. Sin autor: se carga igual (queda el
+ * id = _agm_an_uuid_appsheet(id_appsheet) = sha256('agm_analisis_appsheet:' || id_appsheet), 32 primeros hex en formato
+ * uuid v5 (carácter 13 = '5'; carácter 17 = 8|9|a|b según los 2 bits bajos de ese hex), igual que _agm_uuid_appsheet (125).
+ * Idempotente: lo ya cargado no se toca. Sin turno: no se carga. Sin autor: se carga igual (queda el
  * usuario de AppSheet como nombre) y se informa. Nacen «bajados» (AGL ya los tiene).
  * -> {insertadas, ya_existian, sin_usuario:[{id_appsheet, usuario_appsheet}], sin_turno:[{id_appsheet, turno}], invalidas:[{id_appsheet, error}]}
  */
@@ -1273,22 +1330,25 @@ declare
     v_sint  jsonb := '[]'::jsonb;
     v_inv   jsonb := '[]'::jsonb;
     v_ca numeric; v_k numeric; v_na numeric; v_no3 numeric; v_ph numeric; v_ce numeric; v_p numeric;
+    v_lista jsonb;
+    v_creado timestamptz;
 begin
     perform public._agm_exigir_agl('publicar');
-    if p is null or jsonb_typeof(p -> 'muestras') is distinct from 'array' then
-        raise exception 'Se esperaba {muestras: [...], mapa_usuarios: {...}}.' using errcode = '22023';
+    v_lista := coalesce(p -> 'registros', p -> 'muestras');
+    if jsonb_typeof(v_lista) is distinct from 'array' then
+        raise exception 'Se esperaba {registros: [...], mapa_usuarios: {...}}.' using errcode = '22023';
     end if;
     select coalesce(jsonb_object_agg(lower(btrim(k)), lower(btrim(v))), '{}'::jsonb) into v_mapa
       from jsonb_each_text(coalesce(p -> 'mapa_usuarios', '{}'::jsonb)) as t(k, v);
 
-    for r in select x from jsonb_array_elements(p -> 'muestras') x loop
+    for r in select x from jsonb_array_elements(v_lista) x loop
         v_idapp := nullif(btrim(r ->> 'id_appsheet'), '');
         begin
             if v_idapp is null then
                 v_inv := v_inv || jsonb_build_object('id_appsheet', null, 'error', 'Falta id_appsheet.');
                 continue;
             end if;
-            v_id := public._agm_uuid_appsheet('analisis:' || v_idapp);
+            v_id := public._agm_an_uuid_appsheet(v_idapp);
             if exists (select 1 from public.agm_analisis where id = v_id or id_appsheet = v_idapp) then
                 v_ya := v_ya + 1;
                 continue;
@@ -1321,15 +1381,20 @@ begin
             if v_user is null then
                 v_sinu := v_sinu || jsonb_build_object('id_appsheet', v_idapp, 'usuario_appsheet', r ->> 'usuario_appsheet');
             end if;
+            begin
+                v_creado := nullif(r ->> 'creado_en', '')::timestamptz;
+            exception when others then
+                v_creado := null;
+            end;
+            v_creado := coalesce(v_creado, ((v_fecha::timestamp + interval '12 hours') at time zone 'America/Tegucigalpa'));
             insert into public.agm_analisis (id, tipo, turno_ciclo_id, fecha, ddt, ca, k, na, no3, ph, ce, p, observacion,
                                              origen, id_appsheet, usuario_appsheet, creado_por, creado_en)
             values (v_id, v_tipo, v_tc.id, v_fecha, case when v_tc.fecha_siembra is not null then v_fecha - v_tc.fecha_siembra end,
                     v_ca, v_k, v_na, v_no3, v_ph, v_ce, v_p, nullif(btrim(coalesce(r ->> 'observacion', '')), ''),
-                    'APPSHEET', v_idapp, nullif(btrim(r ->> 'usuario_appsheet'), ''), v_user,
-                    ((v_fecha::timestamp + interval '12 hours') at time zone 'America/Tegucigalpa'))
+                    'APPSHEET', v_idapp, nullif(btrim(r ->> 'usuario_appsheet'), ''), v_user, v_creado)
             on conflict do nothing;
             -- sentencia aparte: ya ve la fila
-            update public.agm_analisis a set bajado_a_agl_en = now(), huella = public._agm_an_huella(to_jsonb(a)) where a.id = v_id;
+            update public.agm_analisis a set bajado_a_agl_en = now(), huella = public._agm_an_huella(a) where a.id = v_id;
             v_ins := v_ins + 1;
             if jsonb_typeof(r -> 'lotes') = 'array' and not exists (select 1 from public.turno_lotes where turno_ciclo_id = v_tc.id) then
                 begin

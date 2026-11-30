@@ -106,7 +106,7 @@ select pg_temp.ok((select variedad = 'Sugar Kiss' and orden = 1 from turno_lotes
 -- variedad propia en el plan: Sugar Kiss solo DDT 28
 select fn_agm_analisis_publicar_config(jsonb_build_object('ddt_plan', jsonb_build_array(
     jsonb_build_object('variedad', '*', 'ddt', 24), jsonb_build_object('variedad', 'Sugar Kiss', 'ddt', 28),
-    jsonb_build_object('variedad', 'Sugar Kiss', 'ddt', 40))), null);
+    jsonb_build_object('variedad', 'Sugar Kiss', 'ddt', 40))));
 select pg_temp.ok((select count(*) = 3 from agm_analisis_ddt_plan), 'AGL reemplaza el DDT plan');
 
 -- ---------------------------------------------------------------- guardar
@@ -174,8 +174,8 @@ select pg_temp.ok((select (r->>'cambios')::int = 0 from c1b), 'lo mismo en otro 
 select pg_temp.como((select agl from k));
 create temp table c2 as select fn_agm_analisis_publicar_config(jsonb_build_object('rangos', jsonb_build_array(
     jsonb_build_object('tipo', 'SAVIA', 'elemento', 'CA', 'ddt_desde', 0, 'ddt_hasta', 61, 'minimo', 300, 'maximo', 1000),
-    jsonb_build_object('tipo', 'SAVIA', 'elemento', 'K', 'ddt_desde', 0, 'ddt_hasta', 61, 'minimo', 1500, 'maximo', 5000))),
-    now() - interval '1 hour') as r;
+    jsonb_build_object('tipo', 'SAVIA', 'elemento', 'K', 'ddt_desde', 0, 'ddt_hasta', 61, 'minimo', 1500, 'maximo', 5000)),
+    'leido_at', now() - interval '1 hour')) as r;
 select pg_temp.ok((select (r->>'cambios_campo_respetados')::int = 1 from c2), 'publicar_config: repone el cambio de campo posterior a leido_at');
 select pg_temp.ok((select count(*) = 2 from agm_analisis_rangos where tipo = 'SAVIA' and elemento = 'CA'), 'el cambio de campo no se perdió');
 select pg_temp.ok((select count(*) = 1 from agm_analisis_rangos where tipo = 'SAVIA' and elemento = 'K'), 'lo demás de AGL sí se aplicó');
@@ -186,8 +186,8 @@ select pg_temp.ok((select jsonb_array_length(r->'cambios') >= 1 from c3), 'AGL l
 create temp table x1 as select fn_agm_analisis_exportar('{}'::jsonb) as r;
 select pg_temp.ok((select (r->>'cuantos')::int = 2 from x1), 'exportar: 2 por bajar');
 select pg_temp.ok((select bool_and(encode(sha256(convert_to(f->>'texto', 'UTF8')), 'hex') = f->>'huella') from x1, jsonb_array_elements(r->'filas') f), 'huella = sha256(texto)');
-create temp table x2 as select fn_agm_analisis_confirmar((select jsonb_agg(jsonb_build_object('id', f->'id', 'huella', f->'huella')) from x1, jsonb_array_elements(r->'filas') f)) as r;
-select pg_temp.ok((select (r->>'confirmadas')::int = 2 from x2), 'confirmar: 2');
+create temp table x2 as select fn_agm_analisis_confirmar((select jsonb_build_object('lote', jsonb_agg(jsonb_build_object('id', f->'id', 'huella', f->'huella')), 'cuantos', r->'cuantos', 'sha256_lote', r->'sha256_lote') from x1, jsonb_array_elements(r->'filas') f group by r)) as r;
+select pg_temp.ok((select jsonb_array_length(r->'confirmadas') = 2 and jsonb_array_length(r->'rechazadas') = 0 from x2), 'confirmar: 2');
 select pg_temp.ok((select (fn_agm_analisis_exportar('{}'::jsonb)->>'cuantos')::int = 0), 'nada más por bajar');
 update agm_analisis set bajado_a_agl_en = now() - interval '30 days' where id in ('171a0000-0000-4000-8000-000000000001', '171a0000-0000-4000-8000-000000000002');
 create temp table x3 as select fn_agm_purgar_bajadas('{}'::jsonb) as r;
@@ -199,14 +199,16 @@ select pg_temp.ok((select not exists (select 1 from agm_analisis where id = '171
 
 -- ---------------------------------------------------------------- histórico AppSheet
 create temp table h1 as select fn_agm_analisis_cargar_appsheet(jsonb_build_object(
-    'muestras', jsonb_build_array(
+    'registros', jsonb_build_array(
         jsonb_build_object('id_appsheet', 'AS-1', 'tipo', 'Extractor', 'fecha', (select hoy - 5 from k), 'turno_ciclo_id', 'TR-171-A',
                            'usuario_appsheet', 'Glopez', 'ce', 4.5),
         jsonb_build_object('id_appsheet', 'AS-2', 'tipo', 'Savia', 'fecha', (select hoy - 5 from k), 'turno_ciclo_id', 'TR-NO-EXISTE', 'k', 1)),
     'mapa_usuarios', jsonb_build_object('glopez', 'lab@171'))) as r;
 select pg_temp.ok((select (r->>'insertadas')::int = 1 and jsonb_array_length(r->'sin_turno') = 1 from h1), 'AppSheet: 1 cargada, 1 sin turno');
 select pg_temp.ok((select creado_por = (select lab from k) and bajado_a_agl_en is not null from agm_analisis where id_appsheet = 'AS-1'), 'AppSheet: autor por correo y nace bajada');
-create temp table h2 as select fn_agm_analisis_cargar_appsheet(jsonb_build_object('muestras', jsonb_build_array(
+select pg_temp.ok((select id = _agm_an_uuid_appsheet('AS-1') from agm_analisis where id_appsheet = 'AS-1'), 'AppSheet: UUID = sha256(agm_analisis_appsheet:id)');
+select pg_temp.ok((select bool_and(c->>'objeto' in ('tipo', 'ddt_plan', 'rango')) from c3, jsonb_array_elements(r->'cambios') c), 'cambios: objeto tipo|ddt_plan|rango');
+create temp table h2 as select fn_agm_analisis_cargar_appsheet(jsonb_build_object('registros', jsonb_build_array(
     jsonb_build_object('id_appsheet', 'AS-1', 'tipo', 'Extractor', 'fecha', (select hoy - 5 from k), 'turno_ciclo_id', 'TR-171-A', 'ce', 9)))) as r;
 select pg_temp.ok((select (r->>'ya_existian')::int = 1 from h2), 'AppSheet: idempotente');
 
