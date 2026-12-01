@@ -100,7 +100,9 @@ export function Ayuda({ texto, etiqueta }: { texto: string; etiqueta?: string })
       <span
         ref={boton}
         role="button"
-        tabIndex={0}
+        // Fuera del orden de Tab (regla del usuario): Tab salta de campo en campo sin pararse en la «i».
+        // Se abre con el ratón o con el dedo.
+        tabIndex={-1}
         onClick={alternar}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') alternar(e)

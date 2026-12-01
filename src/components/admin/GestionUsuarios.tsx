@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Modal } from '@/components/ui/Modal'
 import {
   Alerta,
+  bordeError,
   Boton,
   Campo,
   Entrada,
@@ -33,6 +34,7 @@ import { FichaPermisosPersona, type PantallaFicha } from './FichaPermisosPersona
 import { HistorialAccesos } from './HistorialAccesos'
 import { DataGrid, type ColumnaGrid } from '@/components/ui/DataGrid'
 import { useMemoria } from '@/lib/memoria/useMemoria'
+import { normalizarUsuario, problemaUsuario } from '@/lib/usuarios/alias'
 
 type RolUsuario = {
   id: number
@@ -46,7 +48,7 @@ type RolUsuario = {
 
 /**
  * 93/97: quien administra usuarios solo de sus zonas (jefe de zona). null = administra todo.
- * oles: los que administra su rol (97, configurado en Permisos); null = sin la 97 (los «delegables»).
+ * roles: los que administra su rol (97, configurado en Permisos); null = sin la 97 (los «delegables»).
  */
 export type Delegacion = { zonas: string[]; roles: number[] | null } | null
 
@@ -54,6 +56,8 @@ type UsuarioAdmin = {
   id: string
   nombre: string
   email: string
+  /** 174: «Usuario (AGL)», el usuario corto para entrar sin el correo. */
+  usuario?: string | null
   rol_id: number
   departamento: string | null
   whatsapp: string | null
@@ -153,7 +157,7 @@ export function GestionUsuarios({
     if (!q) return true
     const susRoles = (u.roles_ids ?? [u.rol_id]).map((id) => rolPorId.get(id)?.nombre ?? '').join(' ')
     const susZonas = (u.zonas ?? []).map((z) => zonaPorId.get(z) ?? '').join(' ')
-    return [u.nombre, u.email, u.departamento ?? '', susRoles, susZonas].some((t) => t.toLowerCase().includes(q))
+    return [u.nombre, u.email, u.usuario ?? '', u.departamento ?? '', susRoles, susZonas].some((t) => t.toLowerCase().includes(q))
   })
 
   // Grupos: por rol principal, por zona (una persona sale en cada zona suya), por departamento o ninguno
@@ -192,6 +196,7 @@ export function GestionUsuarios({
   const columnas: ColumnaGrid<UsuarioAdmin>[] = [
     { campo: 'nombre', label: 'Nombre', tipo: 'texto', valor: (u) => u.nombre },
     { campo: 'email', label: 'Correo', tipo: 'texto', valor: (u) => u.email },
+    { campo: 'usuario', label: 'Usuario (AGL)', tipo: 'texto', valor: (u) => u.usuario || null },
     { campo: 'principal', label: 'Rol principal', tipo: 'seleccion', valor: (u) => rolPorId.get(u.rol_id)?.nombre ?? null },
     {
       campo: 'roles',
@@ -270,7 +275,7 @@ export function GestionUsuarios({
           <input
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por nombre, correo, rol, zona o departamento…"
+            placeholder="Buscar por nombre, correo, usuario, rol, zona…"
             data-buscar-usuario
             className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm placeholder:text-slate-300 focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-600/10"
           />
@@ -531,7 +536,10 @@ function FilaUsuario({
             <span className="truncate text-sm font-bold text-slate-900">{u.nombre}</span>
             {yo && <Insignia tono="verde">Tú</Insignia>}
           </span>
-          <span className="block truncate text-xs text-slate-400">{u.email}</span>
+          <span className="block truncate text-xs text-slate-400">
+            {u.email}
+            {u.usuario && <span data-usuario-corto> · {u.usuario}</span>}
+          </span>
           <span className="mt-1.5 flex flex-wrap items-center gap-1.5" data-roles-usuario>
             {susRoles.map((r) => (
               <Insignia key={r.id} tono={r.acceso_total ? 'violeta' : r.solo_lectura ? 'gris' : r.id === u.rol_id ? 'azul' : 'verde'}>
@@ -606,6 +614,7 @@ function ModalUsuario({
   const [form, setForm] = useState({
     nombre: usuario?.nombre ?? '',
     email: usuario?.email ?? '',
+    usuario: usuario?.usuario ?? '',
     password: '',
     roles: usuario ? (usuario.roles_ids ?? [usuario.rol_id]) : ([] as number[]),
     principal: usuario?.rol_id ?? 0,
@@ -620,6 +629,7 @@ function ModalUsuario({
   const [error, setError] = useState<string | null>(null)
   const [verPermisos, setVerPermisos] = useState(false)
   const [verHistorial, setVerHistorial] = useState(false)
+  const estadoUsuario = useUsuarioDisponible(form.usuario, usuario?.usuario ?? '', usuario?.id)
 
   const nombreZona = new Map(zonas.map((z) => [z.id, z.nombre]))
 
@@ -638,6 +648,9 @@ function ModalUsuario({
     if (form.roles.length === 0) faltantes.push('Al menos un rol')
     if (faltantes.length > 0) return setError(`Falta completar: ${faltantes.join(', ')}.`)
     if (!esEdicion && form.password.length < 8) return setError('La contraseña debe tener al menos 8 caracteres.')
+    const problemaCorto = problemaUsuario(form.usuario)
+    if (problemaCorto) return setError(`Usuario (AGL): ${problemaCorto}`)
+    if (estadoUsuario.ocupado) return setError('Usuario (AGL): ya lo usa otra persona.')
 
     setError(null)
     setGuardando(true)
@@ -656,8 +669,19 @@ function ModalUsuario({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(
         esEdicion
-          ? { ...comunes, activo: form.activo, ...(form.password ? { password: form.password } : {}) }
-          : { ...comunes, email: form.email, password: form.password }
+          ? {
+              ...comunes,
+              activo: form.activo,
+              ...(form.password ? { password: form.password } : {}),
+              // Solo si cambió: así guardar la ficha no toca la columna de la 174 sin necesidad.
+              ...(normalizarUsuario(form.usuario) !== normalizarUsuario(usuario?.usuario) ? { usuario: normalizarUsuario(form.usuario) } : {}),
+            }
+          : {
+              ...comunes,
+              email: form.email,
+              password: form.password,
+              ...(normalizarUsuario(form.usuario) ? { usuario: normalizarUsuario(form.usuario) } : {}),
+            }
       ),
     })
     const data = await res.json()
@@ -734,6 +758,33 @@ function ModalUsuario({
             />
           </Campo>
         </div>
+
+        <Campo
+          etiqueta="Usuario (AGL)"
+          ayuda="Opcional. El mismo usuario corto de AGL (ej. pestrella): sirve para entrar en vez del correo."
+          error={estadoUsuario.error}
+        >
+          <Entrada
+            value={form.usuario}
+            onChange={(e) => setForm({ ...form, usuario: e.target.value })}
+            onBlur={() => setForm((f) => ({ ...f, usuario: normalizarUsuario(f.usuario) }))}
+            placeholder="pestrella"
+            autoCapitalize="none"
+            autoCorrect="off"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={40}
+            data-usuario-agl
+            aria-invalid={Boolean(estadoUsuario.error)}
+            className={bordeError(estadoUsuario.error)}
+          />
+          {!estadoUsuario.error && estadoUsuario.libre && (
+            <span className="flex items-center gap-1 text-xs font-medium text-brand-700" data-usuario-libre>
+              <IconCheck className="h-3.5 w-3.5" />
+              Disponible
+            </span>
+          )}
+        </Campo>
 
         <Campo
           etiqueta={esEdicion ? 'Nueva contraseña' : 'Contraseña'}
@@ -956,4 +1007,46 @@ function ModalUsuario({
       </div>
     </Modal>
   )
+}
+
+/**
+ * Validación en vivo del «Usuario (AGL)»: formato al instante y «ya lo usa otra persona» preguntando al servidor
+ * (una consulta 400 ms después de dejar de escribir; se cancela la anterior). Sin consulta si está vacío, si no
+ * cambió respecto a lo guardado o si el formato ya está mal.
+ */
+function useUsuarioDisponible(valor: string, guardado: string, excluir?: string) {
+  const u = normalizarUsuario(valor)
+  const problema = problemaUsuario(u)
+  const igual = u === normalizarUsuario(guardado)
+  const consultar = Boolean(u) && !problema && !igual
+  const [res, setRes] = useState<{ u: string; libre: boolean } | null>(null)
+
+  useEffect(() => {
+    if (!consultar) return
+    const ctl = new AbortController()
+    // bucle-ok: espera de tecleo (debounce), no un reintento: una sola consulta por valor escrito, sin repetir al fallar.
+    const t = setTimeout(() => {
+      const qs = new URLSearchParams({ usuario: u, ...(excluir ? { excluir } : {}) })
+      fetch(`/api/usuarios/disponible?${qs}`, { signal: ctl.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { libre?: boolean } | null) => {
+          if (d && typeof d.libre === 'boolean') setRes({ u, libre: d.libre })
+        })
+        .catch(() => {
+          // Sin red o cancelada: no se dice nada; el servidor vuelve a revisar al guardar.
+        })
+    }, 400)
+    return () => {
+      clearTimeout(t)
+      ctl.abort()
+    }
+  }, [u, consultar, excluir])
+
+  const vigente = consultar && res?.u === u ? res : null
+  const ocupado = vigente?.libre === false
+  return {
+    error: problema ?? (ocupado ? 'Ya lo usa otra persona.' : null),
+    ocupado,
+    libre: vigente?.libre === true,
+  }
 }
