@@ -10,14 +10,14 @@ import { Alerta, AreaTexto, Boton, Campo, EstadoVacio, ListaEsqueleto } from '@/
 import { Modal } from '@/components/ui/Modal'
 import { BandaLateral } from '@/components/ui/Banda'
 import { renderizar } from '@/lib/manual/markdown'
-import { ELEMENTOS, evaluar, rangoPara, textoRango } from '@/lib/agrometricas/analisisPuro'
+import { ELEMENTOS, evaluar, numAnalisis, rangoPara, textoRango } from '@/lib/agrometricas/analisisPuro'
 import { eliminarMuestra, listarMuestras, mensajeError, type ConfigAnalisis, type Muestra } from '@/lib/agrometricas/analisis'
 import { SemaforoValor, claseBanda } from './Semaforo'
 
 const POR_PAGINA = 30
 const MOTIVO_MINIMO = 10
 const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
-const num = (v: number | null) => (v === null ? '—' : String(Number(v)).replace('.', ','))
+const num = (v: number | null) => numAnalisis(v)
 
 export function estadosDe(m: Muestra, config: ConfigAnalisis) {
   return ELEMENTOS.map((e) => {

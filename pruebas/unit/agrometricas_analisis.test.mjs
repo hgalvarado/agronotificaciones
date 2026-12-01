@@ -2,7 +2,7 @@
 // Los mismos casos los usa AGL (pruebas/prueba_agrometricas_analisis.py).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rangoPara, evaluar, textoDesviacion, textoRango, ddtPlanDe, numeroDe, lunesDe, lecturaAgronomica,
+import { numAnalisis, rangoPara, evaluar, textoDesviacion, textoRango, ddtPlanDe, numeroDe, lunesDe, lecturaAgronomica,
   agruparPorTurno, serieElemento, urlInformeAnalisis, filtrosDeUrlAnalisis, paramsListar, FILTROS_RESULTADOS_VACIOS } from '../../src/lib/agrometricas/analisisPuro.ts'
 
 const R = (tipo, elemento, ddt_desde, ddt_hasta, minimo, maximo) => ({ tipo, elemento, ddt_desde, ddt_hasta, minimo, maximo })
@@ -52,8 +52,18 @@ test('evaluar: solo mínimo', () => {
 
 test('textoRango', () => {
   assert.equal(textoRango(R('S', 'PH', 0, 61, 6.5, 7)), '6,5–7')
-  assert.equal(textoRango(RANGOS[3]), '≥ 1500')
+  assert.equal(textoRango(RANGOS[3]), '≥ 1.500')
   assert.equal(textoRango(null), '—')
+})
+
+test('numAnalisis: coma decimal y punto de miles en todo el módulo', () => {
+  assert.equal(numAnalisis(1600), '1.600')
+  assert.equal(numAnalisis(6.7), '6,7')
+  assert.equal(numAnalisis(0.35), '0,35')
+  assert.equal(numAnalisis(1234567.8914), '1.234.567,891')
+  assert.equal(numAnalisis(-2.5), '−2,5')
+  assert.equal(numAnalisis(null), '—')
+  assert.equal(textoDesviacion({ estado: 'alto', desviacionPct: 1250 }), 'alto +1.250,0 %')
 })
 
 test('ddtPlanDe: variedad propia o la de todas', () => {

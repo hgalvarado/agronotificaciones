@@ -92,7 +92,7 @@ export function Resultados({ config, turnos }: { config: ConfigAnalisis; turnos:
       )}
       {!error && cargando && !filas.length && <ListaEsqueleto filas={3} />}
       {!error && !cargando && !filas.length && <EstadoVacio titulo="Sin resultados" descripcion="No hay análisis con estos filtros." />}
-      {grupos.map((g) => <BloqueTurno key={g.turno_ciclo_id} grupo={g} config={config} />)}
+      {grupos.map((g, i) => <BloqueTurno key={g.turno_ciclo_id} grupo={g} config={config} numero={i + 1} />)}
     </div>
   )
 }
