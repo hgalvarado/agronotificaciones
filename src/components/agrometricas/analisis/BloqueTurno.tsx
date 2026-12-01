@@ -2,7 +2,7 @@
 
 /**
  * Un turno con sus muestras, igual en la pestaña Análisis de resultados (pantalla) y en el Informe gerencial (papel):
- * encabezado con número, tarjetas de cifras (zona, área, variedad, responsables, última muestra, fuera de rango),
+ * encabezado con número, tarjetas de cifras (zona, área, variedad, responsable del turno, última muestra, fuera de rango),
  * UNA tabla matriz por turno (filas = elementos agrupados por tipo, columnas = DDT muestreados, referencia al final;
  * la ÚLTIMA muestra resaltada), la lectura agronómica, las notas técnicas y las gráficas por elemento (banda del ciclo
  * completo). En papel la meta es 1 hoja por turno (letra ≥ 9 pt). En el teléfono la tabla se desplaza de lado con la
@@ -275,7 +275,7 @@ export function BloqueTurno({ grupo, config, impresion = false, numero }: {
         <Cifra etiqueta="Zona">{grupo.zona ?? 'Sin zona'}</Cifra>
         <Cifra etiqueta="Área">{grupo.area_mz !== null ? `${numAnalisis(grupo.area_mz, 2)} mz` : '—'}</Cifra>
         <Cifra etiqueta="Variedad">{grupo.variedades.length ? grupo.variedades.join(', ') : '—'}</Cifra>
-        <Cifra etiqueta="Responsables">{grupo.responsables.length ? grupo.responsables.join(', ') : '—'}</Cifra>
+        <Cifra etiqueta="Responsable del turno">{grupo.responsable || '—'}</Cifra>
         <Cifra etiqueta="Última" tono="verde">{ultimaM ? `DDT ${ultimaM.ddt ?? '—'} · ${fechaCorta(ultimaM.fecha)}` : '—'}<span className="ml-1 text-[11px] font-normal text-slate-500">({n})</span></Cifra>
         <Cifra etiqueta="Fuera de rango" tono={fuera ? 'rojo' : 'verde'}>
           {medidos

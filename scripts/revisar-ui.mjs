@@ -116,9 +116,9 @@ export function revisar(texto, nombre) {
     }
     // (l) elegancia: nada de negritas fuertes ni fondos de color en filas de lista
     if (enMap[i] && !esUi && /className|class=/.test(o)) {
-      if (/font-(bold|extrabold|black)/.test(o))
+      if (/\bfont-(bold|extrabold|black)\b/.test(o))
         add(i, 'negrita-en-fila', 'font-bold/extrabold dentro de una lista: usa font-medium o font-semibold (guía «Elegancia»).')
-      if (/bg-(?:red|green|blue|amber|yellow|orange|emerald|rose|sky|indigo|violet|purple|teal|cyan|lime|pink|fuchsia)-(?:50|100)/.test(o))
+      if (/\bbg-(?:red|green|blue|amber|yellow|orange|emerald|rose|sky|indigo|violet|purple|teal|cyan|lime|pink|fuchsia)-(?:50|100)\b/.test(o))
         add(i, 'fondo-color-en-fila', 'Fondo de color en una fila de lista: el color vive en la banda lateral (BandaLateral) y la insignia sobria (guía «Elegancia»).')
     }
     if (/var\(--mov-[a-z]+-fondo\)/.test(o) && !esUi) add(i, 'fondo-color-en-fila', 'Variable de fondo --mov-*-fondo en una fila: no se tiñe el fondo; usa BandaLateral + insignia sobria (guía «Elegancia»).')
@@ -145,6 +145,12 @@ export function revisar(texto, nombre) {
       const t = tag(orig, i)
       if (/\bonClick=/.test(t) && /\b(?:h-[5-9]|h-\[(?:[1-3]\d|40|4[0-3])px\])\b/.test(t) && !/min-h-|before:|after:|-inset-|touch/.test(t))
         add(i, 'boton-chico', 'Botón con altura < 44 px sin zona táctil ampliada: añade min-h-11 o un ::before que extienda el área (guía d).')
+    }
+    // ayuda fuera del orden de Tab (regla 2026-11-30): los íconos «?»/«i» y los disparadores de tooltip llevan tabIndex={-1}
+    if (/aria-label=\{?["'`][^"'`]*(Qué es|Ayuda|ayuda|Más información)/.test(o) || /\bdata-ayuda\b/.test(o)) {
+      const t = tag(orig, i) + ' ' + (orig[i - 1] ?? '') + (orig[i - 2] ?? '') + (orig[i + 1] ?? '') + (orig[i + 2] ?? '')
+      if (!/tabIndex=\{-1\}/.test(t))
+        add(i, 'ayuda-en-tab', 'Ícono de ayuda/tooltip sin tabIndex={-1}: la ayuda NO entra en el orden de Tab (Tab va de campo a campo). Usa <Ayuda> o tabIndex={-1} (guía «Ayuda fuera del Tab»).')
     }
     // seleccionar como botón, alert/confirm
     if (/>\s*Seleccionar(\s+todo\w*)?\s*</.test(o) && !esUi) add(i, 'boton-seleccionar', 'Botón «Seleccionar»: la guía no usa selección por fila; tocar la fila abre el detalle (guía c).')
@@ -220,6 +226,8 @@ function revisarAgl(src, rel) {
       add('color-fijo', 'Color fijo en JS: no cambia con el tema oscuro. Use una clase CSS con variables (--c-*).')
     if (/\bstyle:\s*["{]|\.style\.\w+\s*=/.test(l) && !/display|width|height|transform|--/.test(l))
       add('estilo-en-linea', 'Estilo en línea: muévalo a una clase CSS del módulo.')
+    if (/(fr-ayuda-boton|tp-tip|aa-ayuda|"aria-label":\s*"(Qué es|Ayuda))/.test(l) && !/tabIndex:\s*-1|tabindex:\s*"-1"/.test(l))
+      add('ayuda-en-tab', 'Ícono de ayuda/tooltip sin tabIndex: -1: la ayuda NO entra en el orden de Tab (Tab va de campo a campo; abre con mouse o dedo).')
     if (/\.map\(/.test(l) && /el\("li"/.test(l) && /BTN\.(primario|secundario|alerta|contorno)\b(?!\}?\$\{BTN_CHICO)/.test(l))
       add('boton-grande-por-fila', 'Botón grande en cada fila de una lista: use BTN_CHICO y agrupe las acciones a la derecha de una fila compacta.')
   })

@@ -71,6 +71,10 @@ La pantalla **«Fertirriego · Conexión AGL»** (Ver + Publicar) es **solo para
 Menú **Usuarios** › nueva persona o abre una existente:
 
 1. **Datos**: nombre, correo, departamento, WhatsApp.
+   - **Usuario (AGL)** (opcional): el mismo usuario corto de AGL (ej. `pestrella`). Con él la persona también puede
+     **entrar** escribiéndolo en «Correo o usuario». Solo minúsculas, números, punto, guion y guion bajo (3 a 40);
+     no se repite entre personas (te avisa al escribir). El correo sigue siendo obligatorio. No se copia de AGL:
+     se llena a mano, también para las personas que ya existen.
 2. **Roles**: marca uno o varios; toca **«Hacer principal»** en el que la represente.
 3. **Zonas**: marca sus zonas o enciende **«Todas las zonas»** (gerentes, Torre de Control). La ayuda debajo te dice
    exactamente qué verá.
@@ -132,6 +136,7 @@ Para no depender del administrador para cada alta:
   ven datos de ninguna zona: revisarlos).
 - **Activos / Inactivos / Todos**, **Agrupar por** rol principal, zona o departamento (cada grupo se pliega), y la
   vista **Tabla** con filtros por columna y exportar a Excel. La pantalla recuerda cómo la dejaste.
+- Busca también por **Usuario (AGL)**; sale junto al correo y como columna en la Tabla.
 - Toca a una persona para abrir su ficha.
 
 ---

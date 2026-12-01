@@ -78,6 +78,7 @@ export default async function InformeAnalisisPage({ searchParams }: {
   let config: ConfigAnalisis | null = null
   let muestras: Muestra[] = []
   let total = 0
+  let temporadaActiva: string | null = null
 
   const c = await supabase.rpc('fn_agm_analisis_config', { p: {} })
   if (c.error) error = c.error.message
@@ -86,14 +87,16 @@ export default async function InformeAnalisisPage({ searchParams }: {
   for (let pagina = 0; !error && pagina < TOPE_BLOQUES; pagina++) {
     const { data, error: e } = await supabase.rpc('fn_agm_analisis_listar', { p: paramsListar(filtros, pagina, POR_BLOQUE) })
     if (e) { error = e.message; break }
-    const r = data as { total: number; filas: Muestra[] }
+    const r = data as { total: number; temporada?: string | null; filas: Muestra[] }
     total = r.total
+    temporadaActiva = r.temporada ?? temporadaActiva
     muestras = muestras.concat(r.filas)
     if (muestras.length >= total || r.filas.length < POR_BLOQUE) break
   }
 
+  // Siempre la temporada activa (sql/173: fn_agm_analisis_listar la pone sola); el histórico vive en AGL.
   const temporadas = [...new Set(muestras.map((m) => m.temporada))]
-  const temporada = filtros.temporada[0] ?? (temporadas.length === 1 ? temporadas[0] : temporadas.length ? temporadas.join(', ') : 'Sin temporada')
+  const temporada = temporadaActiva ?? (temporadas.length === 1 ? temporadas[0] : temporadas.length ? temporadas.join(', ') : 'Sin temporada')
   const generado = new Intl.DateTimeFormat('es-HN', { timeZone: ZONA, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
 
   return (

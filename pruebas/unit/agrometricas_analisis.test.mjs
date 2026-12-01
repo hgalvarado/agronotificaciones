@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { numAnalisis, rangoPara, evaluar, textoDesviacion, textoRango, ddtPlanDe, numeroDe, lunesDe, lecturaAgronomica,
   agruparPorTurno, serieElemento, urlInformeAnalisis, filtrosDeUrlAnalisis, paramsListar, FILTROS_RESULTADOS_VACIOS,
-  estadoCelda, diasEntre, ddtActual, columnaCercana, columnasDdt, agruparMatriz } from '../../src/lib/agrometricas/analisisPuro.ts'
+  estadoCelda, diasEntre, ddtActual, columnaCercana, columnasDdt, agruparMatriz, ddtValido, quitarDdt, PLAN_ESTANDAR } from '../../src/lib/agrometricas/analisisPuro.ts'
 
 const R = (tipo, elemento, ddt_desde, ddt_hasta, minimo, maximo) => ({ tipo, elemento, ddt_desde, ddt_hasta, minimo, maximo })
 const RANGOS = [
@@ -124,27 +124,41 @@ test('agruparPorTurno y serieElemento', () => {
   const base = { tipo_nombre: 'Savia', temporada: 'T', ciclo: 'Ciclo 1', area_mz: 10, zona_id: 'z', zona: 'Zona 1', k: null, na: null, no3: null,
     ph: null, ce: null, p: null, observacion: null, variedad: 'SK', variedades: ['SK'], lotes: [] }
   const ms = [
-    { ...base, id: '2', tipo: 'SAVIA', turno_ciclo_id: 'a', turno: 'T1', fecha: '2026-11-20', ddt: 35, ca: 1200, creado_por_nombre: 'Ana' },
-    { ...base, id: '1', tipo: 'SAVIA', turno_ciclo_id: 'a', turno: 'T1', fecha: '2026-11-10', ddt: 25, ca: 500, creado_por_nombre: 'Ana' },
-    { ...base, id: '3', tipo: 'SAVIA', turno_ciclo_id: 'b', turno: 'T0', fecha: '2026-11-10', ddt: 25, ca: null, creado_por_nombre: 'Luis' },
+    { ...base, id: '2', tipo: 'SAVIA', turno_ciclo_id: 'a', turno: 'T1', fecha: '2026-11-20', ddt: 35, ca: 1200, creado_por_nombre: 'Ana', responsable: 'Marco Reyes' },
+    { ...base, id: '1', tipo: 'SAVIA', turno_ciclo_id: 'a', turno: 'T1', fecha: '2026-11-10', ddt: 25, ca: 500, creado_por_nombre: 'Ana', responsable: 'Marco Reyes' },
+    { ...base, id: '3', tipo: 'SAVIA', turno_ciclo_id: 'b', turno: 'T0', fecha: '2026-11-10', ddt: 25, ca: null, creado_por_nombre: 'Luis', responsable: null },
   ]
   const g = agruparPorTurno(ms)
   assert.deepEqual(g.map((x) => x.turno), ['T0', 'T1'])
   assert.deepEqual(g[1].tipos[0].muestras.map((m) => m.ddt), [25, 35])
-  assert.deepEqual(g[1].responsables, ['Ana'])
+  assert.equal(g[1].responsable, 'Marco Reyes')   // responsable del TURNO, no quien registró (Ana)
+  assert.equal(g[0].responsable, null)            // sin responsable: la pantalla muestra «—» (nunca el usuario)
   const s = serieElemento(g[1].tipos[0].muestras, 'ca', 'CA', 'SAVIA', RANGOS)
   assert.deepEqual(s.puntos.map((p) => [p.x, p.y, p.fuera]), [[25, 500, false], [35, 1200, true]])
   assert.deepEqual(s.banda, [{ x: 25, min: 300, max: 900 }, { x: 35, min: 400, max: 1000 }])
 })
 
 test('filtros del informe: ida y vuelta por la dirección', () => {
-  const f = { ...FILTROS_RESULTADOS_VACIOS, temporada: ['Temporada 2026-2027'], turnos: ['a', 'b'], ddts: ['24', '35'] }
+  const f = { ...FILTROS_RESULTADOS_VACIOS, turnos: ['a', 'b'], ddts: ['24', '35'] }
   const url = urlInformeAnalisis(f)
   const sp = {}
   for (const [k, v] of new URLSearchParams(url.split('?')[1])) sp[k] = sp[k] ? [].concat(sp[k], v) : v
   assert.deepEqual(filtrosDeUrlAnalisis(sp), f)
   assert.deepEqual(paramsListar(f).ddts, [24, 35])
-  assert.equal(paramsListar(f).temporada, 'Temporada 2026-2027')
+  assert.equal(paramsListar(f).temporada, undefined)   // sql/173: siempre la temporada activa (la pone la base)
+  assert.equal('temporada' in FILTROS_RESULTADOS_VACIOS, false)
+})
+
+test('DDT del plan: 1 a 200, ni vacío ni 0; el plan de todas nunca queda vacío (sql/173)', () => {
+  assert.equal(ddtValido(''), null)
+  assert.equal(ddtValido('0'), null)
+  assert.equal(ddtValido(' 24 '), 24)
+  assert.equal(ddtValido('201'), null)
+  assert.equal(ddtValido('2.5'), null)
+  assert.equal(ddtValido(200), 200)
+  assert.deepEqual(quitarDdt([24, 29], 24, '*'), { ddts: [29], repuesto: false })
+  assert.deepEqual(quitarDdt([24], 24, '*'), { ddts: PLAN_ESTANDAR, repuesto: true })
+  assert.deepEqual(quitarDdt([30], 30, 'Gallicum'), { ddts: [], repuesto: false })   // variedad: vacío = usa el de todas
 })
 
 // ---------------------------------------------------------------- seguimiento en matriz (sql/172; mismos casos en AGL)
