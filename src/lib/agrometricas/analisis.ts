@@ -4,7 +4,7 @@
  */
 
 import { createClient } from '@/lib/supabase/client'
-import type { DdtPlan, Rango } from './analisisPuro'
+import type { DdtPlan, FilaMatriz, Rango } from './analisisPuro'
 
 export interface TipoMuestra { codigo: string; nombre: string; activo: boolean; orden: number }
 export interface Elemento { codigo: string; nombre: string; unidad: string | null; orden: number; columna: Columna }
@@ -25,11 +25,11 @@ export interface Muestra {
   observacion: string | null; origen: string; creado_en: string; creado_por_nombre: string | null; editado_en: string | null
   editado_por_nombre: string | null; variedad: string | null; variedades: string[]; lotes: LoteTurno[]; puede_editar: boolean
 }
-export interface FilaSeguimiento {
-  turno_ciclo_id: string; turno: string; zona_id: string | null; zona: string | null; ciclo: string | null; temporada: string
-  variedad: string | null; fecha_siembra: string; tipo: string; tipo_nombre: string; ddt_plan: number; fecha_plan: string
-  estado: 'hecho' | 'pendiente' | 'atrasado'; muestra_id: string | null; muestra_fecha: string | null; muestra_ddt: number | null
-  puede_registrar: boolean
+/** Una fila de la matriz de Seguimiento (sql/172): un turno con sus celdas por DDT plan. */
+export type FilaSeguimiento = FilaMatriz
+export interface Seguimiento {
+  hoy: string; temporada: string | null; tipo: string | null; tipo_nombre: string | null
+  tipos: { codigo: string; nombre: string }[]; filas: FilaSeguimiento[]
 }
 export interface FiltrosListado {
   temporada?: string; zonas?: string[]; turnos?: string[]; tipos?: string[]; ddts?: number[]; variedades?: string[]
@@ -55,8 +55,9 @@ async function rpc<T>(nombre: string, args?: Record<string, unknown>): Promise<T
 
 export const leerConfig = () => rpc<ConfigAnalisis>('fn_agm_analisis_config', { p: {} })
 export const leerTurnos = () => rpc<{ temporada: string | null; turnos: TurnoAnalisis[] }>('fn_agm_analisis_turnos')
-export const leerSeguimiento = (lunes: string) =>
-  rpc<{ lunes: string; domingo: string; hoy: string; temporada: string | null; filas: FilaSeguimiento[] }>('fn_agm_analisis_seguimiento', { p_lunes: lunes })
+/** Una sola consulta: todos los turnos visibles × DDT plan para un tipo (zonas vacías = todas las visibles). */
+export const leerSeguimiento = (tipo: string | null, zonas: string[] = []) =>
+  rpc<Seguimiento>('fn_agm_analisis_seguimiento', { p: { ...(tipo ? { tipo } : {}), ...(zonas.length ? { zonas } : {}) } })
 export const listarMuestras = (f: FiltrosListado) =>
   rpc<{ total: number; limite: number; pagina: number; filas: Muestra[] }>('fn_agm_analisis_listar', { p: f })
 export const guardarMuestra = (p: Record<string, unknown>) =>

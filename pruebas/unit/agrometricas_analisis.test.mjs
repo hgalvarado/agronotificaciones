@@ -3,7 +3,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { rangoPara, evaluar, textoDesviacion, textoRango, ddtPlanDe, numeroDe, lunesDe, lecturaAgronomica,
-  agruparPorTurno, serieElemento, urlInformeAnalisis, filtrosDeUrlAnalisis, paramsListar, FILTROS_RESULTADOS_VACIOS } from '../../src/lib/agrometricas/analisisPuro.ts'
+  agruparPorTurno, serieElemento, urlInformeAnalisis, filtrosDeUrlAnalisis, paramsListar, FILTROS_RESULTADOS_VACIOS,
+  estadoCelda, diasEntre, ddtActual, columnaCercana, columnasDdt, agruparMatriz } from '../../src/lib/agrometricas/analisisPuro.ts'
 
 const R = (tipo, elemento, ddt_desde, ddt_hasta, minimo, maximo) => ({ tipo, elemento, ddt_desde, ddt_hasta, minimo, maximo })
 const RANGOS = [
@@ -134,4 +135,59 @@ test('filtros del informe: ida y vuelta por la dirección', () => {
   assert.deepEqual(filtrosDeUrlAnalisis(sp), f)
   assert.deepEqual(paramsListar(f).ddts, [24, 35])
   assert.equal(paramsListar(f).temporada, 'Temporada 2026-2027')
+})
+
+// ---------------------------------------------------------------- seguimiento en matriz (sql/172; mismos casos en AGL)
+test('estadoCelda: hecho, pendiente, toca, futuro y bordes ±3', () => {
+  const hoy = '2026-11-30'
+  assert.equal(estadoCelda('2026-11-01', hoy, true), 'hecho')         // con muestra manda «hecho» aunque haya pasado
+  assert.equal(estadoCelda('2026-12-25', hoy, true), 'hecho')
+  assert.equal(estadoCelda('2026-11-21', hoy, false), 'pendiente')    // hoy − 9
+  assert.equal(estadoCelda('2026-11-26', hoy, false), 'pendiente')    // hoy − 4: ventana pasada
+  assert.equal(estadoCelda('2026-11-27', hoy, false), 'toca')         // hoy − 3: aún en ventana
+  assert.equal(estadoCelda('2026-11-30', hoy, false), 'toca')
+  assert.equal(estadoCelda('2026-12-03', hoy, false), 'toca')         // hoy + 3
+  assert.equal(estadoCelda('2026-12-04', hoy, false), 'futuro')       // hoy + 4
+  assert.equal(estadoCelda(null, hoy, false), 'futuro')               // turno sin siembra
+})
+
+test('diasEntre y ddtActual (cruce de mes y año)', () => {
+  assert.equal(diasEntre('2026-10-29', '2026-11-30'), 32)
+  assert.equal(diasEntre('2026-12-30', '2027-01-02'), 3)
+  assert.equal(ddtActual('2026-10-29', '2026-11-30'), 32)
+  assert.equal(ddtActual(null, '2026-11-30'), null)
+})
+
+test('columnaCercana: el DDT plan más cercano; empate = el que viene', () => {
+  const cols = [24, 29, 35, 41, 45, 49, 55]
+  assert.equal(columnaCercana(cols, 32), 35)    // 29 y 35 a 3 días: empate → el que viene
+  assert.equal(columnaCercana(cols, 31), 29)
+  assert.equal(columnaCercana(cols, 33), 35)
+  assert.equal(columnaCercana(cols, 0), 24)
+  assert.equal(columnaCercana(cols, 90), 55)
+  assert.equal(columnaCercana(cols, null), null)
+  assert.equal(columnaCercana([], 30), null)
+})
+
+test('columnasDdt y agruparMatriz: Ciclo → Zona, contadores y «solo con pendientes»', () => {
+  const C = (ddt, estado) => ({ ddt, fecha_plan: null, estado, muestra_id: null, fecha_muestra: null, ddt_muestra: null })
+  const F = (turno, ciclo, zona, siembra, celdas) => ({ turno_ciclo_id: turno, turno, ciclo, zona_id: zona, zona, fecha_siembra: siembra,
+    lotes: [], variedad: null, ddt_actual: null, puede_registrar: true, celdas })
+  const filas = [
+    F('T3', 'Ciclo 2', 'Zona 1', '2026-10-01', [C(24, 'hecho')]),
+    F('T2', 'Ciclo 1', 'Zona 2', '2026-10-05', [C(24, 'hecho'), C(29, 'pendiente')]),
+    F('T1', 'Ciclo 1', 'Zona 2', '2026-10-01', [C(24, 'hecho'), C(29, 'hecho'), C(35, 'toca')]),
+    F('T4', 'Ciclo 10', 'Zona 1', null, [C(41, 'futuro')]),
+    F('T5', 'Ciclo 1', 'Zona 1', '2026-10-09', [C(55, 'futuro')]),
+  ]
+  assert.deepEqual(columnasDdt(filas), [24, 29, 35, 41, 55])
+  const g = agruparMatriz(filas)
+  assert.deepEqual(g.map((x) => x.ciclo), ['Ciclo 1', 'Ciclo 2', 'Ciclo 10'])   // por número de ciclo
+  assert.deepEqual(g[0].zonas.map((z) => z.zona), ['Zona 1', 'Zona 2'])
+  assert.deepEqual(g[0].zonas[1].filas.map((f) => f.turno), ['T1', 'T2'])        // por fecha de siembra
+  assert.deepEqual([g[0].zonas[1].hechos, g[0].zonas[1].total, g[0].zonas[1].pendientes], [3, 5, 1])
+  assert.deepEqual([g[0].hechos, g[0].total, g[0].pendientes], [3, 6, 1])
+  const p = agruparMatriz(filas, true)
+  assert.deepEqual(p.map((x) => x.ciclo), ['Ciclo 1'])
+  assert.deepEqual(p[0].zonas.flatMap((z) => z.filas.map((f) => f.turno)), ['T2'])
 })

@@ -91,7 +91,7 @@ export function PantallaAnalisis({ puede }: { puede: Puede }) {
       {!error && !config && <ListaEsqueleto filas={4} />}
 
       {config && pestana === 'seguimiento' && (
-        <Seguimiento puedeRegistrar={puede.registrar} onAbrir={abrirMuestras} />
+        <Seguimiento config={config} puedeRegistrar={puede.registrar} onAbrir={abrirMuestras} />
       )}
 
       {config && pestana === 'muestras' && (
