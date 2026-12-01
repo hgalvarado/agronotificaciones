@@ -99,3 +99,31 @@ antes, después); AGL lo baja, lo aplica a SU configuración y al publicar no pi
 1. sql/171 + AGL publicar configuración/lotes con variedad. 2. Muestras + Configuración en AgroNoti. 3. Seguimiento.
 4. Análisis de resultados + informe. 5. AGL: bajada, vista igual, importador AppSheet. 6. Pruebas Opus (réplica,
 unitarias, clics 412 px claro/oscuro; AGL copia aislada). Producción con «pasa a producción»; AGL lo publica el usuario.
+
+## Arreglos de producción (2026-11-30 noche, sql/173)
+Lo que se vio en producción y cómo quedó (AgroNoti + AGL):
+- **DDT plan**: el plan general quedó en `('*', 0)` (AGL guardaba la casilla vacía como 0). Ahora el DDT va de **1 a 200**
+  (ni vacío ni 0) en la base (check), en AgroNoti (`ddtValido`) y en AGL (`validar_config`, `leerDdts`). El plan «*» nunca
+  queda vacío: si se borra vuelve al estándar 24, 29, 35, 41, 45, 49, 55. La 173 repara: borra DDT < 1 y repone «*».
+- **Variedad del turno**: `turno_lotes.variedad` estaba vacía en producción (AGL publicó antes de que la base la guardara y la
+  huella por turno ya no cambiaba). AGL sube la versión de la huella (`VERSION_LOTES = "v2|"`): la próxima publicación manda
+  todos los turnos una vez. «Sincronizar todo» y cada bajada de AgroMétricas ya llaman a `publicar_lotes`.
+- **Responsable = el del TURNO** (cabecera.responsable de /TR02), nunca quien registró. Columna nullable
+  `turnos_ciclo.responsable` (tabla de turnos existente, sin tablas paralelas); AGL la manda en `fn_agm_publicar_turno_lotes`
+  (`p.turnos[].responsable`). La huella de «Terminar ciclo» (sql/102) no usa `turnos_ciclo`. Se expone en turnos, listar y
+  seguimiento; Resultados e informe (app y AGL) dicen «Responsable del turno»; si falta, «—».
+- **Variedades excluidas** (p. ej. Honeymoon): `agm_analisis_variedades_excluidas` (nombre del catálogo, como el DDT plan).
+  Se eligen del catálogo (selector con búsqueda, única/múltiple) en Configuración de la app y de AGL; bitácora con objeto
+  `variedad_excluida` ({variedad, excluida}); AGL manda (`config.json › variedades_excluidas`, la publica). Un turno cuya
+  PRIMERA variedad está excluida no sale en Seguimiento, selector de Muestras, Resultados, informe ni listado.
+- **Temporada**: el módulo ya no tiene selector propio. AgroNoti: siempre la temporada activa (`fn_agm_analisis_listar` la pone
+  si no se pide). AGL: la temporada GLOBAL de la barra superior (`temporadaGlobal.js`); la 2025-2026 se ve eligiéndola arriba.
+- **AGL manda en la configuración** (regla `campo_hasta`): «Guardar» con un cambio real fija `campo_hasta = ahora` (UTC);
+  publicar lo sube a `leido_at`; solo se adoptan cambios de campo con `cambiado_en > campo_hasta`, comparando instantes con
+  zona (no textos). En la base, `fn_agm_analisis_publicar_config` solo repone lo de campo posterior a `leido_at`. Así lo que
+  AGL borra no reaparece y lo de campo posterior a la última edición de AGL sí se adopta.
+- **AGL**: «Importar de AppSheet» pasa a Configuración › «Herramientas · una sola vez».
+- **Regla permanente (UI)**: los íconos de ayuda y los tooltips no entran en el orden de Tab (`tabIndex={-1}`; AgroNoti
+  `components/ui/Ayuda.tsx`, AGL `components/InfoDetalle.js`); guía `docs/guia-ui-ux.md` (h2) y aviso `ayuda-en-tab`.
+- Orden en producción: **173 ANTES de publicar AGL** (si AGL publica lotes antes, la base ignora el responsable y la huella v2
+  lo da por enviado).

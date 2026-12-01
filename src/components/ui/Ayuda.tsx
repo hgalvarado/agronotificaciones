@@ -100,7 +100,9 @@ export function Ayuda({ texto, etiqueta }: { texto: string; etiqueta?: string })
       <span
         ref={boton}
         role="button"
-        tabIndex={0}
+        // REGLA (2026-11-30): la ayuda NO entra en el orden de Tab. Al registrar con teclado, Tab pasa de campo a
+        // campo; el globo se abre con el mouse o el dedo. Ver docs/guia-ui-ux.md («Ayuda fuera del Tab»).
+        tabIndex={-1}
         onClick={alternar}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') alternar(e)

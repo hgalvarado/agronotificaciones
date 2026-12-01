@@ -19,6 +19,8 @@ Excepción verificada: comentario `// ui-ok: motivo` en la línea o la anterior.
 
 **h) Mobile-first a 412 px**, sin desborde horizontal. Todo operable con teclado (nada de `div` con `onClick` sin rol).
 
+**h2) Ayuda fuera del Tab (regla permanente, 2026-11-30).** Los íconos de ayuda («?», «i») y los disparadores de tooltip NO entran en el orden de Tab: al registrar con teclado, Tab pasa de campo a campo. Llevan `tabIndex={-1}` (AGL: `tabIndex: -1`); el globo sigue abriendo con el mouse o el dedo. El componente común `components/ui/Ayuda.tsx` (y `Campo ayuda=…`) ya lo cumple; no inventar otro. El hook avisa `ayuda-en-tab`.
+
 **i) Estados** vacío, de carga y de error claros; guías y botón «Regresar».
 
 **j) Verbos estándar:** Guardar, Editar, Eliminar, Importar, Exportar. Fechas en `America/Tegucigalpa` (UTC-6).

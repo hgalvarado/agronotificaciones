@@ -1,7 +1,8 @@
 'use client'
 
 /**
- * Resultados («Ver resultados»): filtros (temporada, zona, turno, DDT, variedad, tipo), por turno la tabla por DDT con
+ * Resultados («Ver resultados»): filtros (zona, turno, DDT, variedad, tipo; SIEMPRE la temporada activa, sin selector
+ * propio: sql/173), por turno la tabla por DDT con
  * semáforo, la lectura agronómica y las gráficas por elemento. «Informe» abre la versión para imprimir con los mismos filtros.
  * La base decide qué zonas ve cada persona.
  */
@@ -25,6 +26,7 @@ export function Resultados({ config, turnos }: { config: ConfigAnalisis; turnos:
   const f: FiltrosResultados = { ...FILTROS_RESULTADOS_VACIOS, ...filtros }
   const [filas, setFilas] = useState<Muestra[]>([])
   const [total, setTotal] = useState(0)
+  const [temporada, setTemporada] = useState<string | null>(null)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [intento, setIntento] = useState(0)
@@ -38,7 +40,7 @@ export function Resultados({ config, turnos }: { config: ConfigAnalisis; turnos:
       try {
         const r = await listarMuestras(JSON.parse(clave))
         if (mia !== lectura.current) return
-        setFilas(r.filas); setTotal(r.total)
+        setFilas(r.filas); setTotal(r.total); setTemporada(r.temporada ?? null)
       } catch (e) {
         if (mia === lectura.current) setError(mensajeError(e))
       } finally {
@@ -51,7 +53,6 @@ export function Resultados({ config, turnos }: { config: ConfigAnalisis; turnos:
   const opciones = useMemo(() => {
     const ddts = [...new Set(config.ddt_plan.map((d) => d.ddt))].sort((a, b) => a - b)
     return {
-      temporada: unicos(turnos.map((t) => t.temporada)).map((v) => ({ valor: v, etiqueta: v })),
       zonas: [...new Map(turnos.filter((t) => t.zona_id).map((t) => [t.zona_id as string, t.zona ?? 'Sin zona'])).entries()]
         .sort((a, b) => a[1].localeCompare(b[1])).map(([valor, etiqueta]) => ({ valor, etiqueta })),
       turnos: turnos.slice().sort((a, b) => a.turno.localeCompare(b.turno))
@@ -64,12 +65,11 @@ export function Resultados({ config, turnos }: { config: ConfigAnalisis; turnos:
 
   const grupos = useMemo(() => agruparPorTurno(filas), [filas])
   const poner = (k: keyof FiltrosResultados) => (v: string[]) => setFiltros({ ...f, [k]: v })
-  const hayFiltros = Object.values(f).some((v) => v.length)
+  const hayFiltros = (Object.keys(FILTROS_RESULTADOS_VACIOS) as (keyof FiltrosResultados)[]).some((k) => f[k].length)
 
   return (
     <div className="flex flex-col gap-3" data-resultados>
       <div className="flex flex-wrap items-end gap-2" data-filtros-resultados>
-        <SelectorMultiple etiqueta="Temporada" opciones={opciones.temporada} valores={f.temporada} onCambiar={poner('temporada')} />
         <SelectorMultiple etiqueta="Zona" opciones={opciones.zonas} valores={f.zonas} onCambiar={poner('zonas')} />
         <SelectorMultiple etiqueta="Turno" opciones={opciones.turnos} valores={f.turnos} onCambiar={poner('turnos')} />
         <SelectorMultiple etiqueta="DDT" opciones={opciones.ddts} valores={f.ddts} onCambiar={poner('ddts')} />
@@ -79,7 +79,7 @@ export function Resultados({ config, turnos }: { config: ConfigAnalisis; turnos:
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-600">{cargando ? 'Cargando…' : `${filas.length} ${filas.length === 1 ? 'muestra' : 'muestras'} en ${grupos.length} ${grupos.length === 1 ? 'turno' : 'turnos'}`}</p>
+        <p className="text-sm text-slate-600">{cargando ? 'Cargando…' : `${filas.length} ${filas.length === 1 ? 'muestra' : 'muestras'} en ${grupos.length} ${grupos.length === 1 ? 'turno' : 'turnos'}${temporada ? ` · ${temporada}` : ''}`}</p>
         <BotonLink href={urlInformeAnalisis(f)} variante="secundario" tamano="md" data-informe>Informe gerencial</BotonLink>
       </div>
       {total > filas.length && <Alerta tono="ambar">Se muestran {filas.length} de {total}. Usa los filtros para acotar.</Alerta>}

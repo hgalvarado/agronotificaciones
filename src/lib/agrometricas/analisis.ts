@@ -12,11 +12,15 @@ export type Columna = 'ca' | 'k' | 'na' | 'no3' | 'ph' | 'ce' | 'p'
 export const COLUMNAS: Columna[] = ['ca', 'k', 'na', 'no3', 'ph', 'ce', 'p']
 export interface ConfigAnalisis {
   tipos: TipoMuestra[]; elementos: Elemento[]; ddt_plan: DdtPlan[]; rangos: Rango[]; leido_at: string; puede_configurar: boolean
+  /** sql/173: variedades sin análisis (nombre del catálogo) y el catálogo de variedades para elegirlas. */
+  variedades_excluidas?: string[]; variedades_catalogo?: string[]
 }
 export interface LoteTurno { lote: string; nombre: string | null; variedad: string | null; area_mz?: number | null }
 export interface TurnoAnalisis {
   id: string; turno: string; temporada: string; ciclo: string | null; fecha_siembra: string | null; area_mz: number | null
   zona_id: string | null; zona: string | null; variedad: string | null; variedades: string[]; lotes: LoteTurno[]; puede_registrar: boolean
+  /** Responsable del turno (sql/173, lo publica AGL); null = no hay. */
+  responsable?: string | null
 }
 export interface Muestra {
   id: string; tipo: string; tipo_nombre: string; turno_ciclo_id: string; turno: string; temporada: string; ciclo: string | null
@@ -24,6 +28,7 @@ export interface Muestra {
   ca: number | null; k: number | null; na: number | null; no3: number | null; ph: number | null; ce: number | null; p: number | null
   observacion: string | null; origen: string; creado_en: string; creado_por_nombre: string | null; editado_en: string | null
   editado_por_nombre: string | null; variedad: string | null; variedades: string[]; lotes: LoteTurno[]; puede_editar: boolean
+  responsable?: string | null
 }
 /** Una fila de la matriz de Seguimiento (sql/172): un turno con sus celdas por DDT plan. */
 export type FilaSeguimiento = FilaMatriz
@@ -32,7 +37,7 @@ export interface Seguimiento {
   tipos: { codigo: string; nombre: string }[]; filas: FilaSeguimiento[]
 }
 export interface FiltrosListado {
-  temporada?: string; zonas?: string[]; turnos?: string[]; tipos?: string[]; ddts?: number[]; variedades?: string[]
+  temporada?: string; todas_las_temporadas?: boolean; zonas?: string[]; turnos?: string[]; tipos?: string[]; ddts?: number[]; variedades?: string[]
   desde?: string; hasta?: string; solo_activos?: boolean; limite?: number; pagina?: number; orden?: 'asc' | 'desc'
 }
 
@@ -59,7 +64,7 @@ export const leerTurnos = () => rpc<{ temporada: string | null; turnos: TurnoAna
 export const leerSeguimiento = (tipo: string | null, zonas: string[] = []) =>
   rpc<Seguimiento>('fn_agm_analisis_seguimiento', { p: { ...(tipo ? { tipo } : {}), ...(zonas.length ? { zonas } : {}) } })
 export const listarMuestras = (f: FiltrosListado) =>
-  rpc<{ total: number; limite: number; pagina: number; filas: Muestra[] }>('fn_agm_analisis_listar', { p: f })
+  rpc<{ total: number; limite: number; pagina: number; temporada?: string | null; filas: Muestra[] }>('fn_agm_analisis_listar', { p: f })
 export const guardarMuestra = (p: Record<string, unknown>) =>
   rpc<{ ya_existia: boolean; registro: Record<string, unknown> }>('fn_agm_analisis_guardar', { p })
 export const editarMuestra = (p: Record<string, unknown>) =>

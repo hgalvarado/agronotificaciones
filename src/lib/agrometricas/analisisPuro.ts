@@ -98,6 +98,26 @@ export function ddtPlanDe(plan: DdtPlan[], variedad: string | null | undefined):
 }
 
 /** Número escrito con coma o punto; vacío → null; otra cosa → NaN (para avisar). */
+/** DDT del plan estándar: el plan de todas las variedades («*») nunca queda vacío (sql/173). */
+export const PLAN_ESTANDAR = [24, 29, 35, 41, 45, 49, 55]
+export const DDT_MIN = 1
+export const DDT_MAX = 200
+
+/** ¿DDT válido para el plan? Entero de 1 a 200 (ni vacío ni 0). Misma regla que la sql/173 y AGL (validar_config). */
+export function ddtValido(texto: string | number | null | undefined): number | null {
+  const t = String(texto ?? '').trim()
+  if (!/^\d+$/.test(t)) return null
+  const n = Number(t)
+  return n >= DDT_MIN && n <= DDT_MAX ? n : null
+}
+
+/** Quitar un DDT del plan: si el plan general («*») queda vacío vuelve al estándar. -> {ddts, repuesto}. */
+export function quitarDdt(ddts: number[], d: number, variedad: string): { ddts: number[]; repuesto: boolean } {
+  const resto = ddts.filter((x) => x !== d)
+  if (!resto.length && variedad === '*') return { ddts: [...PLAN_ESTANDAR], repuesto: true }
+  return { ddts: resto, repuesto: false }
+}
+
 export function numeroDe(texto: string | null | undefined): number | null {
   const t = (texto ?? '').trim()
   if (!t) return null
@@ -171,11 +191,13 @@ export interface MuestraVista {
   ca: number | null; k: number | null; na: number | null; no3: number | null; ph: number | null; ce: number | null; p: number | null
   observacion: string | null; creado_por_nombre: string | null; variedad: string | null; variedades: string[]
   lotes: { lote: string; nombre: string | null; variedad: string | null }[]
+  /** Responsable del TURNO (turnos_ciclo.responsable, lo publica AGL desde /TR02); null = no hay (se muestra «—»). */
+  responsable?: string | null
 }
 export interface GrupoTipo<M extends MuestraVista = MuestraVista> { tipo: string; tipo_nombre: string; muestras: M[] }
 export interface GrupoTurno<M extends MuestraVista = MuestraVista> {
   turno_ciclo_id: string; turno: string; temporada: string; ciclo: string | null; zona: string | null; area_mz: number | null
-  variedades: string[]; lotes: MuestraVista['lotes']; responsables: string[]; tipos: GrupoTipo<M>[]
+  variedades: string[]; lotes: MuestraVista['lotes']; responsable: string | null; tipos: GrupoTipo<M>[]
 }
 
 /** Agrupa por turno (orden por zona y turno) y dentro por tipo; muestras por DDT y fecha. */
@@ -185,10 +207,11 @@ export function agruparPorTurno<M extends MuestraVista>(muestras: M[]): GrupoTur
     let g = mapa.get(m.turno_ciclo_id)
     if (!g) {
       g = { turno_ciclo_id: m.turno_ciclo_id, turno: m.turno, temporada: m.temporada, ciclo: m.ciclo, zona: m.zona, area_mz: m.area_mz,
-        variedades: m.variedades ?? [], lotes: m.lotes ?? [], responsables: [], tipos: [] }
+        variedades: m.variedades ?? [], lotes: m.lotes ?? [], responsable: null, tipos: [] }
       mapa.set(m.turno_ciclo_id, g)
     }
-    if (m.creado_por_nombre && !g.responsables.includes(m.creado_por_nombre)) g.responsables.push(m.creado_por_nombre)
+    // Responsable del TURNO (no quien registró la muestra): si falta queda null y se muestra «—».
+    if (!g.responsable && m.responsable) g.responsable = m.responsable
     let t = g.tipos.find((x) => x.tipo === m.tipo)
     if (!t) { t = { tipo: m.tipo, tipo_nombre: m.tipo_nombre, muestras: [] }; g.tipos.push(t) }
     t.muestras.push(m)
@@ -216,15 +239,15 @@ export function serieElemento(muestras: MuestraVista[], columna: string, codigo:
   return { puntos, banda }
 }
 
-/** Filtros de Resultados (todos listas: vacío = todos). Se pasan al informe por la dirección. */
-export interface FiltrosResultados { temporada: string[]; zonas: string[]; turnos: string[]; ddts: string[]; variedades: string[]; tipos: string[] }
-export const FILTROS_RESULTADOS_VACIOS: FiltrosResultados = { temporada: [], zonas: [], turnos: [], ddts: [], variedades: [], tipos: [] }
-const CLAVES_FILTRO: (keyof FiltrosResultados)[] = ['temporada', 'zonas', 'turnos', 'ddts', 'variedades', 'tipos']
+/** Filtros de Resultados (todos listas: vacío = todos). Se pasan al informe por la dirección. Sin temporada: el módulo
+ *  trabaja SIEMPRE con la temporada activa (sql/173; la base la pone en fn_agm_analisis_listar; el histórico vive en AGL). */
+export interface FiltrosResultados { zonas: string[]; turnos: string[]; ddts: string[]; variedades: string[]; tipos: string[] }
+export const FILTROS_RESULTADOS_VACIOS: FiltrosResultados = { zonas: [], turnos: [], ddts: [], variedades: [], tipos: [] }
+const CLAVES_FILTRO: (keyof FiltrosResultados)[] = ['zonas', 'turnos', 'ddts', 'variedades', 'tipos']
 
 /** Lo que se manda a fn_agm_analisis_listar. */
 export function paramsListar(f: FiltrosResultados, pagina = 0, limite = 1000): Record<string, unknown> {
   const p: Record<string, unknown> = { pagina, limite, orden: 'asc' }
-  if (f.temporada.length === 1) p.temporada = f.temporada[0]
   if (f.zonas.length) p.zonas = f.zonas
   if (f.turnos.length) p.turnos = f.turnos
   if (f.tipos.length) p.tipos = f.tipos
@@ -301,6 +324,7 @@ export interface CeldaMatriz {
 export interface FilaMatriz {
   turno_ciclo_id: string; agl_id?: string | null; turno: string; ciclo: string | null; zona_id: string | null; zona: string | null
   fecha_siembra: string | null; lotes: string[]; variedad: string | null; ddt_actual: number | null; puede_registrar: boolean
+  responsable?: string | null
   celdas: CeldaMatriz[]
 }
 export interface GrupoZona<F extends FilaMatriz = FilaMatriz> { zona: string; filas: F[]; hechos: number; total: number; pendientes: number }

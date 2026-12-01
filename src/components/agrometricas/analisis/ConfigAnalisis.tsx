@@ -2,14 +2,16 @@
 
 /**
  * Configuración (acción «Configurar»): (a) DDT plan por variedad; (b) referencias por tipo × elemento con varios tramos
- * de DDT; (c) tipos de muestra. AGL manda: lo que se cambia aquí queda en la bitácora (quién, cuándo, antes, después)
+ * de DDT; (c) tipos de muestra; (d) variedades excluidas (sql/173: del catálogo; sus turnos no se analizan). DDT de 1 a
+ * 200 y el plan de todas («*») nunca vacío. AGL manda: lo que se cambia aquí queda en la bitácora (quién, cuándo, antes, después)
  * y AGL lo adopta al «Publicar a campo». Un solo «Guardar»: la base solo anota lo que cambió de verdad.
  */
 
 import { useMemo, useState } from 'react'
 import { Acordeon } from '@/components/ui/Acordeon'
 import { Alerta, Boton, Campo, Entrada } from '@/components/ui/Primitivos'
-import { ELEMENTOS, numeroDe } from '@/lib/agrometricas/analisisPuro'
+import { SelectorMultiple } from '@/components/ui/SelectorMultiple'
+import { DDT_MAX, DDT_MIN, ELEMENTOS, ddtValido, numeroDe, quitarDdt as quitarDelPlan } from '@/lib/agrometricas/analisisPuro'
 import { guardarConfig, mensajeError, type ConfigAnalisis as Config, type TurnoAnalisis } from '@/lib/agrometricas/analisis'
 
 type Tramo = { ddt_desde: string; ddt_hasta: string; minimo: string; maximo: string }
@@ -42,18 +44,29 @@ export function ConfigAnalisis({ config, turnos, onGuardada }: { config: Config;
   const [nuevoTipo, setNuevoTipo] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [abiertas, setAbiertas] = useState<Record<string, boolean>>({ plan: true, rangos: false, tipos: false })
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [excluidas, setExcluidas] = useState<string[]>(() => config.variedades_excluidas ?? [])
+  const [abiertas, setAbiertas] = useState<Record<string, boolean>>({ plan: true, excluidas: false, rangos: false, tipos: false })
+  const catalogo = useMemo(() => {
+    const nombres = new Map<string, string>()
+    for (const v of [...(config.variedades_catalogo ?? []), ...excluidas]) if (v && !nombres.has(v.toLowerCase())) nombres.set(v.toLowerCase(), v)
+    return [...nombres.values()].sort((a, b) => a.localeCompare(b)).map((v) => ({ valor: v, etiqueta: v }))
+  }, [config.variedades_catalogo, excluidas])
 
   const variedades = useMemo(() => Object.keys(plan).sort((a, b) => (a === '*' ? -1 : b === '*' ? 1 : a.localeCompare(b))), [plan])
 
   function agregarDdt(v: string) {
-    const n = Number((nuevoDdt[v] ?? '').trim())
-    if (!Number.isInteger(n) || n < 0 || n > 200) { setError('El DDT va de 0 a 200.'); return }
+    const n = ddtValido(nuevoDdt[v])
+    if (n === null) { setError(`El DDT va de ${DDT_MIN} a ${DDT_MAX} (ni vacío ni 0).`); return }
     setError(null)
     setPlan((p) => ({ ...p, [v]: [...new Set([...(p[v] ?? []), n])].sort((a, b) => a - b) }))
     setNuevoDdt((x) => ({ ...x, [v]: '' }))
   }
-  const quitarDdt = (v: string, n: number) => setPlan((p) => ({ ...p, [v]: (p[v] ?? []).filter((d) => d !== n) }))
+  const quitarDdt = (v: string, n: number) => {
+    const r = quitarDelPlan(plan[v] ?? [], n, v)
+    setAviso(r.repuesto ? 'El plan de todas las variedades no puede quedar vacío: volvió al estándar.' : null)
+    setPlan((p) => ({ ...p, [v]: r.ddts }))
+  }
 
   const cambiarTramo = (k: string, i: number, campo: keyof Tramo, valor: string) =>
     setRangos((r) => ({ ...r, [k]: (r[k] ?? []).map((t, j) => (j === i ? { ...t, [campo]: valor } : t)) }))
@@ -83,6 +96,7 @@ export function ConfigAnalisis({ config, turnos, onGuardada }: { config: Config;
       tipos: tipos.map((t) => ({ codigo: t.nuevo ? '' : t.codigo, nombre: t.nombre.trim(), activo: t.activo, orden: t.orden })),
       ddt_plan: variedades.map((v) => ({ variedad: v, ddts: plan[v] ?? [] })),
       rangos: rangosP,
+      variedades_excluidas: excluidas,
     }
   }
 
@@ -96,6 +110,8 @@ export function ConfigAnalisis({ config, turnos, onGuardada }: { config: Config;
       setTipos(r.config.tipos.map((t) => ({ ...t })))
       setRangos(borradorRangos(r.config))
       setPlan(borradorPlan(r.config, turnos))
+      setExcluidas(r.config.variedades_excluidas ?? [])
+      setAviso(null)
       onGuardada(r.config, r.cambios)
     } catch (e) {
       setError(mensajeError(e))
@@ -110,6 +126,7 @@ export function ConfigAnalisis({ config, turnos, onGuardada }: { config: Config;
     <div className="flex flex-col gap-3" data-config-analisis>
       <p className="text-sm text-slate-600">AGL manda: lo que cambies aquí queda anotado y AGL lo adopta.</p>
       {error && <Alerta tono="rojo">{error}</Alerta>}
+      {aviso && <Alerta tono="ambar">{aviso}</Alerta>}
 
       <Acordeon titulo="DDT del plan por variedad" abierto={abiertas.plan} onAlternar={() => setAbiertas((a) => ({ ...a, plan: !a.plan }))}>
         <div className="flex flex-col gap-3" data-config-plan>
@@ -131,6 +148,13 @@ export function ConfigAnalisis({ config, turnos, onGuardada }: { config: Config;
               </div>
             </div>
           ))}
+        </div>
+      </Acordeon>
+
+      <Acordeon titulo="Variedades excluidas" abierto={abiertas.excluidas} onAlternar={() => setAbiertas((a) => ({ ...a, excluidas: !a.excluidas }))}>
+        <div className="flex flex-col gap-2" data-config-excluidas>
+          <p className="text-sm text-slate-600">No se les hacen análisis: un turno cuya primera variedad está aquí no sale en Seguimiento, Muestras ni Resultados.</p>
+          <SelectorMultiple etiqueta="Variedades" opciones={catalogo} valores={excluidas} onCambiar={setExcluidas} />
         </div>
       </Acordeon>
 
