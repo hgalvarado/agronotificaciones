@@ -4,6 +4,7 @@ import { exigirPermiso } from '@/lib/permisos/portero'
 import { ahoraIso } from '@/lib/fechas'
 import { accesosSinMigracion93, leerRoles, validarRoles } from '@/lib/usuarios/rolesPerfil'
 import { guardarAccesos, puedoEditarPersona } from '@/lib/usuarios/accesos'
+import { mensajeUsuarioDuplicado, usuarioParaGuardar } from '@/lib/usuarios/alias'
 
 /* ------------------------------------------------------------------ */
 /* PATCH · actualizar datos, rol, estado o contraseña                  */
@@ -18,6 +19,15 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     const body = await request.json()
     const { nombre, departamento, whatsapp, activo, password, zonas, todas_las_zonas } = body
     const roles = leerRoles(body)
+    // «Usuario (AGL)» (174): solo si viene en el cuerpo (la ficha lo manda cuando cambió). '' = quitarlo.
+    let usuarioCorto: string | null | undefined
+    if (body.usuario !== undefined) {
+      try {
+        usuarioCorto = usuarioParaGuardar(body.usuario)
+      } catch (e) {
+        return NextResponse.json({ error: `Usuario (AGL): ${e instanceof Error ? e.message : 'no válido'}` }, { status: 400 })
+      }
+    }
 
     const admin = createAdminClient()
 
@@ -62,11 +72,12 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     if (departamento !== undefined) cambios.departamento = departamento || null
     if (whatsapp !== undefined) cambios.whatsapp = whatsapp || null
     if (activo !== undefined) cambios.activo = activo
+    if (usuarioCorto !== undefined) cambios.usuario = usuarioCorto
 
     if (Object.keys(cambios).length > 0) {
       cambios.updated_at = ahoraIso()
       const { error } = await admin.from('perfiles').update(cambios).eq('id', id)
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 })
+      if (error) return NextResponse.json({ error: mensajeUsuarioDuplicado(error) ?? error.message }, { status: 400 })
     }
 
     // 2) Bloqueo real en Auth al desactivar.

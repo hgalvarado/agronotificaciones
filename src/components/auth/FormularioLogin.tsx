@@ -10,6 +10,10 @@
  * `?_rsc=` es el que llegaba al middleware y rebotaba—, ni esperas, ni
  * limpiezas previas: si algo falla, el botón se libera y se dice por qué.
  *
+ * «Correo o usuario» (sql/174): con «@» es el flujo de siempre, en el navegador. Sin «@» es el usuario corto
+ * («Usuario (AGL)»): se manda a /login/ingresar, que lo resuelve y entra EN EL SERVIDOR (el navegador nunca ve el
+ * correo) y deja las mismas cookies de sesión; después, la misma carga completa.
+ *
  * La página que lo envuelve es de servidor y le pasa si se llegó por
  * sesión expirada, sólo para el aviso.
  */
@@ -17,6 +21,7 @@
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Alerta, Boton, Campo, Entrada } from '@/components/ui/Primitivos'
+import { esCorreo } from '@/lib/usuarios/alias'
 
 /** Adónde ir al entrar: el enlace profundo guardado en ?next= (solo ruta interna) o la portada. */
 function destinoDespuesDeEntrar(): string {
@@ -43,8 +48,29 @@ export function FormularioLogin({ sesionExpirada = false }: { sesionExpirada?: b
     setCargando(true)
 
     try {
+      const texto = email.trim()
+      if (!esCorreo(texto)) {
+        // Usuario corto: lo resuelve el servidor (misma respuesta exista o no).
+        const res = await fetch('/login/ingresar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ usuario: texto, password }),
+          credentials: 'same-origin',
+        })
+        // El proxy redirige a «/» si ya había sesión: también es entrar.
+        if (res.ok || res.redirected) {
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          window.location.href = '/'
+          return
+        }
+        const data = (await res.json().catch(() => ({}))) as { error?: string }
+        setCargando(false)
+        setError(data.error ?? 'Usuario o contraseña incorrectos.')
+        return
+      }
+
       const { error: authError } = await createClient().auth.signInWithPassword({
-        email: email.trim(),
+        email: texto,
         password,
       })
       if (authError) {
@@ -80,11 +106,15 @@ export function FormularioLogin({ sesionExpirada = false }: { sesionExpirada?: b
         </Alerta>
       )}
 
-      <Campo etiqueta="Correo" requerido>
+      <Campo etiqueta="Correo o usuario" requerido>
         <Entrada
-          type="email"
+          type="text"
           name="email"
           autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          data-login-usuario
           value={email}
           onChange={(e) => {
             setEmail(e.target.value)

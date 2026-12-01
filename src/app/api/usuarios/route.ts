@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { exigirPermiso } from '@/lib/permisos/portero'
 import { accesosSinMigracion93, leerRoles, rolesPorPerfil, validarRoles } from '@/lib/usuarios/rolesPerfil'
 import { guardarAccesos, motivoNoAsignar, personasVisibles } from '@/lib/usuarios/accesos'
+import { mensajeUsuarioDuplicado, usuarioParaGuardar } from '@/lib/usuarios/alias'
 
 type CuentaAuth = { id: string; email: string | null; banned_until: string | null }
 
@@ -103,6 +104,13 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { email, password, nombre, departamento, whatsapp, zonas, todas_las_zonas } = body
     const roles = leerRoles(body)
+    // «Usuario (AGL)» (174): opcional; el correo sigue siendo obligatorio.
+    let usuarioCorto: string | null = null
+    try {
+      usuarioCorto = usuarioParaGuardar(body.usuario)
+    } catch (e) {
+      return NextResponse.json({ error: `Usuario (AGL): ${mensajeError(e)}` }, { status: 400 })
+    }
 
     if (!email || !password || !nombre || !roles?.roles.length) {
       return NextResponse.json(
@@ -153,11 +161,13 @@ export async function POST(request: NextRequest) {
       whatsapp: whatsapp || null,
       activo: true,
     }
+    // Solo si se escribió: sin la 174 la columna no existe y el alta de siempre debe seguir funcionando.
+    if (usuarioCorto) perfil.usuario = usuarioCorto
     const { error: errPerfil } = await admin.from('perfiles').insert(perfil)
 
     if (errPerfil) {
       await admin.auth.admin.deleteUser(creado.user.id)
-      return NextResponse.json({ error: errPerfil.message }, { status: 400 })
+      return NextResponse.json({ error: mensajeUsuarioDuplicado(errPerfil) ?? errPerfil.message }, { status: 400 })
     }
 
     // Accesos (roles, «Todas las zonas», zonas) con la sesión de quien crea: reglas de delegación + historial.
