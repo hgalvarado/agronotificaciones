@@ -113,8 +113,8 @@ select pg_temp.ok((select bool_and((f->>'puede_registrar')::boolean) from f1), '
 create temp table s2 as select fn_agm_analisis_seguimiento('{}'::jsonb) as r;
 select pg_temp.ok((select r->>'tipo' = (select codigo from agm_analisis_tipos where activo order by orden, codigo limit 1) from s2), 'sin tipo: el primer tipo activo');
 create temp table s3 as select fn_agm_analisis_seguimiento('{"tipo":"EXTRACTOR"}'::jsonb) as r;
-select pg_temp.ok((select c->>'estado' = 'pendiente' from s3, jsonb_array_elements(r->'filas') f, jsonb_array_elements(f->'celdas') c
-                    where f->>'turno' = 'T172-A' and (c->>'ddt')::int = 28), 'Extractor: la muestra de Savia no cuenta (DDT 28 pendiente)');
+select pg_temp.ok((select c->>'estado' = 'toca' and c->>'muestra_id' is null from s3, jsonb_array_elements(r->'filas') f, jsonb_array_elements(f->'celdas') c
+                    where f->>'turno' = 'T172-A' and (c->>'ddt')::int = 28), 'Extractor: la muestra de Savia no cuenta (DDT 28 sin muestra)');
 
 -- ---------------------------------------------------------------- filtro de zonas
 create temp table s4 as select fn_agm_analisis_seguimiento('{"tipo":"SAVIA","zonas":["00000000-0000-0000-0000-0000001720a2"]}'::jsonb) as r;

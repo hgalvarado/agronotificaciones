@@ -223,7 +223,7 @@ export function PieOndas() {
         <path d="M0 27 C220 20 430 24 640 26 C860 26 1020 12 1200 20 L1200 36 L0 36Z" style={{ fill: 'var(--color-turquesa-500)' }} />
         <path d="M0 31 C240 28 450 30 700 30 C900 28 1060 22 1200 27 L1200 36 L0 36Z" style={{ fill: 'var(--color-naranja-500)' }} />
       </svg>
-      <p className="mt-0.5">Agropecuaria Montelíbano S.A. · Grupo Agrolíbano · Laboratorio Nutrición Valle</p>
+      <p className="mt-0.5">Agropecuaria Montelíbano S.A. · Laboratorio Nutrición Valle</p>
     </footer>
   )
 }
