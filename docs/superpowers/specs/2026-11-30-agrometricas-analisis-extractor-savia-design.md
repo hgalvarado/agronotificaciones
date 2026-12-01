@@ -10,9 +10,18 @@ los jefes de zona (o quien el usuario dé acceso) ven resultados; el usuario con
 Cuatro pestañas, iguales en AgroNoti (`/agrometricas/analisis`, ficha «Análisis de extractor y savia» de Campo, hoy
 «Próximamente») y en AGL (vista nueva en AgroMétricas):
 
-1. **Seguimiento** — semana (lun–dom, UTC-6) con los análisis programados: por cada turno activo × tipo de muestra,
-   fecha plan = siembra + DDT plan (DDT plan de la PRIMERA variedad del turno). Estado: hecho (hay muestra ±3 días del
-   DDT plan), pendiente, atrasado. Filtros: zona, tipo, turno. Toca una fila → abre Muestras con turno/tipo/fecha llenos.
+1. **Seguimiento** — MATRIZ sin semanas (rehecha el 2026-11-30, sql/172; la lista por semana «era interminable y
+   confundía»). Todos los turnos activos de la temporada activa que la persona ve por zona, agrupados **Ciclo → Zona**
+   (grupos plegables con «✓ hechos/total» y «⚠ pendientes»). Una fila por turno: **Turno** (fija a la izquierda en el
+   teléfono) · Fecha de siembra (dd/mm/aaaa) · Lote(s) (nombres) · Variedad (primera) · DDT actual (hoy UTC-6 − siembra) ·
+   una columna por DDT plan (unión de los DDT plan; 24, 29, 35, 41, 45, 49, 55 por defecto). Arriba: botones por tipo
+   (Savia | Extractor; un tipo a la vez), Zona (selector con búsqueda, única/múltiple), «Solo con pendientes» y leyenda.
+   Celda (misma regla en la base, `estadoCelda` en TS y `estado_celda` en AGL):
+   ✓ verde **hecho** = muestra de ese tipo a ±3 días del DDT plan (tocar → fecha, DDT y resultados con semáforo);
+   ⚠ rojo **pendiente** = sin muestra y fecha plan + 3 < hoy (tocar → Muestras lleno con turno/tipo/fecha, solo con
+   «Registrar»); ● ámbar **toca** = hoy dentro de fecha plan ± 3 (también abre Muestras); · gris **aún no** (title con
+   la fecha plan); vacía = ese DDT no está en el plan de la variedad del turno. Se resalta, por fila, la celda del DDT
+   plan más cercano al DDT actual (empate: el que viene). Turno sin siembra: DDT actual «—» y celdas «aún no».
 2. **Muestras** — registrar: tipo (catálogo ampliable: Extractor, Savia), ciclo, fecha de muestra, turno (de los
    activos de la temporada activa en las zonas de la persona), lotes y variedad (solo lectura, del turno), DDT (lo
    calcula la base: fecha − siembra), Ca, K, Na, NO3, pH, CE, P (vacío permitido = no se midió), observación técnica
@@ -52,6 +61,10 @@ antes, después); AGL lo baja, lo aplica a SU configuración y al publicar no pi
 - Permisos (pantalla nueva `agrometricas_analisis`, sin roles fijos): `ver` (Seguimiento), `registrar` (Muestras),
   `ver_resultados` (Análisis de resultados e informe; solo zonas de la persona), `configurar`. Administrador por
   `fn_es_admin()`. No se concede a ningún rol: lo reparte el usuario.
+- `fn_agm_analisis_seguimiento(p jsonb {tipo?, zonas?})` (sql/172, reemplaza la de `p_lunes date`): una sola consulta
+  (laterales y joins, sin función por fila) → {hoy, temporada, tipo, tipo_nombre, tipos, filas:[{turno_ciclo_id, agl_id,
+  turno, ciclo, zona_id, zona, fecha_siembra, lotes, variedad, ddt_actual, puede_registrar, celdas:[{ddt, fecha_plan,
+  estado, muestra_id, fecha_muestra, ddt_muestra, valores}]}]}. En desarrollo: ~15 kB y ~150 ms.
 - Regla de velocidad: un listado paginado sin función por fila; la evaluación contra rangos es un join (rango por
   tipo+elemento+tramo de DDT), no una función por muestra.
 

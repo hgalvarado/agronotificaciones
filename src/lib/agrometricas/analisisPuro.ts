@@ -231,3 +231,97 @@ export function filtrosDeUrlAnalisis(sp: Record<string, string | string[] | unde
   }
   return f
 }
+
+// ---------------------------------------------------------------- seguimiento en matriz (sql/172)
+
+/**
+ * Estado de una celda turno × DDT plan (misma regla en la base y en AGL `estado_celda`):
+ *  - hecho: hay muestra de ese tipo a ±3 días del DDT plan;
+ *  - pendiente: sin muestra y la ventana ya pasó (fecha plan + 3 < hoy);
+ *  - toca: sin muestra y hoy está dentro de fecha plan ± 3 (toca esta semana);
+ *  - futuro: sin muestra y aún no llega, o sin fecha plan (turno sin siembra).
+ */
+export type EstadoCelda = 'hecho' | 'pendiente' | 'toca' | 'futuro'
+export const VENTANA_HECHO = 3
+
+/** Días de `desde` a `hasta` (ISO 'AAAA-MM-DD'; ya en UTC-6). */
+export function diasEntre(desde: string, hasta: string): number {
+  const d = (iso: string) => { const [a, m, x] = iso.slice(0, 10).split('-').map(Number); return Date.UTC(a, m - 1, x) }
+  return Math.round((d(hasta) - d(desde)) / 86400000)
+}
+
+export function estadoCelda(fechaPlan: string | null | undefined, hoy: string, hayMuestra: boolean): EstadoCelda {
+  if (hayMuestra) return 'hecho'
+  if (!fechaPlan) return 'futuro'
+  const faltan = diasEntre(hoy, fechaPlan)   // negativo = ya pasó
+  if (faltan < -VENTANA_HECHO) return 'pendiente'
+  if (faltan <= VENTANA_HECHO) return 'toca'
+  return 'futuro'
+}
+
+/** DDT de hoy (hoy − siembra); sin siembra → null. */
+export function ddtActual(siembra: string | null | undefined, hoy: string): number | null {
+  return siembra ? diasEntre(siembra, hoy) : null
+}
+
+/** El DDT plan más cercano al DDT actual (empate: el que viene). Sin DDT actual o sin columnas → null. */
+export function columnaCercana(ddts: number[], actual: number | null | undefined): number | null {
+  if (actual === null || actual === undefined || !ddts.length) return null
+  let mejor: number | null = null
+  for (const d of ddts) {
+    if (mejor === null) { mejor = d; continue }
+    const a = Math.abs(d - actual), b = Math.abs(mejor - actual)
+    if (a < b || (a === b && d > mejor)) mejor = d
+  }
+  return mejor
+}
+
+export interface CeldaMatriz {
+  ddt: number; fecha_plan: string | null; estado: EstadoCelda; muestra_id: string | null; fecha_muestra: string | null
+  ddt_muestra: number | null; valores?: Record<string, number> | null
+}
+export interface FilaMatriz {
+  turno_ciclo_id: string; agl_id?: string | null; turno: string; ciclo: string | null; zona_id: string | null; zona: string | null
+  fecha_siembra: string | null; lotes: string[]; variedad: string | null; ddt_actual: number | null; puede_registrar: boolean
+  celdas: CeldaMatriz[]
+}
+export interface GrupoZona<F extends FilaMatriz = FilaMatriz> { zona: string; filas: F[]; hechos: number; total: number; pendientes: number }
+export interface GrupoCiclo<F extends FilaMatriz = FilaMatriz> { ciclo: string; zonas: GrupoZona<F>[]; hechos: number; total: number; pendientes: number }
+
+/** Columnas = unión ordenada de los DDT plan de las filas. */
+export function columnasDdt(filas: { celdas: { ddt: number }[] }[]): number[] {
+  return [...new Set(filas.flatMap((f) => f.celdas.map((c) => Number(c.ddt))))].sort((a, b) => a - b)
+}
+
+const numCiclo = (c: string) => { const n = c.replace(/\D+/g, ''); return n ? Number(n) : Number.MAX_SAFE_INTEGER }
+function contar(filas: FilaMatriz[]) {
+  let hechos = 0, total = 0, pendientes = 0
+  for (const f of filas) for (const c of f.celdas) { total++; if (c.estado === 'hecho') hechos++; if (c.estado === 'pendiente') pendientes++ }
+  return { hechos, total, pendientes }
+}
+
+/**
+ * Agrupa por Ciclo → Zona con contadores (hechos / total de celdas del plan, y pendientes). Filas por fecha de siembra
+ * y turno (sin siembra al final). `soloPendientes`: deja solo los turnos con alguna celda «pendiente».
+ */
+export function agruparMatriz<F extends FilaMatriz>(filas: F[], soloPendientes = false): GrupoCiclo<F>[] {
+  const usar = soloPendientes ? filas.filter((f) => f.celdas.some((c) => c.estado === 'pendiente')) : filas
+  const ciclos = new Map<string, Map<string, F[]>>()
+  for (const f of usar) {
+    const c = f.ciclo ?? 'Sin ciclo', z = f.zona ?? 'Sin zona'
+    if (!ciclos.has(c)) ciclos.set(c, new Map())
+    const zs = ciclos.get(c)!
+    if (!zs.has(z)) zs.set(z, [])
+    zs.get(z)!.push(f)
+  }
+  const orden = (a: F, b: F) => (a.fecha_siembra ?? '9999').localeCompare(b.fecha_siembra ?? '9999') || a.turno.localeCompare(b.turno)
+  return [...ciclos.entries()]
+    .sort((a, b) => numCiclo(a[0]) - numCiclo(b[0]) || a[0].localeCompare(b[0]))
+    .map(([ciclo, zs]) => {
+      const zonas = [...zs.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([zona, fs]) => {
+        const lista = fs.slice().sort(orden)
+        return { zona, filas: lista, ...contar(lista) }
+      })
+      return { ciclo, zonas, ...contar(zonas.flatMap((z) => z.filas)) }
+    })
+}
