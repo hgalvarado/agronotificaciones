@@ -2,7 +2,7 @@
 // Los mismos casos los usa AGL (pruebas/prueba_agrometricas_analisis.py).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rangoPara, evaluar, textoDesviacion, textoRango, ddtPlanDe, numeroDe, lunesDe, lecturaAgronomica,
+import { numAnalisis, rangoPara, evaluar, textoDesviacion, textoRango, ddtPlanDe, numeroDe, lunesDe, lecturaAgronomica,
   agruparPorTurno, serieElemento, urlInformeAnalisis, filtrosDeUrlAnalisis, paramsListar, FILTROS_RESULTADOS_VACIOS,
   estadoCelda, diasEntre, ddtActual, columnaCercana, columnasDdt, agruparMatriz } from '../../src/lib/agrometricas/analisisPuro.ts'
 
@@ -30,10 +30,10 @@ test('rangoPara: sin tramo para el DDT, tipo o elemento -> null', () => {
 test('evaluar: desviaciones exactas', () => {
   const ca = evaluar(1200, R('SAVIA', 'CA', 0, 61, 300, 1000))
   assert.deepEqual(ca, { estado: 'alto', desviacionPct: 20 })
-  assert.equal(textoDesviacion(ca), 'alto +20,0 %')
+  assert.equal(textoDesviacion(ca), 'alto +20.0 %')
   const ph = evaluar(6.2, R('SAVIA', 'PH', 0, 61, 6.5, 7))
   assert.deepEqual(ph, { estado: 'bajo', desviacionPct: -4.6 })
-  assert.equal(textoDesviacion(ph), 'bajo −4,6 %')
+  assert.equal(textoDesviacion(ph), 'bajo −4.6 %')
   assert.deepEqual(evaluar(6.8, R('SAVIA', 'PH', 0, 61, 6.5, 7)), { estado: 'dentro', desviacionPct: null })
   assert.equal(evaluar(7, R('SAVIA', 'PH', 0, 61, 6.5, 7)).estado, 'dentro')   // el límite cuenta como dentro
 })
@@ -52,9 +52,19 @@ test('evaluar: solo mínimo', () => {
 })
 
 test('textoRango', () => {
-  assert.equal(textoRango(R('S', 'PH', 0, 61, 6.5, 7)), '6,5–7')
-  assert.equal(textoRango(RANGOS[3]), '≥ 1500')
+  assert.equal(textoRango(R('S', 'PH', 0, 61, 6.5, 7)), '6.5–7')
+  assert.equal(textoRango(RANGOS[3]), '≥ 1,500')
   assert.equal(textoRango(null), '—')
+})
+
+test('numAnalisis: es-HN como el resto de la app', () => {
+  assert.equal(numAnalisis(1600), '1,600')
+  assert.equal(numAnalisis(6.7), '6.7')
+  assert.equal(numAnalisis(0.35), '0.35')
+  assert.equal(numAnalisis(1234567.8914), '1,234,567.891')
+  assert.equal(numAnalisis(-2.5), (-2.5).toLocaleString('es-HN'))
+  assert.equal(numAnalisis(null), '—')
+  assert.equal(textoDesviacion({ estado: 'alto', desviacionPct: 1250 }), 'alto +1,250.0 %')
 })
 
 test('ddtPlanDe: variedad propia o la de todas', () => {

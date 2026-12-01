@@ -461,6 +461,22 @@ html[data-tema='oscuro'] input[type='date']::-webkit-calendar-picker-indicator {
   filter: invert(0.75);
 }
 
+/* Gráficas de Análisis de extractor y savia: en oscuro la línea y la banda
+ * del tono de papel casi no se veían. Tonos claros medidos sobre #171d26. */
+html[data-tema='oscuro'] .grafica-analisis {
+  --ga-linea: #5ee08c;
+  --ga-banda: color-mix(in srgb, #b2d972 22%, transparent);
+  --ga-banda-borde: #b2d972;
+  --ga-eje: #3b4657;
+  --ga-texto: #bcc6d6;
+  --ga-valor: #f2f6fb;
+  --ga-dentro: #5ee08c;
+  --ga-bajo: #f8a06c;
+  --ga-alto: #fb8b8b;
+  --ga-sin: #9fabbe;
+  --ga-aro: #171d26;
+}
+
 } /* fin de @media screen: lo de arriba es sólo para pantalla */
 
 /* ------------------------------------------------------------------ */
@@ -592,3 +608,22 @@ html.ver-mejor[data-tema='oscuro'] input::placeholder,
 html.ver-mejor[data-tema='oscuro'] textarea::placeholder { color: #bcc6d6; }
 html.ver-mejor[data-tema='oscuro'] .rounded-2xl.border,
 html.ver-mejor[data-tema='oscuro'] .rounded-xl.border { border-color: #8d99ad; }
+
+/* ------------------------------------------------------------------ */
+/* Gráficas de Análisis de extractor y savia (pantalla clara y papel)   */
+/* ------------------------------------------------------------------ */
+.grafica-analisis {
+  --ga-linea: var(--color-brand-600);
+  --ga-banda: color-mix(in srgb, var(--color-lima-500) 26%, transparent);
+  --ga-banda-borde: var(--color-lima-700);
+  --ga-eje: var(--color-slate-200);
+  --ga-texto: var(--color-slate-500);
+  --ga-valor: var(--color-slate-900);
+  --ga-dentro: var(--color-brand-600);
+  --ga-bajo: var(--color-amber-600);
+  --ga-alto: var(--color-red-600);
+  --ga-sin: var(--color-slate-400);
+  --ga-aro: var(--color-white);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}

@@ -25,7 +25,7 @@ const dias = (desde: string, hasta: string) => {
   const b = Date.UTC(+hasta.slice(0, 4), +hasta.slice(5, 7) - 1, +hasta.slice(8, 10))
   return Math.round((b - a) / 86_400_000)
 }
-const aTexto = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v).replace('.', ','))
+const aTexto = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v))   // lo que se muestra va en es-HN (punto decimal); al escribir se acepta coma o punto
 
 export function FormMuestra({ config, turnos, prefill, editando, onGuardado, onCancelar }: {
   config: ConfigAnalisis

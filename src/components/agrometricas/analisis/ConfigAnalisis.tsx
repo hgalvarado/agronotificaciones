@@ -14,7 +14,7 @@ import { guardarConfig, mensajeError, type ConfigAnalisis as Config, type TurnoA
 
 type Tramo = { ddt_desde: string; ddt_hasta: string; minimo: string; maximo: string }
 type TipoBorrador = { codigo: string; nombre: string; activo: boolean; orden: number; nuevo?: boolean }
-const s = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v).replace('.', ','))
+const s = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v))   // lo que se muestra va en es-HN (punto decimal); al escribir se acepta coma o punto
 const clave = (tipo: string, el: string) => `${tipo}|${el}`
 
 function borradorRangos(config: Config): Record<string, Tramo[]> {

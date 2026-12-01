@@ -52,20 +52,38 @@ export function evaluar(valor: number | null | undefined, rango: Rango | null): 
   return { estado: 'dentro', desviacionPct: null }
 }
 
-/** «dentro», «bajo −4,6 %», «alto +20,0 %», «sin referencia», «no medido». */
+/** Formateadores es-HN (Intl), el mismo formato de números de toda la app («1,600», «6.7»). */
+const FORMATOS = new Map<string, Intl.NumberFormat>()
+const formato = (min: number, max: number) => {
+  const k = `${min}|${max}`
+  let f = FORMATOS.get(k)
+  if (!f) { f = new Intl.NumberFormat('es-HN', { minimumFractionDigits: min, maximumFractionDigits: max }); FORMATOS.set(k, f) }
+  return f
+}
+
+/**
+ * Número del módulo de análisis en es-HN, igual que el resto de la app (tablas, referencias, desviaciones, gráficas e
+ * informe): hasta `dec` decimales sin ceros de más («1,600», «6.7», «0.35»); `min` fija decimales mínimos. '—' si no hay.
+ */
+export function numAnalisis(v: number | null | undefined, dec = 3, min = 0): string {
+  if (v === null || v === undefined || !Number.isFinite(Number(v))) return '—'
+  return formato(min, Math.max(min, dec)).format(Number(v))
+}
+
+/** «dentro», «bajo −4.6 %», «alto +20.0 %», «sin referencia», «no medido». */
 export function textoDesviacion(e: Evaluacion): string {
   if (e.estado === 'dentro') return 'dentro'
   if (e.estado === 'sin_referencia') return 'sin referencia'
   if (e.estado === 'no_medido') return 'no medido'
   if (e.desviacionPct === null) return e.estado
-  const n = Math.abs(e.desviacionPct).toFixed(1).replace('.', ',')
+  const n = numAnalisis(Math.abs(e.desviacionPct), 1, 1)
   return `${e.estado} ${e.desviacionPct < 0 ? '−' : '+'}${n} %`
 }
 
 /** «300–1000», «≥ 300», «≤ 7» o «—». */
 export function textoRango(r: Rango | null): string {
   if (!r) return '—'
-  const f = (n: number) => String(Number(n)).replace('.', ',')
+  const f = (n: number) => numAnalisis(n)
   if (r.minimo !== null && r.maximo !== null) return `${f(r.minimo)}–${f(r.maximo)}`
   if (r.minimo !== null) return `≥ ${f(r.minimo)}`
   if (r.maximo !== null) return `≤ ${f(r.maximo)}`
