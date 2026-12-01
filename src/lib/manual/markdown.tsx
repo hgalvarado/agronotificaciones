@@ -19,10 +19,10 @@ export function idDeTitulo(t: string): string {
     .replace(/^-|-$/g, '')
 }
 
-/** **negrita**, `código` y [texto](url) dentro de una línea. */
+/** **negrita**, *cursiva*, `código` y [texto](url) dentro de una línea. */
 export function enLinea(texto: string, clave = 'l'): ReactNode[] {
   const partes: ReactNode[] = []
-  const patron = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\([^)]+\)/g
+  const patron = /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\([^)]+\)|\*([^*\s](?:[^*]*[^*\s])?)\*/g
   let ultimo = 0
   let m: RegExpExecArray | null
   let n = 0
@@ -30,6 +30,7 @@ export function enLinea(texto: string, clave = 'l'): ReactNode[] {
     if (m.index > ultimo) partes.push(texto.slice(ultimo, m.index))
     if (m[1] !== undefined) partes.push(<strong key={`${clave}-${n++}`} className="font-semibold text-slate-900">{m[1]}</strong>)
     else if (m[2] !== undefined) partes.push(<code key={`${clave}-${n++}`} className="rounded bg-slate-100 px-1 text-[0.85em]">{m[2]}</code>)
+    else if (m[4] !== undefined) partes.push(<em key={`${clave}-${n++}`}>{m[4]}</em>)
     else partes.push(m[3])
     ultimo = m.index + m[0].length
   }
