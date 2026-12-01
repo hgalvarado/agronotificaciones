@@ -52,26 +52,31 @@ export function evaluar(valor: number | null | undefined, rango: Rango | null): 
   return { estado: 'dentro', desviacionPct: null }
 }
 
-/**
- * Número del módulo de análisis, en un solo formato en todo (tablas, referencias, desviaciones, gráficas e informe):
- * coma decimal y punto de miles («1.600», «6,7», «0,35»). Hasta `dec` decimales, sin ceros de más. '—' si no hay.
- */
-export function numAnalisis(v: number | null | undefined, dec = 3): string {
-  if (v === null || v === undefined || !Number.isFinite(Number(v))) return '—'
-  const f = 10 ** dec
-  const n = Math.round(Math.abs(Number(v)) * f) / f
-  const [ent, frac] = String(n).split('.')
-  const miles = ent.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-  return `${Number(v) < 0 && n !== 0 ? '−' : ''}${miles}${frac ? `,${frac}` : ''}`
+/** Formateadores es-HN (Intl), el mismo formato de números de toda la app («1,600», «6.7»). */
+const FORMATOS = new Map<string, Intl.NumberFormat>()
+const formato = (min: number, max: number) => {
+  const k = `${min}|${max}`
+  let f = FORMATOS.get(k)
+  if (!f) { f = new Intl.NumberFormat('es-HN', { minimumFractionDigits: min, maximumFractionDigits: max }); FORMATOS.set(k, f) }
+  return f
 }
 
-/** «dentro», «bajo −4,6 %», «alto +20,0 %», «sin referencia», «no medido». */
+/**
+ * Número del módulo de análisis en es-HN, igual que el resto de la app (tablas, referencias, desviaciones, gráficas e
+ * informe): hasta `dec` decimales sin ceros de más («1,600», «6.7», «0.35»); `min` fija decimales mínimos. '—' si no hay.
+ */
+export function numAnalisis(v: number | null | undefined, dec = 3, min = 0): string {
+  if (v === null || v === undefined || !Number.isFinite(Number(v))) return '—'
+  return formato(min, Math.max(min, dec)).format(Number(v))
+}
+
+/** «dentro», «bajo −4.6 %», «alto +20.0 %», «sin referencia», «no medido». */
 export function textoDesviacion(e: Evaluacion): string {
   if (e.estado === 'dentro') return 'dentro'
   if (e.estado === 'sin_referencia') return 'sin referencia'
   if (e.estado === 'no_medido') return 'no medido'
   if (e.desviacionPct === null) return e.estado
-  const n = numAnalisis(Math.abs(e.desviacionPct), 1).replace(/^(\d[\d.]*)$/, '$1,0')
+  const n = numAnalisis(Math.abs(e.desviacionPct), 1, 1)
   return `${e.estado} ${e.desviacionPct < 0 ? '−' : '+'}${n} %`
 }
 
