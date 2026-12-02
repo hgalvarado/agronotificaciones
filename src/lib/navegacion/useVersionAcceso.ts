@@ -26,14 +26,15 @@ export function useVersionAcceso(inicial: number | null): { cambioReciente: numb
   const supabase = useMemo(() => createClient(), [])
   const [cambioReciente, setCambioReciente] = useState(0)
   const vigilante = useRef<ReturnType<typeof crearVigilanteVersion> | null>(null)
-  if (vigilante.current === null) vigilante.current = crearVigilanteVersion(inicial, { desde: Date.now() })
   const montado = useRef(true)
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Tras un refresco el layout trae la versión nueva: el vigilante la toma como la conocida. Un null pasajero
   // (la lectura falló un instante) no apaga el refresco: se conserva la versión que ya se tenía.
   useEffect(() => {
-    vigilante.current?.adoptar(inicial)
+    // Se crea al montar (no en el render: lee la hora) y desde entonces solo adopta lo que trae el layout
+    if (vigilante.current === null) vigilante.current = crearVigilanteVersion(inicial, { desde: Date.now() })
+    else vigilante.current.adoptar(inicial)
   }, [inicial])
 
   // Hay un cambio por aplicar pero no era seguro refrescar (sin red, app oculta, la persona escribiendo o el servidor

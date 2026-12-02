@@ -102,11 +102,14 @@ export function AppShell({
 
   const [guardado, setGuardado] = useState<MenuDeRol[] | null>(null)
   useEffect(() => {
+    // localStorage solo existe en el navegador: se lee aquí (no al renderizar) para no romper la hidratación
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setGuardado(leerMenuGuardado(usuarioId))
   }, [usuarioId])
   useEffect(() => {
     if (menusRolFallo) return
     guardarMenu(usuarioId, menusRol)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setGuardado(menusRol) // sin esto, un fallo posterior no vería el menú que acaba de llegar bien (solo el leído al montar)
   }, [menusRol, menusRolFallo, usuarioId])
   const eleccion = elegirMenu(menusRol, menusRolFallo, guardado)
@@ -139,7 +142,7 @@ export function AppShell({
       cancelado = true
       clearTimeout(espera)
     }
-  }, [eleccion.reintentar, menusRol, router])
+  }, [eleccion.reintentar, menusRol, router, supabase])
 
   // El menú lo decide la MATRIZ y nada más. Si `fn_mis_permisos` falta, `getPermisos` devuelve
   // `__sin_migracion__` y aquí se enseña todo, igual que hace `puede()`: quedarse sin menú por una

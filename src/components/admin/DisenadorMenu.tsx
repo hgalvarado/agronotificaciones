@@ -1,8 +1,8 @@
 'use client'
 
 /**
- * Diseñador de menú por rol (migración 103). Parecido al /SE02 de AGL, pero por rol y sin arrastrar: cada fila
- * se mueve con ↑ ↓ (botones, así sirve igual en el teléfono y con el teclado) y «Mover a…» la cambia de grupo.
+ * Diseñador de menú por rol (migración 103). Parecido al /SE02 de AGL, pero por rol: se arrastra cada fila (ratón o dedo)
+ * o se mueve con ↑ ↓ y «Mover a…» (teclado); las pantallas se agregan de a varias desde una paleta con búsqueda.
  *
  * Solo pantalla: la regla de cómo se arma el menú vive en `lib/navegacion/menuRol` (la misma que usa el menú
  * real, así la vista previa es exacta) y el guardado en `fn_guardar_menu_rol`, que valida todo otra vez.
@@ -10,6 +10,9 @@
  */
 
 import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { Asa, Destino, ZonaArrastre, ZonaFin } from './ArrastreMenu'
+import { FIN_RAIZ, agregarPantallas, finDe, soltarNodo } from '@/lib/navegacion/arbolMenu'
 import { createClient } from '@/lib/supabase/client'
 import { Alerta, Boton, Selector, Tarjeta } from '@/components/ui/Primitivos'
 import { SelectorBuscable, type OpcionBuscable } from '@/components/ui/SelectorBuscable'
@@ -96,10 +99,12 @@ export function DisenadorMenu({
   const [borrador, setBorrador] = useState<Borrador>(() => borradorDe(roles[0]?.id ?? 0))
   const [base, setBase] = useState(() => firma(borrador))
   const [permisosRol, setPermisosRol] = useState<string[] | null>(null)
-  const [destinoNuevo, setDestinoNuevo] = useState<string>('')
   const [nombreGrupo, setNombreGrupo] = useState('')
   const [copiarDe, setCopiarDe] = useState('')
   const [agregarEn, setAgregarEn] = useState('')
+  const [busqueda, setBusqueda] = useState('')
+  const [marcadas, setMarcadas] = useState<string[]>([])
+  const [arrastrando, setArrastrando] = useState<string | null>(null)
   const [trabajando, setTrabajando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -235,6 +240,17 @@ export function DisenadorMenu({
     )
   }
 
+  /** Arrastrar y soltar: la regla de dónde cae vive en `soltarNodo`. */
+  function soltar(activo: string, sobre: string) {
+    conNodos((ns) => soltarNodo(ns, activo, sobre) as NodoEd[])
+  }
+
+  function agregarMarcadas() {
+    if (marcadas.length === 0) return
+    conNodos((ns) => agregarPantallas(ns as never, marcadas, grupos.some((g) => g.uid === agregarEn) ? agregarEn : null, uid) as NodoEd[])
+    setMarcadas([])
+  }
+
   function agregarGrupo() {
     const e = nombreGrupo.trim()
     if (!e) return
@@ -314,15 +330,24 @@ export function DisenadorMenu({
     titulo: r.nombre,
     subtitulo: guardados[r.id] ? 'Menú diseñado' : 'Menú de siempre',
   }))
-  const opcionesDestino: OpcionBuscable[] = [...destinos]
+
+  // ---------------------------------------------------------------- paleta (pantallas que faltan, con búsqueda)
+  const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const q = sinTildes(busqueda.trim())
+  const disponibles = destinos
     .filter((d) => !usados.has(d.clave))
-    .sort((a, b) => a.seccion.localeCompare(b.seccion))
-    .map((d) => ({
-      id: d.clave,
-      titulo: d.etiqueta,
-      subtitulo: permisosRol && !d.requiere.some(tieneRol) ? `${d.href} · este rol no la puede abrir` : d.href,
-      grupo: d.seccion,
-    }))
+    .filter((d) => !q || sinTildes(`${d.etiqueta} ${d.href} ${d.seccion}`).includes(q))
+    .sort((a, b) => a.seccion.localeCompare(b.seccion) || a.etiqueta.localeCompare(b.etiqueta))
+  const sinAcceso = (clave: string) => !!permisosRol && !porClave.get(clave)?.requiere.some(tieneRol)
+  const marcadasVigentes = marcadas.filter((c) => !usados.has(c))
+  const etiquetaArrastre = arrastrando
+    ? (() => {
+        const g = grupos.find((x) => x.uid === arrastrando)
+        if (g) return g.etiqueta || 'Grupo'
+        const h = borrador.nodos.flatMap((n) => (n.tipo === 'grupo' ? n.hijos : [n])).find((x) => x.uid === arrastrando) as HijoEd | undefined
+        return h ? h.etiqueta || nombreDestino(h.destino) : null
+      })()
+    : null
 
   // ---------------------------------------------------------------- filas
   function filaPantalla(n: HijoEd, i: number, total: number, gUid: string | null, suelta = false) {
@@ -330,12 +355,15 @@ export function DisenadorMenu({
     const esInicio = borrador.inicio === n.destino
     const nombre = n.etiqueta || nombreDestino(n.destino)
     return (
-      <li
+      <Destino
         key={n.uid}
+        as="li"
+        id={n.uid}
         className={`flex flex-wrap items-center gap-1.5 px-2 py-2 ${suelta ? 'rounded-xl ring-1 ring-inset ring-slate-200' : 'border-t border-slate-100 first:border-t-0'}`}
         data-nodo="pantalla"
         data-destino={n.destino}
       >
+        <Asa id={n.uid} etiqueta={nombre} />
         <IconoMenu nombre={n.icono || d?.icono} className="h-4 w-4 text-slate-400" />
         <input
           value={n.etiqueta ?? ''}
@@ -347,6 +375,12 @@ export function DisenadorMenu({
           className="min-w-0 flex-1 basis-40 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm focus:border-brand-600 focus:outline-none"
         />
         {!d && <span className="text-[11px] font-semibold text-amber-700">Ya no existe</span>}
+        {d && sinAcceso(n.destino) && (
+          <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-700" data-sin-acceso>
+            Sin acceso
+            <Link href="/admin/permisos" className="underline hover:text-amber-900" data-dar-acceso>Dar acceso</Link>
+          </span>
+        )}
         <span className="w-36" data-icono>
           <Selector value={n.icono ?? ''} onChange={(e) => editar(n.uid, 'icono', e.target.value)} aria-label={`Ícono de ${nombre}`}>
             <option value="">Ícono: el suyo</option>
@@ -393,7 +427,7 @@ export function DisenadorMenu({
             Quitar
           </button>
         </span>
-      </li>
+      </Destino>
     )
   }
 
@@ -452,17 +486,75 @@ export function DisenadorMenu({
         </p>
       </Tarjeta>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <ZonaArrastre onSoltar={soltar} onEmpezar={setArrastrando} onTerminar={() => setArrastrando(null)} etiquetaActiva={etiquetaArrastre}>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[280px_minmax(0,1fr)_300px]">
+        {/* ------------------------------ Paleta ------------------------------ */}
+        <Tarjeta className="flex flex-col gap-2 p-4 lg:col-span-2 xl:col-span-1 xl:sticky xl:top-4" data-paleta>
+          <h2 className="text-sm font-semibold text-slate-900">Pantallas que faltan</h2>
+          <input
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar pantalla…"
+            aria-label="Buscar pantalla"
+            data-buscar-paleta
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm focus:border-brand-600 focus:outline-none"
+          />
+          <ul className="max-h-72 overflow-y-auto rounded-xl ring-1 ring-inset ring-slate-200" data-lista-paleta>
+            {disponibles.length === 0 && <li className="px-3 py-3 text-xs text-slate-400">{q ? 'Nada coincide.' : 'Ya están todas en el menú.'}</li>}
+            {disponibles.map((d) => (
+              <li key={d.clave} className="border-t border-slate-100 first:border-t-0" data-paleta-item={d.clave}>
+                <label className="flex cursor-pointer items-start gap-2 px-2.5 py-2 text-sm hover:bg-slate-50">
+                  <input
+                    type="checkbox" /* ui-ok: la paleta es de selección múltiple a propósito (agregar varias pantallas de una vez) */
+                    className="mt-0.5 h-4 w-4"
+                    checked={marcadas.includes(d.clave)}
+                    onChange={(e) => setMarcadas((m) => (e.target.checked ? [...m, d.clave] : m.filter((c) => c !== d.clave)))}
+                    aria-label={`Elegir ${d.etiqueta}`}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-slate-700">{d.etiqueta}</span>
+                    <span className="block truncate text-[11px] text-slate-400">{d.seccion}</span>
+                  </span>
+                  {sinAcceso(d.clave) && <span className="text-[10px] font-semibold text-amber-700" data-sin-acceso>Sin acceso</span>}
+                </label>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <Boton variante="secundario" tamano="sm" onClick={() => setMarcadas(Array.from(new Set([...marcadasVigentes, ...disponibles.map((d) => d.clave)])))} disabled={disponibles.length === 0} data-marcar-todas>
+              Elegir las {disponibles.length}
+            </Boton>
+            <Boton variante="secundario" tamano="sm" onClick={() => setMarcadas([])} disabled={marcadasVigentes.length === 0}>
+              Quitar elección
+            </Boton>
+          </div>
+          <div className="flex flex-col gap-1.5" data-agregar-pantalla>
+            <Selector value={agregarEn} onChange={(e) => setAgregarEn(e.target.value)} aria-label="Dónde agregarlas" buscable>
+              <option value="">Sin grupo (al final)</option>
+              {grupos.map((g) => (
+                <option key={g.uid} value={g.uid}>
+                  En «{g.etiqueta || 'sin nombre'}»
+                </option>
+              ))}
+            </Selector>
+            <Boton onClick={agregarMarcadas} disabled={marcadasVigentes.length === 0} data-agregar-marcadas>
+              Agregar {marcadasVigentes.length > 0 ? marcadasVigentes.length : ''}
+            </Boton>
+          </div>
+        </Tarjeta>
+
         {/* ------------------------------ Editor ------------------------------ */}
         <Tarjeta className="flex flex-col gap-3 p-4">
           <h2 className="text-sm font-semibold text-slate-900">Menú de «{rol?.nombre}»</h2>
+          <p className="text-[11px] text-slate-400">Arrastra con ⠿ para mover; suelta sobre una fila para ponerlo antes, o sobre un grupo para meterlo.</p>
           <ul className="flex flex-col gap-2" data-editor-menu>
             {borrador.nodos.map((n, i) =>
               n.tipo === 'pantalla' ? (
                 filaPantalla(n, i, borrador.nodos.length, null, true)
               ) : (
                 <li key={n.uid} className="overflow-hidden rounded-xl bg-slate-50 ring-1 ring-inset ring-slate-200" data-nodo="grupo" data-grupo-etiqueta={n.etiqueta}>
-                  <div className="flex flex-wrap items-center gap-1.5 px-2 py-2">
+                  <Destino id={n.uid} className="flex flex-wrap items-center gap-1.5 px-2 py-2" data-cabecera-grupo={n.etiqueta}>
+                    <Asa id={n.uid} etiqueta={`el grupo ${n.etiqueta}`} />
                     <IconoMenu nombre={n.icono} className="h-4 w-4 text-slate-500" />
                     <input
                       value={n.etiqueta}
@@ -494,7 +586,7 @@ export function DisenadorMenu({
                         Quitar grupo
                       </button>
                     </span>
-                  </div>
+                  </Destino>
                   {n.hijos.length === 0 ? (
                     <p className="border-t border-slate-200 bg-white px-3 py-2 text-xs text-slate-400">Grupo vacío: no sale en el menú.</p>
                   ) : (
@@ -504,35 +596,15 @@ export function DisenadorMenu({
                       ))}
                     </ul>
                   )}
+                  <ZonaFin id={finDe(n.uid)} activa={arrastrando !== null && arrastrando !== n.uid && !grupos.some((x) => x.uid === arrastrando)} texto="Soltar aquí: al final del grupo" />
                 </li>
               )
             )}
           </ul>
+          <ZonaFin id={FIN_RAIZ} activa={arrastrando !== null} texto="Soltar aquí: al final del menú" />
 
           {/* Agregar pantalla / grupo */}
-          <div className="grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5" data-agregar-pantalla>
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Agregar pantalla</span>
-              <Selector value={agregarEn} onChange={(e) => setAgregarEn(e.target.value)} aria-label="Dónde agregarla" buscable>
-                <option value="">Sin grupo (al final)</option>
-                {grupos.map((g) => (
-                  <option key={g.uid} value={g.uid}>
-                    En «{g.etiqueta || 'sin nombre'}»
-                  </option>
-                ))}
-              </Selector>
-              <SelectorBuscable
-                valor={destinoNuevo}
-                opciones={opcionesDestino}
-                onCambiar={(c) => {
-                  agregarPantalla(c, grupos.some((g) => g.uid === agregarEn) ? agregarEn : '')
-                  setDestinoNuevo('')
-                }}
-                placeholder="Elige la pantalla…"
-                etiquetaBusqueda="Buscar pantalla…"
-                permitirVacio={false}
-              />
-            </div>
+          <div className="grid gap-3 border-t border-slate-100 pt-3">
             <div className="flex flex-col gap-1.5">
               <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Nuevo grupo</span>
               <div className="flex gap-2">
@@ -656,6 +728,7 @@ export function DisenadorMenu({
           )}
         </Tarjeta>
       </div>
+      </ZonaArrastre>
     </div>
   )
 }
