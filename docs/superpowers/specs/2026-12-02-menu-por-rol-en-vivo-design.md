@@ -51,7 +51,8 @@ notaba nunca. Los triggers solo suben la versión si algo cambió de verdad. Ide
 Si difiere ⇒ `router.refresh()`, **nunca a ciegas**: sin red, con la app oculta, o con la persona escribiendo más de ~50 s,
 el refresco se DIFIERE (`pendiente`) y se aplica en el próximo cambio de pantalla o al volver a la app, después de un
 sondeo del servidor de 5 s (`navigator.onLine` miente con señal débil y, si el refresco falla, Next 16 recarga la página
-entera y se pierde lo escrito). Un `null` pasajero de la versión no apaga el refresco. Con freno: sin solapar llamadas, backoff si falla, tope de reintentos, nada en segundo
+entera y se pierde lo escrito). Un `null` pasajero de la versión no apaga el refresco.
+Lo pendiente también se aplica cuando el campo pierde el foco. **Riesgo residual conocido:** si falla SOLO la petición del refresco (el sondeo a Supabase sí contesta) Next recarga la página entera; la solución de Next es la bandera experimental `experimental.useOffline` (afecta a toda la app) o refrescar el menú desde el cliente sin pasar por el servidor de Next: decisión del usuario. Con freno: sin solapar llamadas, backoff si falla, tope de reintentos, nada en segundo
 plano oculto (reglas de bucles/velocidad del proyecto).
 
 **Servidor:** quitar las cachés de 60 s de menú y pantallas (la versión las vuelve innecesarias). `getMenusRol`

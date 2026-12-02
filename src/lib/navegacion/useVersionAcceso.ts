@@ -120,11 +120,22 @@ export function useVersionAcceso(inicial: number | null): { cambioReciente: numb
       reanudar()
       void consultar('foco')
     }
+    // Al terminar de escribir (el campo pierde el foco) se aplica lo que quedó pendiente por escribir
+    let tras: ReturnType<typeof setTimeout> | null = null
+    const alSoltar = () => {
+      if (tras) clearTimeout(tras)
+      tras = setTimeout(() => {
+        if (!escribiendo()) reanudar()
+      }, 400)
+    }
+    document.addEventListener('focusout', alSoltar)
     document.addEventListener('visibilitychange', alVolver)
     window.addEventListener('online', alVolver)
     const reloj = setInterval(() => void consultar('reloj'), REVISION_RELOJ_MS)
     return () => {
       montado.current = false
+      document.removeEventListener('focusout', alSoltar)
+      if (tras) clearTimeout(tras)
       document.removeEventListener('visibilitychange', alVolver)
       window.removeEventListener('online', alVolver)
       clearInterval(reloj)
