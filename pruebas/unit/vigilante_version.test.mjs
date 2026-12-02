@@ -97,3 +97,37 @@ test('al crearlo con `desde` no consulta de inmediato (el layout acaba de leer l
   assert.equal(v.debeConsultar(c(2_000, 'ruta')), false)
   assert.equal(v.debeConsultar(c(6_000, 'ruta')), true)
 })
+
+test('adoptar(null) no borra la versión conocida: un null pasajero del layout no apaga el refresco', () => {
+  const v = crearVigilanteVersion(5, { desde: 0 })
+  v.adoptar(null)
+  assert.equal(v.conocida(), 5)
+  assert.equal(v.debeConsultar(c(6_000)), true)
+})
+
+test('adoptar(n) toma la versión nueva y enciende un vigilante que arrancó sin versión', () => {
+  const v = crearVigilanteVersion(null, { desde: 0 })
+  assert.equal(v.debeConsultar(c(60_000)), false)
+  v.adoptar(9)
+  assert.equal(v.conocida(), 9)
+  assert.equal(v.debeConsultar(c(60_000)), true)
+})
+
+const { decidirRefresco } = await import(pathToFileURL(resolve('src/lib/navegacion/vigilanteVersion.ts')).href)
+const d = (extra = {}) => ({ escribiendo: false, visible: true, enLinea: true, esperasEscribiendo: 0, ...extra })
+
+test('decidirRefresco: con red, visible y sin escribir, refresca ahora', () => {
+  assert.equal(decidirRefresco(d()), 'ahora')
+})
+
+test('decidirRefresco: sin red o con la app oculta espera la conexión/la vista (si falla la red Next recarga la página entera)', () => {
+  assert.equal(decidirRefresco(d({ enLinea: false })), 'esperar-conexion')
+  assert.equal(decidirRefresco(d({ visible: false })), 'esperar-conexion')
+  assert.equal(decidirRefresco(d({ enLinea: false, escribiendo: true })), 'esperar-conexion')
+})
+
+test('decidirRefresco: si está escribiendo espera hasta 20 veces y luego refresca (con red y visible)', () => {
+  assert.equal(decidirRefresco(d({ escribiendo: true, esperasEscribiendo: 0 })), 'esperar-escritura')
+  assert.equal(decidirRefresco(d({ escribiendo: true, esperasEscribiendo: 19 })), 'esperar-escritura')
+  assert.equal(decidirRefresco(d({ escribiendo: true, esperasEscribiendo: 20 })), 'ahora')
+})

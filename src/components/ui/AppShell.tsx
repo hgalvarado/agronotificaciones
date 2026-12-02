@@ -116,11 +116,18 @@ export function AppShell({
       return
     }
     if (reintentos.current >= 3) return
-    const espera = setTimeout(() => {
+    let espera: ReturnType<typeof setTimeout>
+    const intentar = () => {
+      // Sin red o con la app oculta no se refresca: si el fetch falla, Next recarga la página entera y se pierde lo escrito
+      if (!navigator.onLine || document.visibilityState !== 'visible') {
+        espera = setTimeout(intentar, 5_000)
+        return
+      }
       reintentos.current += 1
       // bucle-ok: máximo 3 reintentos (contador), uno cada 5 s, y solo mientras la consulta del menú siga fallando
       router.refresh()
-    }, 5_000)
+    }
+    espera = setTimeout(intentar, 5_000)
     return () => clearTimeout(espera)
   }, [eleccion.reintentar, menusRol, router])
 

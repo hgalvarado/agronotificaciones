@@ -12,11 +12,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { escribiendo } from '@/lib/datos/useAvisosCambios'
-import { crearVigilanteVersion, type Motivo } from './vigilanteVersion'
+import { crearVigilanteVersion, decidirRefresco, type Motivo } from './vigilanteVersion'
 
 const REVISION_RELOJ_MS = 5_000       // cada cuánto se pregunta al vigilante (él limita a 30 s)
 const ESPERA_ESCRITURA_MS = 2_500     // si está escribiendo, se vuelve a intentar
-const MAX_ESPERAS_ESCRITURA = 20      // y a los ~50 s se refresca igual (el refresco no pierde lo escrito)
+const TIEMPO_MAX_CONSULTA_MS = 10_000 // una consulta colgada no deja al vigilante «en curso» para siempre
 
 /** `cambioReciente` sube en 1 cada vez que se refrescó por un cambio (para avisar «Tu menú se actualizó»). */
 export function useVersionAcceso(inicial: number | null): { cambioReciente: number } {
@@ -29,10 +29,14 @@ export function useVersionAcceso(inicial: number | null): { cambioReciente: numb
   const montado = useRef(true)
   const espera = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Tras un refresco el layout trae la versión nueva: el vigilante la toma como la conocida
+  // Tras un refresco el layout trae la versión nueva: el vigilante la toma como la conocida. Un null pasajero
+  // (la lectura falló un instante) no apaga el refresco: se conserva la versión que ya se tenía.
   useEffect(() => {
-    vigilante.current?.sincronizar(inicial)
+    vigilante.current?.adoptar(inicial)
   }, [inicial])
+
+  // Hay un cambio por aplicar pero no hay red o la app está oculta: se aplica al volver (alVolver)
+  const pendiente = useRef(false)
 
   const refrescar = useCallback(() => {
     if (espera.current) return // ya hay un refresco esperando a que la persona termine de escribir
@@ -40,11 +44,22 @@ export function useVersionAcceso(inicial: number | null): { cambioReciente: numb
     const intentar = () => {
       espera.current = null
       if (!montado.current) return
-      if (escribiendo() && intentos < MAX_ESPERAS_ESCRITURA) {
+      const decision = decidirRefresco({
+        escribiendo: escribiendo(),
+        visible: document.visibilityState === 'visible',
+        enLinea: navigator.onLine,
+        esperasEscribiendo: intentos,
+      })
+      if (decision === 'esperar-conexion') {
+        pendiente.current = true
+        return
+      }
+      if (decision === 'esperar-escritura') {
         intentos++
         espera.current = setTimeout(intentar, ESPERA_ESCRITURA_MS)
         return
       }
+      pendiente.current = false
       // bucle-ok: solo llega aquí con veredicto «cambio» (la versión difiere de la conocida, que se actualiza al instante), y el vigilante limita la frecuencia (≥5 s) y no se solapa
       router.refresh()
       setCambioReciente((n) => n + 1)
@@ -60,7 +75,9 @@ export function useVersionAcceso(inicial: number | null): { cambioReciente: numb
       if (!v.debeConsultar({ ahora: Date.now(), visible, enLinea: navigator.onLine, motivo })) return
       let valor: number | null = null
       try {
-        const { data, error } = await supabase.rpc('fn_mi_version_acceso')
+        const consulta = supabase.rpc('fn_mi_version_acceso')
+        const senal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(TIEMPO_MAX_CONSULTA_MS) : null
+        const { data, error } = await (senal ? consulta.abortSignal(senal) : consulta)
         const n = Number(data)
         if (!error && data !== null && data !== undefined && Number.isFinite(n)) valor = n
       } catch {
@@ -79,7 +96,13 @@ export function useVersionAcceso(inicial: number | null): { cambioReciente: numb
   // Al volver a la app y cada 30 s mientras se ve
   useEffect(() => {
     montado.current = true
-    const alVolver = () => void consultar('foco')
+    const alVolver = () => {
+      if (pendiente.current && document.visibilityState === 'visible' && navigator.onLine) {
+        pendiente.current = false
+        refrescar()
+      }
+      void consultar('foco')
+    }
     document.addEventListener('visibilitychange', alVolver)
     window.addEventListener('online', alVolver)
     const reloj = setInterval(() => void consultar('reloj'), REVISION_RELOJ_MS)
@@ -91,7 +114,7 @@ export function useVersionAcceso(inicial: number | null): { cambioReciente: numb
       if (espera.current) clearTimeout(espera.current)
       espera.current = null
     }
-  }, [consultar])
+  }, [consultar, refrescar])
 
   return { cambioReciente }
 }

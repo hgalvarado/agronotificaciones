@@ -11,9 +11,10 @@
 --
 -- Reglas:
 --   1. Los permisos siguen siendo la única fuente de verdad: esto solo AVISA que algo cambió, no concede nada.
---   2. Cada subida toma `nextval` de UNA secuencia global: así cada versión supera a todas las anteriores y la
---      función devuelve el MÁXIMO (no la suma): con suma, quitar un rol cuya clave valía 1 dejaba el total igual y
---      no refrescaba.
+--   2. Cada subida toma `nextval` de UNA secuencia global (nunca repite un número) y la función devuelve una HUELLA
+--      de todas las claves de la persona (clave + versión), no una suma ni un máximo: con suma, quitar un rol cuya
+--      clave valía 1 dejaba el total igual; con máximo, un cambio confirmado fuera de orden (número menor que otro
+--      ya visto) no se notaba nunca. La huella cambia con cualquier cambio, también al quitar un rol.
 --   3. La tabla va en el esquema `seguridad` y solo se toca por funciones/triggers (lección de la 92).
 --
 -- Idempotente. Todo UPDATE lleva WHERE (Supabase rechaza los que no). Correr DESPUÉS de la 103.
@@ -62,6 +63,15 @@ set search_path = seguridad, pg_temp as $$
 $$;
 
 revoke all on function seguridad.subir_version(text) from public;
+do $$
+begin
+    if exists (select 1 from pg_roles where rolname = 'anon') then
+        execute 'revoke all on function seguridad.subir_version(text) from anon';
+    end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then
+        execute 'revoke all on function seguridad.subir_version(text) from authenticated';
+    end if;
+end $$;
 
 -- ---------------------------------------------------------------------
 -- Trigger genérico. Argumentos: TG_ARGV[0] = prefijo ('rol' | 'perfil' | 'global'),
@@ -89,6 +99,15 @@ begin
 end $$;
 
 revoke all on function seguridad.trg_version_acceso() from public;
+do $$
+begin
+    if exists (select 1 from pg_roles where rolname = 'anon') then
+        execute 'revoke all on function seguridad.trg_version_acceso() from anon';
+    end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then
+        execute 'revoke all on function seguridad.trg_version_acceso() from authenticated';
+    end if;
+end $$;
 
 -- ---------------------------------------------------------------------
 -- Triggers (drop + create: idempotente)
@@ -123,23 +142,37 @@ create trigger trg_version_acceso_perfiles_roles_rol
     after insert or update or delete on seguridad.perfiles_roles
     for each row execute function seguridad.trg_version_acceso('rol', 'rol_id');
 
+-- (solo si algo cambió de verdad: «update of» se dispara con solo nombrar la columna, y la API de Usuarios las manda)
 drop trigger if exists trg_version_acceso_perfiles on public.perfiles;
 create trigger trg_version_acceso_perfiles
     after update of rol_id, activo, todas_las_zonas on public.perfiles
-    for each row execute function seguridad.trg_version_acceso('perfil', 'id');
+    for each row
+    when (old.rol_id is distinct from new.rol_id
+          or old.activo is distinct from new.activo
+          or old.todas_las_zonas is distinct from new.todas_las_zonas)
+    execute function seguridad.trg_version_acceso('perfil', 'id');
 
 drop trigger if exists trg_version_acceso_perfiles_borrado on public.perfiles;
 create trigger trg_version_acceso_perfiles_borrado
     after delete on public.perfiles
     for each row execute function seguridad.trg_version_acceso('perfil', 'id');
 
+-- Pantallas: insertar/borrar siempre sube; actualizar solo si alguna columna cambió de verdad
+-- (una condición WHEN no puede mirar OLD en un INSERT: por eso son dos triggers)
 drop trigger if exists trg_version_acceso_pantallas on public.pantallas;
 create trigger trg_version_acceso_pantallas
-    after insert or update or delete on public.pantallas
+    after insert or delete on public.pantallas
     for each row execute function seguridad.trg_version_acceso('global', null);
 
+drop trigger if exists trg_version_acceso_pantallas_cambio on public.pantallas;
+create trigger trg_version_acceso_pantallas_cambio
+    after update on public.pantallas
+    for each row when (old.* is distinct from new.*)
+    execute function seguridad.trg_version_acceso('global', null);
+
 -- ---------------------------------------------------------------------
--- Lo que lee la app: la versión más alta entre lo global, lo de la persona y lo de sus roles
+-- Lo que lee la app: una huella (52 bits: cabe exacta en un número de JavaScript) de las claves y versiones de lo
+-- global, lo de la persona y lo de sus roles. Solo importa si es DISTINTA a la anterior.
 -- ---------------------------------------------------------------------
 create or replace function public.fn_mi_version_acceso()
 returns bigint
@@ -148,7 +181,8 @@ set search_path = public, pg_temp as $$
     select case
         when (select auth.uid()) is null then null
         else coalesce((
-            select max(v.version)
+            select hashtextextended(string_agg(v.clave || '=' || v.version::text, ',' order by v.clave), 0)
+                   & ((1::bigint << 52) - 1)
             from seguridad.version_acceso v
             where v.clave = 'global'
                or v.clave = 'perfil:' || (select auth.uid())::text
@@ -163,4 +197,10 @@ comment on function public.fn_mi_version_acceso() is
     '175 · Versión de lo que ve la persona (menú, permisos, roles, pantallas): si cambia, la app vuelve a pedir el menú. null sin sesión.';
 
 revoke all on function public.fn_mi_version_acceso() from public;
+do $$
+begin
+    if exists (select 1 from pg_roles where rolname = 'anon') then
+        execute 'revoke all on function public.fn_mi_version_acceso() from anon';
+    end if;
+end $$;
 grant execute on function public.fn_mi_version_acceso() to authenticated;

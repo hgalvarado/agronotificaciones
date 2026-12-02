@@ -21,6 +21,21 @@ export type OpcionesVigilante = {
   desde?: number
 }
 
+export type EntornoRefresco = { escribiendo: boolean; visible: boolean; enLinea: boolean; esperasEscribiendo: number }
+
+/** Máximo de esperas (de 2,5 s) mientras la persona escribe; pasado eso se refresca igual (el refresco conserva lo escrito). */
+export const MAX_ESPERAS_ESCRITURA = 20
+
+/**
+ * ¿Se puede pedir el layout de nuevo YA? Sin red o con la app oculta NO: si el fetch del refresco falla, Next 16 hace
+ * una navegación completa del navegador (página de error y se pierde lo escrito). Se espera a que vuelvan la red o la vista.
+ */
+export function decidirRefresco({ escribiendo, visible, enLinea, esperasEscribiendo }: EntornoRefresco): 'ahora' | 'esperar-escritura' | 'esperar-conexion' {
+  if (!enLinea || !visible) return 'esperar-conexion'
+  if (escribiendo && esperasEscribiendo < MAX_ESPERAS_ESCRITURA) return 'esperar-escritura'
+  return 'ahora'
+}
+
 export function crearVigilanteVersion(
   inicial: number | null,
   { periodoMs = 30_000, minimoMs = 5_000, topeEsperaMs = 300_000, desde = Number.NEGATIVE_INFINITY }: OpcionesVigilante = {},
@@ -58,6 +73,14 @@ export function crearVigilanteVersion(
     /** El layout trajo una versión nueva (p. ej. tras un `router.refresh()`); `null` apaga el vigilante. */
     sincronizar(version: number | null) {
       conocida = version
+    },
+
+    /**
+     * Lo que trae el layout en cada render: una versión nueva se toma (y enciende un vigilante que arrancó sin
+     * versión); un `null` (falla pasajera al leerla) NO borra la que ya se conocía, para no apagar el refresco en vivo.
+     */
+    adoptar(llegada: number | null) {
+      if (llegada !== null) conocida = llegada
     },
 
     conocida(): number | null {

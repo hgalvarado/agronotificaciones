@@ -22,7 +22,8 @@ export function elegirMenu(servidor: MenuDeRol[], fallo: boolean, guardado: Menu
   return { menus: [], origen: 'siempre', reintentar: true }
 }
 
-const clave = (usuarioId: string) => `menu-ok:${usuarioId}`
+// La clave lleva versión: si la forma del menú cambia (Entrega 2), lo guardado con la forma vieja se ignora
+const clave = (usuarioId: string) => `menu-ok:v1:${usuarioId}`
 
 /** Respaldo en memoria de esta pestaña: sirve aunque `localStorage` no deje escribir (modo privado, cuota). */
 const enMemoria = new Map<string, MenuDeRol[]>()

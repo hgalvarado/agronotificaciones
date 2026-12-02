@@ -123,6 +123,20 @@ select pg_temp.efecto(
   $q$update pantallas set icono = 'zz-175' where codigo = 'tickets'$q$,
   'pantalla cambiada', array[:P1, :P2, :P3]::uuid[], array[]::uuid[]);
 
+-- 6b · un UPDATE que no cambia nada no sube versiones (la API de Usuarios manda las columnas aunque sean iguales)
+select pg_temp.efecto(
+  format($q$update perfiles set activo = activo, rol_id = rol_id, todas_las_zonas = todas_las_zonas where id = %L$q$, :P2),
+  'UPDATE de perfil sin cambios', array[]::uuid[], array[:P1, :P2, :P3]::uuid[]);
+select pg_temp.efecto(
+  $q$update pantallas set icono = icono where codigo = 'tickets'$q$,
+  'UPDATE de pantalla sin cambios', array[]::uuid[], array[:P1, :P2, :P3]::uuid[]);
+
+-- 6c · carrera de commits: si el cambio del rol A llega con un número MENOR que el máximo ya visto (otra transacción
+--      tomó un número más alto y confirmó primero), la versión de la persona DEBE cambiar igual (con MAX no cambiaba)
+select pg_temp.efecto(
+  format($q$update seguridad.version_acceso set version = 1 where clave = 'rol:' || %s$q$, pg_temp.rol('T175_A')),
+  'cambio del rol A confirmado fuera de orden', array[:P1, :P3]::uuid[], array[:P2]::uuid[]);
+
 -- 7 · sin sesión no hay versión
 select pg_temp.ok(pg_temp.v(null) is null, 'sin sesión → null');
 

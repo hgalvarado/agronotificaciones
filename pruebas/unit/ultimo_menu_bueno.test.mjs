@@ -44,7 +44,7 @@ test('guardar y leer el menú por persona (clave menu-ok:<id>)', () => {
     guardarMenu('u1', menu(3))
     assert.deepEqual(leerMenuGuardado('u1'), menu(3))
     assert.equal(leerMenuGuardado('u2'), null)
-    assert.ok(datos.has('menu-ok:u1'))
+    assert.ok(datos.has('menu-ok:v1:u1')) // la clave lleva versión: si cambia la forma del menú, lo viejo se ignora
   })
 })
 
