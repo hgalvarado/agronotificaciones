@@ -26,14 +26,14 @@ import { CREADOR, LEMA, VERSION } from '@/lib/version'
  */
 export default async function PortadaPage() {
   // 103: si el menú diseñado de su rol trae pantalla de inicio (y la puede abrir), se entra directo ahí.
-  const [{ perfil, rol }, menusRol, permisos, pantallasMenu] = await Promise.all([
+  const [{ perfil, rol }, menuRol, permisos, pantallasMenu] = await Promise.all([
     getPerfilActual(),
     getMenusRol(),
     getPermisos(),
     getPantallasMenu(),
   ])
   const { inicio } = construirMenu({
-    menus: menusRol,
+    menus: menuRol.filas,
     tiene: tieneDesde(permisos),
     pantallasMenu,
     pantallasCatalogo: PANTALLAS_CATALOGO,

@@ -56,12 +56,15 @@ export function AppShell({
   navegacion = [],
   pantallasMenu = [],
   menusRol = [],
+  menusRolFallo = false,
   children,
 }: {
   /** Pantallas nuevas que la base pone en el menú (migración 93). */
   pantallasMenu?: PantallaDeMenu[]
   /** Los roles de la persona y el menú diseñado de cada uno (migración 103). Sin diseño = el menú de siempre. */
   menusRol?: MenuDeRol[]
+  /** La consulta del menú falló (no «no hay menús diseñados»): se conserva el último menú bueno. */
+  menusRolFallo?: boolean
   nombre: string
   rolNombre: string
   /** Quién es (el indicador «En línea» del encabezado lee la cola de envíos de ESTA persona). */

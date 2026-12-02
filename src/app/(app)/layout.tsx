@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await getUsuarioActual()
   if (!user) redirect('/login')
 
-  const [{ perfil, rol, error: errorPerfil }, permisos, navegacion, pantallasMenu, menusRol] = await Promise.all([
+  const [{ perfil, rol, error: errorPerfil }, permisos, navegacion, pantallasMenu, menuRol] = await Promise.all([
     getPerfilActual(),
     getPermisos(),
     getNavegacion(),
@@ -60,7 +60,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       permisos={[...permisos]}
       navegacion={navegacion}
       pantallasMenu={pantallasMenu}
-      menusRol={menusRol}
+      menusRol={menuRol.filas}
+      menusRolFallo={menuRol.error}
     >
       {/* El vigilante de bucles. Sin `?diagnostico=1` no monta nada y
           no cuesta nada; con el parámetro, avisa en la consola qué se

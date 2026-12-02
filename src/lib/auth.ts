@@ -5,12 +5,9 @@ import { leerAlcance, leerCondicion } from '@/lib/permisos/abac'
 import { REGLA_ABIERTA, type Reglas } from '@/lib/permisos/clientABAC'
 import { SIN_MIGRACION } from '@/lib/permisos/puede'
 import type { MenuDeRol } from '@/lib/navegacion/menuRol'
-import { crearCacheTtl } from '@/lib/datos/frenos'
 
-// Cachés de PRESENTACIÓN (menú). Los permisos reales (getReglas, getPerfilActual, getMisZonas) NO se cachean entre
-// peticiones: nunca se muestran acciones de más. 60 s: un cambio del diseño del menú se ve en un minuto.
-const cachePantallas = crearCacheTtl<PantallaMenu[]>(60_000)
-const cacheMenus = crearCacheTtl<MenuDeRol[]>(60_000)
+// Nada de esto se cachea entre peticiones: un cambio del menú o de los permisos debe verse enseguida (migración 175:
+// `getVersionAcceso` avisa al navegador cuándo volver a pedirlo).
 
 // `cache()` de React deduplica dentro de UN MISMO request: aunque el
 // layout, la página y un componente anidado llamen a getPerfilActual(),
@@ -197,9 +194,6 @@ export type PantallaMenu = {
 export const getPantallasMenu = cache(async (): Promise<PantallaMenu[]> => {
   const user = await getUsuarioActual()
   if (!user) return []
-  // Presentación, no permisos (el menú igual se filtra con getPermisos): vigencia corta en memoria
-  const guardado = cachePantallas.leer('menu', Date.now())
-  if (guardado) return guardado
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('pantallas')
@@ -208,28 +202,22 @@ export const getPantallasMenu = cache(async (): Promise<PantallaMenu[]> => {
     .not('ruta', 'is', null)
     .order('orden')
   if (error) return []
-  const filas = (data as PantallaMenu[] | null) ?? []
-  cachePantallas.guardar('menu', filas, Date.now())
-  return filas
+  return (data as PantallaMenu[] | null) ?? []
 })
 
 /**
  * Los roles de la persona y el menú que el administrador diseñó para cada uno (migración 103), principal primero.
- * Sin la 103, o si falla, devuelve vacío: el menú vuelve a ser el de siempre. Una preferencia de presentación
- * nunca puede dejar a nadie sin menú.
+ * `error: true` quiere decir «la consulta falló» (no «no hay menús diseñados»): el navegador conserva entonces el
+ * último menú bueno (lib/navegacion/ultimoMenuBueno) en vez de caer al menú de siempre. Sin la 103 también sale
+ * `error: true`; sin menú guardado, el menú es el de siempre.
  */
-export const getMenusRol = cache(async (): Promise<MenuDeRol[]> => {
+export const getMenusRol = cache(async (): Promise<{ filas: MenuDeRol[]; error: boolean }> => {
   const user = await getUsuarioActual()
-  if (!user) return []
-  // Por persona (clave = su id, así no se mezcla entre usuarios); vigencia corta: es el diseño del menú, no permisos
-  const guardado = cacheMenus.leer(user.id, Date.now())
-  if (guardado) return guardado
+  if (!user) return { filas: [], error: false }
   const supabase = await createClient()
   const { data, error } = await supabase.rpc('fn_mi_menu')
-  if (error) return []
-  const filas = (data as MenuDeRol[] | null) ?? []
-  cacheMenus.guardar(user.id, filas, Date.now())
-  return filas
+  if (error) return { filas: [], error: true }
+  return { filas: (data as MenuDeRol[] | null) ?? [], error: false }
 })
 
 export { canExecuteAction, zonasParaCrear, filtrarPorZona } from '@/lib/permisos/clientABAC'
