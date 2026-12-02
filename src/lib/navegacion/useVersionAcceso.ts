@@ -13,6 +13,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { escribiendo } from '@/lib/datos/useAvisosCambios'
 import { crearVigilanteVersion, decidirRefresco, type Motivo } from './vigilanteVersion'
+import { servidorResponde } from './servidorResponde'
 
 const REVISION_RELOJ_MS = 5_000       // cada cuánto se pregunta al vigilante (él limita a 30 s)
 const ESPERA_ESCRITURA_MS = 2_500     // si está escribiendo, se vuelve a intentar
@@ -35,13 +36,15 @@ export function useVersionAcceso(inicial: number | null): { cambioReciente: numb
     vigilante.current?.adoptar(inicial)
   }, [inicial])
 
-  // Hay un cambio por aplicar pero no hay red o la app está oculta: se aplica al volver (alVolver)
+  // Hay un cambio por aplicar pero no era seguro refrescar (sin red, app oculta, la persona escribiendo o el servidor
+  // no contestó al sondeo): se aplica en el próximo cambio de pantalla o al volver a la app (`reanudar`)
   const pendiente = useRef(false)
+  const refrescando = useRef(false)
 
   const refrescar = useCallback(() => {
-    if (espera.current) return // ya hay un refresco esperando a que la persona termine de escribir
+    if (espera.current || refrescando.current) return // ya hay un refresco en espera o sondeando
     let intentos = 0
-    const intentar = () => {
+    const intentar = async () => {
       espera.current = null
       if (!montado.current) return
       const decision = decidirRefresco({
@@ -50,13 +53,22 @@ export function useVersionAcceso(inicial: number | null): { cambioReciente: numb
         enLinea: navigator.onLine,
         esperasEscribiendo: intentos,
       })
-      if (decision === 'esperar-conexion') {
+      if (decision === 'diferir') {
         pendiente.current = true
         return
       }
       if (decision === 'esperar-escritura') {
         intentos++
-        espera.current = setTimeout(intentar, ESPERA_ESCRITURA_MS)
+        espera.current = setTimeout(() => void intentar(), ESPERA_ESCRITURA_MS)
+        return
+      }
+      // Con señal débil `navigator.onLine` miente: se sondea el servidor antes (si el refresco fallara, Next recarga todo)
+      refrescando.current = true
+      const vivo = await servidorResponde(supabase)
+      refrescando.current = false
+      if (!montado.current) return
+      if (!vivo) {
+        pendiente.current = true
         return
       }
       pendiente.current = false
@@ -64,8 +76,15 @@ export function useVersionAcceso(inicial: number | null): { cambioReciente: numb
       router.refresh()
       setCambioReciente((n) => n + 1)
     }
-    intentar()
-  }, [router])
+    void intentar()
+  }, [router, supabase])
+
+  const reanudar = useCallback(() => {
+    if (pendiente.current && document.visibilityState === 'visible' && navigator.onLine) {
+      pendiente.current = false
+      refrescar()
+    }
+  }, [refrescar])
 
   const consultar = useCallback(
     async (motivo: Motivo) => {
@@ -90,17 +109,15 @@ export function useVersionAcceso(inicial: number | null): { cambioReciente: numb
 
   // Al cambiar de pantalla
   useEffect(() => {
+    reanudar()
     void consultar('ruta')
-  }, [pathname, consultar])
+  }, [pathname, consultar, reanudar])
 
   // Al volver a la app y cada 30 s mientras se ve
   useEffect(() => {
     montado.current = true
     const alVolver = () => {
-      if (pendiente.current && document.visibilityState === 'visible' && navigator.onLine) {
-        pendiente.current = false
-        refrescar()
-      }
+      reanudar()
       void consultar('foco')
     }
     document.addEventListener('visibilitychange', alVolver)
@@ -114,7 +131,7 @@ export function useVersionAcceso(inicial: number | null): { cambioReciente: numb
       if (espera.current) clearTimeout(espera.current)
       espera.current = null
     }
-  }, [consultar, refrescar])
+  }, [consultar, reanudar])
 
   return { cambioReciente }
 }

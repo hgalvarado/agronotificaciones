@@ -19,6 +19,7 @@ import type { EntradaMenu } from '@/lib/navegacion/destinos'
 import { construirMenu, tieneDesde, type MenuDeRol } from '@/lib/navegacion/menuRol'
 import { elegirMenu, guardarMenu, leerMenuGuardado } from '@/lib/navegacion/ultimoMenuBueno'
 import { useVersionAcceso } from '@/lib/navegacion/useVersionAcceso'
+import { servidorResponde } from '@/lib/navegacion/servidorResponde'
 import { AvisoFlotante, useAvisoFlotante } from './AvisoFlotante'
 
 type ItemNav = {
@@ -117,18 +118,27 @@ export function AppShell({
     }
     if (reintentos.current >= 3) return
     let espera: ReturnType<typeof setTimeout>
-    const intentar = () => {
+    let cancelado = false
+    const intentar = async () => {
       // Sin red o con la app oculta no se refresca: si el fetch falla, Next recarga la página entera y se pierde lo escrito
       if (!navigator.onLine || document.visibilityState !== 'visible') {
-        espera = setTimeout(intentar, 5_000)
+        espera = setTimeout(() => void intentar(), 5_000)
         return
       }
       reintentos.current += 1
+      // Con señal débil `navigator.onLine` miente: se sondea antes; si no contesta, este reintento se gasta sin refrescar
+      if (!(await servidorResponde(supabase)) || cancelado) {
+        if (!cancelado && reintentos.current < 3) espera = setTimeout(() => void intentar(), 5_000)
+        return
+      }
       // bucle-ok: máximo 3 reintentos (contador), uno cada 5 s, y solo mientras la consulta del menú siga fallando
       router.refresh()
     }
-    espera = setTimeout(intentar, 5_000)
-    return () => clearTimeout(espera)
+    espera = setTimeout(() => void intentar(), 5_000)
+    return () => {
+      cancelado = true
+      clearTimeout(espera)
+    }
   }, [eleccion.reintentar, menusRol, router])
 
   // El menú lo decide la MATRIZ y nada más. Si `fn_mis_permisos` falta, `getPermisos` devuelve

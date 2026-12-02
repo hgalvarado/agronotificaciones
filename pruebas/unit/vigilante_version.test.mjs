@@ -120,14 +120,15 @@ test('decidirRefresco: con red, visible y sin escribir, refresca ahora', () => {
   assert.equal(decidirRefresco(d()), 'ahora')
 })
 
-test('decidirRefresco: sin red o con la app oculta espera la conexión/la vista (si falla la red Next recarga la página entera)', () => {
-  assert.equal(decidirRefresco(d({ enLinea: false })), 'esperar-conexion')
-  assert.equal(decidirRefresco(d({ visible: false })), 'esperar-conexion')
-  assert.equal(decidirRefresco(d({ enLinea: false, escribiendo: true })), 'esperar-conexion')
+test('decidirRefresco: sin red o con la app oculta se difiere (si falla la red Next recarga la página entera)', () => {
+  assert.equal(decidirRefresco(d({ enLinea: false })), 'diferir')
+  assert.equal(decidirRefresco(d({ visible: false })), 'diferir')
+  assert.equal(decidirRefresco(d({ enLinea: false, escribiendo: true })), 'diferir')
 })
 
-test('decidirRefresco: si está escribiendo espera hasta 20 veces y luego refresca (con red y visible)', () => {
+test('decidirRefresco: si está escribiendo espera hasta 20 veces y luego se DIFIERE (nunca se fuerza: con señal débil el refresco recargaría la página)', () => {
   assert.equal(decidirRefresco(d({ escribiendo: true, esperasEscribiendo: 0 })), 'esperar-escritura')
   assert.equal(decidirRefresco(d({ escribiendo: true, esperasEscribiendo: 19 })), 'esperar-escritura')
-  assert.equal(decidirRefresco(d({ escribiendo: true, esperasEscribiendo: 20 })), 'ahora')
+  assert.equal(decidirRefresco(d({ escribiendo: true, esperasEscribiendo: 20 })), 'diferir')
+  assert.equal(decidirRefresco(d({ escribiendo: true, esperasEscribiendo: 500 })), 'diferir')
 })

@@ -23,16 +23,18 @@ export type OpcionesVigilante = {
 
 export type EntornoRefresco = { escribiendo: boolean; visible: boolean; enLinea: boolean; esperasEscribiendo: number }
 
-/** Máximo de esperas (de 2,5 s) mientras la persona escribe; pasado eso se refresca igual (el refresco conserva lo escrito). */
+/** Máximo de esperas (de 2,5 s) mientras la persona escribe; pasado eso el refresco se difiere (no se fuerza). */
 export const MAX_ESPERAS_ESCRITURA = 20
 
 /**
  * ¿Se puede pedir el layout de nuevo YA? Sin red o con la app oculta NO: si el fetch del refresco falla, Next 16 hace
- * una navegación completa del navegador (página de error y se pierde lo escrito). Se espera a que vuelvan la red o la vista.
+ * una navegación completa del navegador (página de error y se pierde lo escrito). Tampoco se FUERZA después de esperar
+ * a que la persona termine de escribir: con señal débil `navigator.onLine` sigue en true y el refresco fallaría igual.
+ * `'diferir'` = queda pendiente y se aplica en el próximo cambio de pantalla o al volver a la app (con un sondeo antes).
  */
-export function decidirRefresco({ escribiendo, visible, enLinea, esperasEscribiendo }: EntornoRefresco): 'ahora' | 'esperar-escritura' | 'esperar-conexion' {
-  if (!enLinea || !visible) return 'esperar-conexion'
-  if (escribiendo && esperasEscribiendo < MAX_ESPERAS_ESCRITURA) return 'esperar-escritura'
+export function decidirRefresco({ escribiendo, visible, enLinea, esperasEscribiendo }: EntornoRefresco): 'ahora' | 'esperar-escritura' | 'diferir' {
+  if (!enLinea || !visible) return 'diferir'
+  if (escribiendo) return esperasEscribiendo < MAX_ESPERAS_ESCRITURA ? 'esperar-escritura' : 'diferir'
   return 'ahora'
 }
 

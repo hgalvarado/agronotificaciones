@@ -40,12 +40,18 @@ suben la versión de la clave afectada:
 - `public.perfiles` (cambio de `rol_id`, `activo`, `todas_las_zonas`) → `perfil:<id>`
 - `public.pantallas` (`en_menu`, `ruta`, `nombre`, `icono`, `acciones`) y `public.roles` → `global` / `rol:<id>`
 
-`fn_mi_version_acceso()` (security definer, solo `authenticated`): suma de las versiones de `global`, de cada rol de la
-persona y de su `perfil:<uid>`. Se compara por **diferencia**, no por orden. Idempotente; UPDATE/DELETE con WHERE.
+`fn_mi_version_acceso()` (security definer, solo `authenticated`): **huella de 52 bits** de las claves y versiones de
+`global`, de cada rol de la persona y de su `perfil:<uid>` (`hashtextextended(string_agg(clave||'='||version …) ) & (2^52-1)`).
+Se compara por **diferencia**, no por orden. Por qué huella y no suma ni máximo: con suma, quitar un rol cuya clave valía 1
+dejaba el total igual; con máximo, un cambio confirmado fuera de orden (número de secuencia menor que otro ya visto) no se
+notaba nunca. Los triggers solo suben la versión si algo cambió de verdad. Idempotente; UPDATE/DELETE con WHERE.
 
 **Cliente:** `useVersionAcceso` en `AppShell`. El layout entrega la versión con la que se armó el menú. Se revisa
 (1) en cada cambio de ruta, (2) al volver a la pestaña/app (`visibilitychange`), (3) cada 30 s mientras está visible.
-Si difiere ⇒ `router.refresh()`. Con freno: sin solapar llamadas, backoff si falla, tope de reintentos, nada en segundo
+Si difiere ⇒ `router.refresh()`, **nunca a ciegas**: sin red, con la app oculta, o con la persona escribiendo más de ~50 s,
+el refresco se DIFIERE (`pendiente`) y se aplica en el próximo cambio de pantalla o al volver a la app, después de un
+sondeo del servidor de 5 s (`navigator.onLine` miente con señal débil y, si el refresco falla, Next 16 recarga la página
+entera y se pierde lo escrito). Un `null` pasajero de la versión no apaga el refresco. Con freno: sin solapar llamadas, backoff si falla, tope de reintentos, nada en segundo
 plano oculto (reglas de bucles/velocidad del proyecto).
 
 **Servidor:** quitar las cachés de 60 s de menú y pantallas (la versión las vuelve innecesarias). `getMenusRol`
