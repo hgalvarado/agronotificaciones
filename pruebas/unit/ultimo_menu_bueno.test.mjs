@@ -50,8 +50,8 @@ test('guardar y leer el menú por persona (clave menu-ok:<id>)', () => {
 
 test('sin localStorage no lanza: leer da null y guardar no hace nada', () => {
   conAlmacen(undefined, () => {
-    assert.equal(leerMenuGuardado('u1'), null)
-    assert.doesNotThrow(() => guardarMenu('u1', menu(1)))
+    assert.equal(leerMenuGuardado('sin-almacen'), null)
+    assert.doesNotThrow(() => guardarMenu('sin-almacen-2', menu(1)))
   })
 })
 
@@ -65,14 +65,28 @@ test('si localStorage lanza (modo privado, cuota) no se rompe nada', () => {
     },
   }
   conAlmacen(almacen, () => {
-    assert.equal(leerMenuGuardado('u1'), null)
-    assert.doesNotThrow(() => guardarMenu('u1', menu(1)))
+    assert.equal(leerMenuGuardado('lanza'), null)
+    assert.doesNotThrow(() => guardarMenu('lanza-2', menu(1)))
   })
 })
 
 test('si lo guardado no es un arreglo (JSON roto o de otra versión) se ignora', () => {
   for (const crudo of ['{"a":1}', 'no es json', '"texto"', '12']) {
     const almacen = { getItem: () => crudo, setItem: () => {} }
-    conAlmacen(almacen, () => assert.equal(leerMenuGuardado('u1'), null, crudo))
+    conAlmacen(almacen, () => assert.equal(leerMenuGuardado(`roto-${crudo}`), null, crudo))
   }
+})
+
+test('si localStorage no deja escribir (modo privado), el último menú bueno se recuerda en memoria', () => {
+  const almacen = {
+    getItem: () => null,
+    setItem: () => {
+      throw new Error('cuota')
+    },
+  }
+  conAlmacen(almacen, () => {
+    guardarMenu('u-mem', menu(9))
+    assert.deepEqual(leerMenuGuardado('u-mem'), menu(9))
+    assert.equal(leerMenuGuardado('otra-persona'), null)
+  })
 })

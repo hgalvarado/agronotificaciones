@@ -24,19 +24,25 @@ export function elegirMenu(servidor: MenuDeRol[], fallo: boolean, guardado: Menu
 
 const clave = (usuarioId: string) => `menu-ok:${usuarioId}`
 
-/** Lo último que llegó bien para esta persona; `null` si no hay, no se puede leer o no es una lista. */
+/** Respaldo en memoria de esta pestaña: sirve aunque `localStorage` no deje escribir (modo privado, cuota). */
+const enMemoria = new Map<string, MenuDeRol[]>()
+
+/** Lo último que llegó bien para esta persona (navegador; si no, memoria de la pestaña); `null` si no hay. */
 export function leerMenuGuardado(usuarioId: string): MenuDeRol[] | null {
   try {
     const crudo = globalThis.localStorage?.getItem(clave(usuarioId))
-    if (!crudo) return null
-    const valor: unknown = JSON.parse(crudo)
-    return Array.isArray(valor) ? (valor as MenuDeRol[]) : null
+    if (crudo) {
+      const valor: unknown = JSON.parse(crudo)
+      if (Array.isArray(valor)) return valor as MenuDeRol[]
+    }
   } catch {
-    return null
+    // sin lectura posible: se usa la memoria
   }
+  return enMemoria.get(usuarioId) ?? null
 }
 
 export function guardarMenu(usuarioId: string, menus: MenuDeRol[]): void {
+  enMemoria.set(usuarioId, menus)
   try {
     globalThis.localStorage?.setItem(clave(usuarioId), JSON.stringify(menus))
   } catch {

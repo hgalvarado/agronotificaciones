@@ -104,7 +104,9 @@ export function AppShell({
     setGuardado(leerMenuGuardado(usuarioId))
   }, [usuarioId])
   useEffect(() => {
-    if (!menusRolFallo) guardarMenu(usuarioId, menusRol)
+    if (menusRolFallo) return
+    guardarMenu(usuarioId, menusRol)
+    setGuardado(menusRol) // sin esto, un fallo posterior no vería el menú que acaba de llegar bien (solo el leído al montar)
   }, [menusRol, menusRolFallo, usuarioId])
   const eleccion = elegirMenu(menusRol, menusRolFallo, guardado)
   const reintentos = useRef(0)
