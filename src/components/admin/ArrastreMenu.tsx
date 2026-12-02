@@ -78,7 +78,7 @@ export function Asa({ id, etiqueta }: { id: string; etiqueta: string }) {
       aria-label={`Arrastrar ${etiqueta}`}
       title="Arrastrar para mover"
       data-asa
-      className={`touch-none cursor-grab select-none rounded-lg px-1.5 py-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${isDragging ? 'opacity-40' : ''}`}
+      className={`flex touch-none cursor-grab select-none items-center justify-center rounded-lg px-1.5 py-1.5 max-sm:min-h-11 max-sm:min-w-11 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${isDragging ? 'opacity-40' : ''}`}
     >
       <span aria-hidden className="block text-base leading-none">⠿</span>
     </button>

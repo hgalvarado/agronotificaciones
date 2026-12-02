@@ -73,7 +73,7 @@ const aGuardar = (nodos: NodoEd[]): NodoMenu[] =>
 const firma = (b: Borrador) => JSON.stringify([aGuardar(b.nodos), b.inicio, b.incluirResto])
 
 const botonIcono =
-  'rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600'
+  'flex items-center justify-center rounded-lg p-1.5 max-sm:min-h-11 max-sm:min-w-11 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600'
 
 export function DisenadorMenu({
   roles,
