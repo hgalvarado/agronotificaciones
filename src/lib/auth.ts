@@ -220,6 +220,22 @@ export const getMenusRol = cache(async (): Promise<{ filas: MenuDeRol[]; error: 
   return { filas: (data as MenuDeRol[] | null) ?? [], error: false }
 })
 
+/**
+ * La versión de lo que ve esta persona (migración 175: sube cuando cambia su menú, sus permisos, sus roles o las
+ * pantallas). El layout la lee ANTES que el menú y los permisos: si algo cambia entre medio, el navegador lo nota en
+ * su próxima revisión en vez de perderlo. `null` = la función no está instalada o falló: el refresco en vivo queda
+ * apagado y el menú funciona igual.
+ */
+export const getVersionAcceso = cache(async (): Promise<number | null> => {
+  const user = await getUsuarioActual()
+  if (!user) return null
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('fn_mi_version_acceso')
+  if (error || data === null || data === undefined) return null
+  const n = Number(data)
+  return Number.isFinite(n) ? n : null
+})
+
 export { canExecuteAction, zonasParaCrear, filtrarPorZona } from '@/lib/permisos/clientABAC'
 export type { Regla, Reglas } from '@/lib/permisos/clientABAC'
 

@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
-import { getMenusRol, getNavegacion, getPantallasMenu, getPerfilActual, getPermisos, getUsuarioActual } from '@/lib/auth'
+import { getMenusRol, getNavegacion, getPantallasMenu, getPerfilActual, getPermisos, getUsuarioActual, getVersionAcceso } from '@/lib/auth'
 import { MemoriaUsuario } from '@/lib/memoria/useMemoria'
 import { AppShell } from '@/components/ui/AppShell'
 import { LogoutButton } from '@/components/ui/LogoutButton'
@@ -13,6 +13,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // resuelve una vez por request aunque getPerfilActual() también lo use.
   const user = await getUsuarioActual()
   if (!user) redirect('/login')
+
+  // La versión de acceso se lee ANTES que el menú y los permisos (migración 175): si algo cambia entre medio, el
+  // navegador lo notará en su próxima revisión en vez de perderlo. null = sin la 175: refresco en vivo apagado.
+  const versionAcceso = await getVersionAcceso()
 
   const [{ perfil, rol, error: errorPerfil }, permisos, navegacion, pantallasMenu, menuRol] = await Promise.all([
     getPerfilActual(),
@@ -62,6 +66,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       pantallasMenu={pantallasMenu}
       menusRol={menuRol.filas}
       menusRolFallo={menuRol.error}
+      versionAcceso={versionAcceso}
     >
       {/* El vigilante de bucles. Sin `?diagnostico=1` no monta nada y
           no cuesta nada; con el parámetro, avisa en la consola qué se
