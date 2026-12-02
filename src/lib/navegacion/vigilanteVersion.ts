@@ -1,0 +1,67 @@
+/**
+ * Vigilante de la versión de acceso (puro, sin React ni red; probado en pruebas/unit/vigilante_version.test.mjs).
+ *
+ * La base (migración 175) sube un número cada vez que cambia algo que afecta lo que ve una persona (menú, permisos,
+ * roles, pantallas). La app arma el menú con la versión que leyó el layout y la vuelve a preguntar de vez en cuando:
+ * si difiere, pide el menú otra vez. Este módulo decide CUÁNDO preguntar (con freno) y compara el resultado:
+ *  - nunca con la pestaña oculta ni sin red, nunca dos preguntas a la vez;
+ *  - ruta y foco: como mucho una cada `minimoMs`; reloj: una cada `periodoMs`;
+ *  - tras un fallo la espera se duplica por cada fallo seguido (con tope) y un acierto la reinicia;
+ *  - sin versión inicial (la función no está instalada) queda apagado.
+ */
+
+export type Motivo = 'ruta' | 'foco' | 'reloj'
+export type Consulta = { ahora: number; visible: boolean; enLinea: boolean; motivo: Motivo }
+export type Veredicto = 'igual' | 'cambio' | 'fallo'
+export type OpcionesVigilante = {
+  periodoMs?: number
+  minimoMs?: number
+  topeEsperaMs?: number
+  /** Hora (ms) en que se leyó la versión inicial: la primera consulta espera lo que toque desde ahí. */
+  desde?: number
+}
+
+export function crearVigilanteVersion(
+  inicial: number | null,
+  { periodoMs = 30_000, minimoMs = 5_000, topeEsperaMs = 300_000, desde = Number.NEGATIVE_INFINITY }: OpcionesVigilante = {},
+) {
+  let conocida = inicial
+  let ultima = desde
+  let enCurso = false
+  let fallos = 0
+
+  return {
+    debeConsultar({ ahora, visible, enLinea, motivo }: Consulta): boolean {
+      if (conocida === null || !visible || !enLinea || enCurso) return false
+      const base = motivo === 'reloj' ? periodoMs : minimoMs
+      const espera = fallos > 0 ? Math.max(base, Math.min(minimoMs * 2 ** fallos, topeEsperaMs)) : base
+      if (ahora - ultima < espera) return false
+      ultima = ahora
+      enCurso = true
+      return true
+    },
+
+    /** Lo que devolvió la base (`null` = la consulta falló). */
+    resultado(valor: number | null, ahora: number): Veredicto {
+      enCurso = false
+      ultima = ahora
+      if (valor === null) {
+        fallos++
+        return 'fallo'
+      }
+      fallos = 0
+      if (conocida === null || valor === conocida) return 'igual'
+      conocida = valor
+      return 'cambio'
+    },
+
+    /** El layout trajo una versión nueva (p. ej. tras un `router.refresh()`); `null` apaga el vigilante. */
+    sincronizar(version: number | null) {
+      conocida = version
+    },
+
+    conocida(): number | null {
+      return conocida
+    },
+  }
+}
