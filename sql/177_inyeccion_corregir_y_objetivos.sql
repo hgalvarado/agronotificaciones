@@ -268,3 +268,12 @@ select pg_temp.parchar('public.fn_iny_estado_campo(date)',
     $p$             where a.fecha >= v_hoy - 120
                and not exists (select 1 from public.iny_correcciones cs where cs.documento_original = a.id and cs.silenciosa)   /* 177:oculta */$p$,
     '177:oculta');
+
+-- (f) Fertirriego (Bitácora y Bodega del teléfono): los originales corregidos EN SILENCIO por el administrador en Inyección
+-- también se ocultan (sus movimientos de inventario y la anulación llevan el id del original).
+select pg_temp.parchar('public.fn_fert_estado_campo(date)',
+    $p$select c.documento_original as x from public.fert_correcciones c where c.silenciosa and c.estacion_id = any(v_est)$p$,
+    $p$select c.documento_original as x from public.fert_correcciones c where c.silenciosa and c.estacion_id = any(v_est)
+                union all
+                select ic.documento_original from public.iny_correcciones ic where ic.silenciosa   /* 177:ocultos-fert */$p$,
+    '177:ocultos-fert');
