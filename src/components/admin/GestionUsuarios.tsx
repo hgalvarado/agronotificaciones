@@ -31,6 +31,8 @@ import { createClient } from '@/lib/supabase/client'
 import { mensajeDeError } from '@/lib/errores'
 import { ListaCasillasBuscable } from './ListaCasillasBuscable'
 import { FichaPermisosPersona, type PantallaFicha } from './FichaPermisosPersona'
+import { MenuDePersona } from './MenuDePersona'
+import type { PantallaDeMenu } from '@/lib/navegacion/menuBase'
 import { HistorialAccesos } from './HistorialAccesos'
 import { DataGrid, type ColumnaGrid } from '@/components/ui/DataGrid'
 import { useMemoria } from '@/lib/memoria/useMemoria'
@@ -78,6 +80,7 @@ export function GestionUsuarios({
   estaciones,
   pantallas,
   acciones,
+  pantallasMenu = [],
   puedeAsignarEstaciones,
   delegacion = null,
   miId,
@@ -89,6 +92,7 @@ export function GestionUsuarios({
   estaciones: Estacion[]
   pantallas: PantallaFicha[]
   acciones: { codigo: string; nombre: string }[]
+  pantallasMenu?: PantallaDeMenu[]
   puedeAsignarEstaciones: boolean
   miId: string
 }) {
@@ -189,6 +193,7 @@ export function GestionUsuarios({
     estaciones: permitidas ? estaciones.filter((e) => e.zona_id && permitidas.has(e.zona_id)) : estaciones,
     pantallas,
     acciones,
+    pantallasMenu,
     puedeAsignarEstaciones,
     delegado: Boolean(delegacion),
   }
@@ -594,6 +599,7 @@ function ModalUsuario({
   estaciones,
   pantallas,
   acciones,
+  pantallasMenu,
   puedeAsignarEstaciones,
   delegado,
 }: {
@@ -608,6 +614,7 @@ function ModalUsuario({
   estaciones: Estacion[]
   pantallas: PantallaFicha[]
   acciones: { codigo: string; nombre: string }[]
+  pantallasMenu: PantallaDeMenu[]
   puedeAsignarEstaciones: boolean
 }) {
   const esEdicion = Boolean(usuario)
@@ -628,6 +635,7 @@ function ModalUsuario({
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [verPermisos, setVerPermisos] = useState(false)
+  const [verMenu, setVerMenu] = useState(false)
   const [verHistorial, setVerHistorial] = useState(false)
   const estadoUsuario = useUsuarioDisponible(form.usuario, usuario?.usuario ?? '', usuario?.id)
 
@@ -978,6 +986,26 @@ function ModalUsuario({
             {verPermisos && (
               <div className="mt-2">
                 <FichaPermisosPersona perfilId={usuario!.id} pantallas={pantallas} acciones={acciones} />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* --------------------- Así ve su menú ------------------- */}
+        {esEdicion && !delegado && (
+          <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200">
+            <button
+              type="button"
+              aria-expanded={verMenu}
+              data-ver-menu
+              onClick={() => setVerMenu((v) => !v)}
+              className="text-sm font-bold text-slate-800"
+            >
+              {verMenu ? '▾' : '▸'} Así ve su menú (lo guardado)
+            </button>
+            {verMenu && (
+              <div className="mt-2">
+                <MenuDePersona perfilId={usuario!.id} rolPrincipal={usuario!.rol_id} rolesIds={usuario!.roles_ids ?? [usuario!.rol_id]} pantallasMenu={pantallasMenu} />
               </div>
             )}
           </div>

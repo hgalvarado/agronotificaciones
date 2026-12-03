@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getPerfilActual, getPermisos, puede } from '@/lib/auth'
+import { getPantallasMenu } from '@/lib/auth'
 import { GestionUsuarios } from '@/components/admin/GestionUsuarios'
 
 export default async function UsuariosPage() {
@@ -56,6 +57,7 @@ export default async function UsuariosPage() {
         estaciones={estaciones ?? []}
         pantallas={pantallas ?? []}
         acciones={acciones ?? []}
+        pantallasMenu={await getPantallasMenu()}
         puedeAsignarEstaciones={puede(permisos, 'fertirriego', 'administrar_estaciones')}
         delegacion={delegacion}
         miId={perfil?.id ?? ''}

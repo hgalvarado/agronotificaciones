@@ -118,7 +118,7 @@ export function revisar(texto, nombre) {
     if (enMap[i] && !esUi && /className|class=/.test(o)) {
       if (/\bfont-(bold|extrabold|black)\b/.test(o))
         add(i, 'negrita-en-fila', 'font-bold/extrabold dentro de una lista: usa font-medium o font-semibold (guía «Elegancia»).')
-      if (/\bbg-(?:red|green|blue|amber|yellow|orange|emerald|rose|sky|indigo|violet|purple|teal|cyan|lime|pink|fuchsia)-(?:50|100)\b/.test(o))
+      if (/(?<![:\w-])bg-(?:red|green|blue|amber|yellow|orange|emerald|rose|sky|indigo|violet|purple|teal|cyan|lime|pink|fuchsia)-(?:50|100)\b/.test(o))
         add(i, 'fondo-color-en-fila', 'Fondo de color en una fila de lista: el color vive en la banda lateral (BandaLateral) y la insignia sobria (guía «Elegancia»).')
     }
     if (/var\(--mov-[a-z]+-fondo\)/.test(o) && !esUi) add(i, 'fondo-color-en-fila', 'Variable de fondo --mov-*-fondo en una fila: no se tiñe el fondo; usa BandaLateral + insignia sobria (guía «Elegancia»).')
@@ -147,7 +147,7 @@ export function revisar(texto, nombre) {
         add(i, 'boton-chico', 'Botón con altura < 44 px sin zona táctil ampliada: añade min-h-11 o un ::before que extienda el área (guía d).')
     }
     // ayuda fuera del orden de Tab (regla 2026-11-30): los íconos «?»/«i» y los disparadores de tooltip llevan tabIndex={-1}
-    if (/aria-label=\{?["'`][^"'`]*(Qué es|Ayuda|ayuda|Más información)/.test(o) || /\bdata-ayuda\b/.test(o)) {
+    if (/aria-label=\{?["'`][^"'`]*(Qué es|Ayuda|ayuda|Más información)/.test(o.replace(/\$\{[^}]*\}/g, '')) || /\bdata-ayuda(?![-\w])/.test(o)) {
       const t = tag(orig, i) + ' ' + (orig[i - 1] ?? '') + (orig[i - 2] ?? '') + (orig[i + 1] ?? '') + (orig[i + 2] ?? '')
       if (!/tabIndex=\{-1\}/.test(t))
         add(i, 'ayuda-en-tab', 'Ícono de ayuda/tooltip sin tabIndex={-1}: la ayuda NO entra en el orden de Tab (Tab va de campo a campo). Usa <Ayuda> o tabIndex={-1} (guía «Ayuda fuera del Tab»).')

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { createPortal } from 'react-dom'
 import { usePathname, useRouter } from 'next/navigation'
@@ -17,6 +17,10 @@ import { PANTALLAS_CATALOGO } from '@/lib/catalogos/grupos'
 import type { PantallaDeMenu } from '@/lib/navegacion/menuBase'
 import type { EntradaMenu } from '@/lib/navegacion/destinos'
 import { construirMenu, tieneDesde, type MenuDeRol } from '@/lib/navegacion/menuRol'
+import { elegirMenu, guardarMenu, leerMenuGuardado } from '@/lib/navegacion/ultimoMenuBueno'
+import { useVersionAcceso } from '@/lib/navegacion/useVersionAcceso'
+import { servidorResponde } from '@/lib/navegacion/servidorResponde'
+import { AvisoFlotante, useAvisoFlotante } from './AvisoFlotante'
 
 type ItemNav = {
   href: string
@@ -56,12 +60,18 @@ export function AppShell({
   navegacion = [],
   pantallasMenu = [],
   menusRol = [],
+  menusRolFallo = false,
+  versionAcceso = null,
   children,
 }: {
   /** Pantallas nuevas que la base pone en el menú (migración 93). */
   pantallasMenu?: PantallaDeMenu[]
   /** Los roles de la persona y el menú diseñado de cada uno (migración 103). Sin diseño = el menú de siempre. */
   menusRol?: MenuDeRol[]
+  /** La consulta del menú falló (no «no hay menús diseñados»): se conserva el último menú bueno. */
+  menusRolFallo?: boolean
+  /** Versión de acceso con la que se armó esta pantalla (migración 175); null = sin refresco en vivo. */
+  versionAcceso?: number | null
   nombre: string
   rolNombre: string
   /** Quién es (el indicador «En línea» del encabezado lee la cola de envíos de ESTA persona). */
@@ -82,6 +92,58 @@ export function AppShell({
   const [abrirMas, setAbrirMas] = useState(false)
   const [grupoAbierto, setGrupoAbierto] = useState<string | null>(null)
 
+  // Menú en vivo (migración 175): si la versión de acceso cambia se vuelve a pedir el layout (menú y permisos al
+  // día); si la consulta del menú falla, se conserva el último menú bueno en vez de caer al menú de siempre.
+  const { cambioReciente } = useVersionAcceso(versionAcceso)
+  const { aviso, mostrar } = useAvisoFlotante()
+  useEffect(() => {
+    if (cambioReciente > 0) mostrar('Tu menú se actualizó', 'info')
+  }, [cambioReciente, mostrar])
+
+  const [guardado, setGuardado] = useState<MenuDeRol[] | null>(null)
+  useEffect(() => {
+    // localStorage solo existe en el navegador: se lee aquí (no al renderizar) para no romper la hidratación
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setGuardado(leerMenuGuardado(usuarioId))
+  }, [usuarioId])
+  useEffect(() => {
+    if (menusRolFallo) return
+    guardarMenu(usuarioId, menusRol)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setGuardado(menusRol) // sin esto, un fallo posterior no vería el menú que acaba de llegar bien (solo el leído al montar)
+  }, [menusRol, menusRolFallo, usuarioId])
+  const eleccion = elegirMenu(menusRol, menusRolFallo, guardado)
+  const reintentos = useRef(0)
+  useEffect(() => {
+    if (!eleccion.reintentar) {
+      reintentos.current = 0
+      return
+    }
+    if (reintentos.current >= 3) return
+    let espera: ReturnType<typeof setTimeout>
+    let cancelado = false
+    const intentar = async () => {
+      // Sin red o con la app oculta no se refresca: si el fetch falla, Next recarga la página entera y se pierde lo escrito
+      if (!navigator.onLine || document.visibilityState !== 'visible') {
+        espera = setTimeout(() => void intentar(), 5_000)
+        return
+      }
+      reintentos.current += 1
+      // Con señal débil `navigator.onLine` miente: se sondea antes; si no contesta, este reintento se gasta sin refrescar
+      if (!(await servidorResponde(supabase)) || cancelado) {
+        if (!cancelado && reintentos.current < 3) espera = setTimeout(() => void intentar(), 5_000)
+        return
+      }
+      // bucle-ok: máximo 3 reintentos (contador), uno cada 5 s, y solo mientras la consulta del menú siga fallando
+      router.refresh()
+    }
+    espera = setTimeout(() => void intentar(), 5_000)
+    return () => {
+      cancelado = true
+      clearTimeout(espera)
+    }
+  }, [eleccion.reintentar, menusRol, router, supabase])
+
   // El menú lo decide la MATRIZ y nada más. Si `fn_mis_permisos` falta, `getPermisos` devuelve
   // `__sin_migracion__` y aquí se enseña todo, igual que hace `puede()`: quedarse sin menú por una
   // migración pendiente sería peor que ver un acceso de más.
@@ -91,7 +153,7 @@ export function AppShell({
   // Qué entradas y en qué orden: `lib/navegacion/menuRol`. Sin menú diseñado para ninguno de sus roles es
   // exactamente el menú de siempre; con diseño, solo ordena y nombra lo que la persona ya puede abrir.
   const menu = construirMenu({
-    menus: menusRol,
+    menus: eleccion.menus,
     tiene: tieneDesde(permisos),
     pantallasMenu,
     pantallasCatalogo: PANTALLAS_CATALOGO,
@@ -138,6 +200,7 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh lg:flex">
+      <AvisoFlotante aviso={aviso} />
       {/* ---------------- Barra lateral (escritorio) ---------------- */}
       <aside className="no-imprimir sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
         {/* La marca es el camino de vuelta a la portada (migración 71).
