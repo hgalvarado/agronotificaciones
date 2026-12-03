@@ -51,6 +51,14 @@ bajaron y purgaron, **se suben de nuevo** a Supabase para que se vean, con venci
    rehidratar por ventana o por solicitud.
 3. **Reportes y análisis en AGL**: costos, comparativo de horómetros y continuidad, sobre todo el histórico.
 
+## Calidad de diseño en AGL (pedido del usuario 2026-12-03)
+AGL es la plataforma principal y **la que ve y presenta la gerencia**. Toda pantalla o informe nuevo de este proyecto (y cada
+módulo de AGL que se toque) debe estar **bien pensado**: jerarquía clara, información que se explica sola (no solo registros),
+consistencia con el resto de AGL, estado vacío y de error cuidados, y presentable a gerencia. Antes de codificar cada pantalla:
+definir qué decisión apoya y qué ve primero quien la abre; usar la skill de diseño; verificarla en el navegador con datos reales
+o DEMO (claro/oscuro donde aplique) antes de darla por hecha. El usuario señala que algunos módulos actuales no llegan a ese
+nivel: al terminar la fase 1 se propone una revisión de los más visibles.
+
 ## No metas
 - No mover la captura ni la revisión a AGL (no es multiusuario ni móvil).
 - No cambiar el modelo de permisos (matriz en base; sin roles escritos en código).
