@@ -166,7 +166,8 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
     if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Necesitas señal para corregir.')
     const { error: e } = await campo.supabase.rpc('fn_iny_corregir', { p_documento: a.id, p_datos: l.p_datos, p_motivo: l.p_motivo, p_id: l.p_id })
     if (e) throw new Error(/fetch|network|Failed/i.test(e.message) ? 'Necesitas señal para corregir.' : e.message)
-    await iny.actualizar()
+    // Bitácora y Bodega salen del estado de Fertirriego: se traen ya (si no, el original se vería hasta la próxima sincronización)
+    await Promise.all([iny.actualizar(), campo.sincronizarAhora()])
   }
   const guardarObjetivos = async (a: AplicacionInyeccion, lineas: { material_id: string; objetivos: { id: string; nombre: string; tipo?: string }[] }[]) => {
     const { error: e } = await campo.supabase.rpc('fn_iny_objetivos_asignar', { p_aplicacion: a.id, p_lineas: lineas })
