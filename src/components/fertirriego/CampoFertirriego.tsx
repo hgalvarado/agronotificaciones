@@ -95,11 +95,12 @@ const pestanaPorDefectoFert = (d: { registro?: string; fecha?: string }) => (d.r
 
 const PESTANAS: { clave: Pestana; nombre: string }[] = [
   { clave: 'estacion', nombre: 'Bodega' },
-  { clave: 'general', nombre: 'General' },
   { clave: 'turnos', nombre: 'Por turno' },
   { clave: 'bitacora', nombre: 'Bitácora' },
   { clave: 'relevos', nombre: 'Relevos' },
   { clave: 'traslados', nombre: 'Traslados' },
+  // La clave sigue siendo 'general' (permisos, alertas y enlaces); solo cambió el nombre y el lugar
+  { clave: 'general', nombre: 'Capacidades' },
 ]
 
 export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: string; manual?: string | null; acceso?: AccesoCampo }) {
@@ -378,7 +379,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
       ) : (
         estacion && (
           <>
-            <FiltroEstaciones
+            {pestana !== 'general' && <FiltroEstaciones
               estaciones={estaciones}
               valor={estacion.id}
               onCambiar={(id) => {
@@ -387,7 +388,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
               }}
               zona={zona}
               onZona={elegirZona}
-            />
+            />}
             <AvisoModoPruebas estacionNombre={estacion.nombre} />
             <span hidden data-estacion={estacion.nombre} />
 

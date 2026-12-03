@@ -9,8 +9,8 @@
  *
  * Sin plan también se puede registrar: queda «Sin plan» y la base lo anota (SIN_PLAN).
  *
- * Pantalla compacta (sql/141): lote → fecha y área → UNA fila por producto con su cantidad y SU objetivo (el objetivo se
- * elige por producto, no por registro) → Guardar fijo abajo. Las observaciones solo si se piden. El lote es solo de las
+ * Pantalla en 3 bloques (1 Lote y plan · 2 Cuándo y cuánto · 3 Productos): UNA fila por producto con su cantidad y, si se sabe, SU objetivo
+ * (opcional, sql/176; se elige por producto). Por defecto cada producto «llegó directo» (no descuenta de una estación) → Guardar fijo abajo. Las observaciones solo si se piden. El lote es solo de las
  * zonas de la persona (la base entrega solo esos y vuelve a validar).
  */
 
@@ -46,8 +46,8 @@ type Datos = {
   editadas: LineaEditable[] | null
   /** Objetivos creados en este teléfono (sin señal) que aún no bajan con el catálogo. */
   objetivosNuevos?: ObjetivoCatalogo[]
-  /** sql/163: productos que NO salieron de la bodega de la estación (llegaron directo al lote): no descuentan. */
-  fueraDeBodega?: string[]
+  /** Productos que SÍ salieron de la bodega de una estación (descuentan). Por defecto ninguno: lo normal es que lleguen directo. */
+  deEstacion?: string[]
   /** sql/166: ciclo elegido. */
   ciclo?: string
   /** sql/166: estación de la que salió cada producto (material_id → estación). */
@@ -55,6 +55,20 @@ type Datos = {
 }
 
 const num = (t: string) => Number(t.replace(',', '.'))
+
+/** Bloque numerado del formulario: agrupa lo que va junto para que se lea de arriba abajo sin perderse. */
+function SeccionForm({ numero, titulo, detalle, dato, children }: { numero: number; titulo: string; detalle?: string; dato: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl bg-white p-3 ring-1 ring-inset ring-slate-200" data-seccion={dato}>
+      <header className="flex items-center gap-2">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-700 text-xs font-semibold text-white" aria-hidden>{numero}</span>
+        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{titulo}</h3>
+        {detalle && <span className="shrink-0 text-xs text-slate-500">{detalle}</span>}
+      </header>
+      {children}
+    </section>
+  )
+}
 
 export function FormAplicacionLote({
   inyeccion,
@@ -118,8 +132,9 @@ export function FormAplicacionLote({
     return [...new Set(ids.filter((x): x is string => Boolean(x)))]
   })
   const [objProducto, setObjProducto] = useState<Record<string, string[]>>(b?.objetivosPorProducto ?? {})
-  const [fueraDeBodega, setFueraDeBodega] = useState<string[]>(b?.fueraDeBodega ?? [])
-  const deBodega = (id: string) => !fueraDeBodega.includes(id)
+  // Por defecto «No, llegó directo» (no descuenta). Solo lo que se marque «Sí» sale de la bodega de una estación.
+  const [deEstacion, setDeEstacion] = useState<string[]>(b?.deEstacion ?? [])
+  const deBodega = (id: string) => deEstacion.includes(id)
   // 166: la estación de la que salió cada producto (por defecto la que usa en Campo, o la única de la zona)
   const [estacionDe, setEstacionDe] = useState<Record<string, string>>(b?.estacionDe ?? {})
   const defectoEstacion = estacionPorDefecto(estacionesZona, estacionPreferida)
@@ -137,7 +152,7 @@ export function FormAplicacionLote({
   const [esHistorico, setEsHistorico] = useState(false)
   const [ficha, setFicha] = useState<string | null>(null)
   const [cicloElegido, setCiclo] = useState(b?.ciclo ?? '')
-  useAutoguardado(borrador, { lote, categoria, fechaHora, area, objetivosPorProducto: objProducto, comentario, editadas, objetivosNuevos, fueraDeBodega, ciclo: cicloElegido, estacionDe })
+  useAutoguardado(borrador, { lote, categoria, fechaHora, area, objetivosPorProducto: objProducto, comentario, editadas, objetivosNuevos, deEstacion, ciclo: cicloElegido, estacionDe })
 
   // El plan de la ZONA (166): los lotes de la zona, de cualquier estación
   const planEstacion = useMemo(
@@ -232,9 +247,7 @@ export function FormAplicacionLote({
         const r = leerLineas(lineas.map((l) => ({ ...l, cantidad: l.cantidad })))
         // Sin productos o con error de formato: el mismo texto que da la base
         if ('error' in r) return r.error.startsWith('Agrega') ? 'Indica al menos un producto.' : r.error
-        // El objetivo es de CADA producto
-        const sinObjetivo = r.lineas.filter((l) => objetivosDe(l.material_id).length === 0)
-        if (sinObjetivo.length) return `Elige el objetivo de: ${[...new Set(sinObjetivo.map((l) => nombre(l.material_id)))].join(', ')}.`
+        // El objetivo es opcional (sql/176): el jefe de zona o quien tenga permiso lo agrega después
         if (ciclos.length > 0 && !ciclo) return 'Elige el ciclo.'
         if (categorias.length > 1 && !categoriaEfectiva) return 'Elige el tipo de plan.'
         if (esHistorico && !historico) return 'No tienes el permiso de registro histórico.'
@@ -280,10 +293,7 @@ export function FormAplicacionLote({
     >
       {ficha && tecnico(ficha) && <FichaProducto producto={tecnico(ficha)!} onCerrar={() => setFicha(null)} />}
 
-      <p className="-mb-2 text-xs font-bold uppercase tracking-wide text-slate-500" data-paso-lote>
-        Lote · {zona.nombre}
-        {temporadaActiva ? ` · ${temporadaActiva}` : ''}
-      </p>
+      <SeccionForm numero={1} titulo="Lote y plan" detalle={`${zona.nombre}${temporadaActiva ? ` · ${temporadaActiva}` : ''}`} dato="paso-lote">
       <div data-selector-lote>
         <SelectorBuscable
           valor={lote}
@@ -345,7 +355,7 @@ export function FormAplicacionLote({
         </p>
       )}
 
-      {categorias.length > 1 && <p className="-mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Tipo de plan</p>}
+      {categorias.length > 1 && <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Tipo de plan</p>}
       {categorias.length > 1 && (
         <div className="flex flex-wrap gap-2" data-selector-categoria role="group" aria-label="Tipo de plan">
           {categorias.map((c) => {
@@ -371,7 +381,9 @@ export function FormAplicacionLote({
           })}
         </div>
       )}
+      </SeccionForm>
 
+      <SeccionForm numero={2} titulo="Cuándo y cuánto" dato="paso-cuando">
       {historico && (
         <label className="flex items-start gap-2 rounded-xl bg-sky-50 p-3 text-xs leading-snug text-slate-700 ring-1 ring-inset ring-sky-200" data-registro-historico-iny>
           <input
@@ -439,9 +451,10 @@ export function FormAplicacionLote({
           )}
         </div>
       </Campo>
+      </SeccionForm>
 
+      <SeccionForm numero={3} titulo="Productos" dato="paso-productos">
       <div className="flex flex-col gap-2" data-productos-aplicacion>
-        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Productos y su objetivo</p>
         {productos.length === 0 && <Alerta tono="ambar">No hay productos publicados desde AGL todavía.</Alerta>}
         <EditorLineas
           materiales={productos}
@@ -461,9 +474,10 @@ export function FormAplicacionLote({
             return (
               <>
                 <div className="mt-2" data-objetivo-producto={l.material_id}>
+                  <p className="mb-1 text-xs font-semibold text-slate-700">Objetivo <span className="font-normal text-slate-500">(opcional: si no lo sabes, déjalo; un jefe lo agrega después)</span></p>
                   <SelectorObjetivos
                     compacto
-                    titulo={`Objetivo de ${nombre(l.material_id)}`}
+                    titulo={`Objetivo (opcional) de ${nombre(l.material_id)}`}
                     catalogo={catalogoObjetivos}
                     locales={objetivosNuevos}
                     seleccion={propios}
@@ -483,17 +497,17 @@ export function FormAplicacionLote({
                 </div>
                 {!esHistorico && (
                   <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label={`¿${nombre(l.material_id)} salió de la bodega de la estación?`} data-origen-producto={l.material_id}>
-                    <span className="text-xs font-semibold text-slate-700">¿Salió de una bodega?</span>
-                    {[true, false].map((si) => (
+                    <span className="text-xs font-semibold text-slate-700">¿Salió de una estación?</span>
+                    {[false, true].map((si) => (
                       <button
                         key={String(si)}
                         type="button"
                         aria-pressed={deBodega(l.material_id) === si}
-                        onClick={() => setFueraDeBodega((x) => (si ? x.filter((y) => y !== l.material_id) : x.includes(l.material_id) ? x : [...x, l.material_id]))}
+                        onClick={() => setDeEstacion((x) => (si ? (x.includes(l.material_id) ? x : [...x, l.material_id]) : x.filter((y) => y !== l.material_id)))}
                         className={`min-h-11 rounded-full px-4 py-1.5 text-sm font-semibold ring-1 ring-inset ${deBodega(l.material_id) === si ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'}`}
                         data-de-bodega={si ? 'si' : 'no'}
                       >
-                        {si ? 'Sí' : 'No, llegó directo'}
+                        {si ? 'Sí, de una estación' : 'No, llegó directo'}
                       </button>
                     ))}
                   </div>
@@ -555,6 +569,7 @@ export function FormAplicacionLote({
           }}
         />
       </div>
+      </SeccionForm>
 
       {verObservaciones ? (
         <AreaTexto value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} placeholder="Observaciones (opcional)" aria-label="Observaciones" data-comentario />

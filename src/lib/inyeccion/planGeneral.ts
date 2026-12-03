@@ -200,3 +200,50 @@ export function planDeLote(lineas: FilaPlanInyeccion[], lote: string, hechos: Se
 export function siguientePlanDeLote(planes: PlanDeLote[]): PlanDeLote | null {
   return planes.find((p) => p.estado === 'atrasado' || p.estado === 'hoy') ?? planes.find((p) => p.estado === 'proximo' || p.estado === 'sin_fecha') ?? null
 }
+
+export type ResumenLote = {
+  area_mz: number | null
+  variedades: string[]
+  ciclos: string[]
+  turnos: string[]
+  total: number
+  hechos: number
+  pendientes: number
+  atrasados: number
+  /** Avance 0-100 de lo aplicado sobre lo que el plan pide. */
+  pct: number
+}
+
+/** La ficha de UN lote: qué es (área, variedades, ciclos, turnos) y cómo va (avance y atrasos). */
+export function resumenDeLote(lineas: FilaPlanInyeccion[], planes: PlanDeLote[]): ResumenLote {
+  const areas = lineas.map((l) => l.area_mz).filter((a): a is number => a !== null && a !== undefined && Number(a) > 0).map(Number)
+  const unicos = (xs: (string | null | undefined)[]) => [...new Set(xs.map((x) => x?.trim()).filter((x): x is string => Boolean(x)))]
+  const hechos = planes.filter((p) => p.estado === 'hecho').length
+  return {
+    area_mz: areas.length ? Math.max(...areas) : null,
+    variedades: unicos(lineas.map((l) => l.variedad)),
+    ciclos: unicos(lineas.map((l) => l.ciclo)).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })),
+    turnos: unicos(lineas.map((l) => l.turno)),
+    total: planes.length,
+    hechos,
+    pendientes: planes.length - hechos,
+    atrasados: planes.filter((p) => p.estado === 'atrasado').length,
+    pct: planes.length === 0 ? 0 : Math.round((hechos / planes.length) * 100),
+  }
+}
+
+export type GrupoCiclo = { ciclo: string | null; planes: PlanDeLote[]; hechos: number; atrasados: number }
+
+/** Los DDT del lote agrupados por ciclo (en orden natural; «sin ciclo» al final), cada uno con sus DDT por fecha. */
+export function agruparPorCiclo(planes: PlanDeLote[]): GrupoCiclo[] {
+  const m = new Map<string, PlanDeLote[]>()
+  for (const p of planes) m.set(p.ciclo ?? '', [...(m.get(p.ciclo ?? '') ?? []), p])
+  return [...m.entries()]
+    .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'es', { numeric: true })))
+    .map(([c, ps]) => ({
+      ciclo: c === '' ? null : c,
+      planes: ps,
+      hechos: ps.filter((p) => p.estado === 'hecho').length,
+      atrasados: ps.filter((p) => p.estado === 'atrasado').length,
+    }))
+}
