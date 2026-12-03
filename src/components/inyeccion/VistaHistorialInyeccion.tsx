@@ -90,6 +90,10 @@ export function VistaHistorialInyeccion({
   yo,
   puedeAnular,
   puedeEliminar = false,
+  puedeCorregir = false,
+  puedeObjetivo = false,
+  onCorregir,
+  onObjetivos,
   nombreProducto,
   unidadProducto,
   nombreQuien,
@@ -109,6 +113,11 @@ export function VistaHistorialInyeccion({
   puedeAnular: boolean
   /** sql/140: «Eliminar por completo» (solo con el permiso; en línea). */
   puedeEliminar?: boolean
+  /** sql/177: «Corregir» (el mismo formulario, con motivo) y «Objetivo» (agregarlo o cambiarlo en su lugar). */
+  puedeCorregir?: boolean
+  puedeObjetivo?: boolean
+  onCorregir?: (a: AplicacionInyeccion) => void
+  onObjetivos?: (a: AplicacionInyeccion) => void
   nombreProducto: (id: string) => string
   unidadProducto: (id: string) => string
   /** Nombre de quien registró (el mismo de la bitácora). */
@@ -202,12 +211,16 @@ export function VistaHistorialInyeccion({
     const quien = nombreQuien(a.registrado_por)
     const puedeAnularA = puedeAnular && estacion.permisos.anular && !a.anulado_at
     const puedeEliminarA = puedeEliminar && Boolean(onEliminado)
+    const historica = Boolean(a.observaciones?.includes('REGISTRO_HISTORICO'))
+    const puedeCorregirA = puedeCorregir && Boolean(onCorregir) && !a.anulado_at && !historica
+    const puedeObjetivoA = puedeObjetivo && Boolean(onObjetivos) && !a.anulado_at && !a.bajado_a_agl
     return (
       <div className="mx-3 mb-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600 ring-1 ring-inset ring-slate-200" data-detalle-aplicacion>
         <p>
           {formatearFechaHora(a.fecha_hora)} · {cantidad(a.area_mz)} mz · {quien ?? 'Persona sin nombre en este teléfono'}
         </p>
         {a.observaciones?.includes('REGISTRO_HISTORICO') && <p>Registro histórico</p>}
+        {a.corregida && <p className="font-semibold text-sky-800" data-corregida>Corregido</p>}
         {a.lineas.some((l) => !l.en_plan) && <p>Sin plan en alguna línea</p>}
         {lineas.map((l) => {
           const fila = indice.get(`${a.id}|${l.material_id}`)
@@ -233,8 +246,18 @@ export function VistaHistorialInyeccion({
         })}
         {a.comentario && <p className="mt-1">Observaciones: {a.comentario}</p>}
         {a.anulado_at && a.motivo_anulacion && <p className="mt-1 text-red-700">Motivo de la anulación: {a.motivo_anulacion}</p>}
-        {(puedeAnularA || puedeEliminarA) && (
+        {(puedeAnularA || puedeEliminarA || puedeCorregirA || puedeObjetivoA) && (
           <div className="mt-2 flex flex-wrap gap-2" data-acciones-aplicacion>
+            {puedeCorregirA && (
+              <Boton tamano="md" variante="secundario" onClick={() => onCorregir?.(a)} data-corregir-aplicacion-lote>
+                Corregir
+              </Boton>
+            )}
+            {puedeObjetivoA && (
+              <Boton tamano="md" variante="secundario" onClick={() => onObjetivos?.(a)} data-objetivo-aplicacion-lote>
+                Objetivo
+              </Boton>
+            )}
             {puedeAnularA && (
               <Boton tamano="md" variante="peligro" onClick={() => setAnulando(a)} data-anular-aplicacion-lote>
                 Anular

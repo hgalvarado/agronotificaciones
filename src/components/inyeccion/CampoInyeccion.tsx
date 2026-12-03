@@ -20,6 +20,10 @@ import { saldosLocales } from '@/lib/fertirriego/calculos'
 import { nombrePersona } from '@/lib/fertirriego/bitacora'
 import { EVENTO_GUARDADO_FALLIDO, type GuardadoFallido } from '@/lib/fertirriego/guardadoFondo'
 import { useCampo } from '@/lib/fertirriego/useCampo'
+import { FormObjetivosRegistro } from './FormObjetivosRegistro'
+import type { AplicacionInyeccion } from '@/lib/inyeccion/estado'
+import type { LlamadaCorregir } from '@/lib/fertirriego/corregir'
+import { rotuloLote } from '@/lib/inyeccion/lotes'
 import { EncabezadoEnvios } from '@/components/fertirriego/EncabezadoEnvios'
 import type { Operacion } from '@/lib/fertirriego/tipos'
 import { useInyeccion } from '@/lib/inyeccion/useInyeccion'
@@ -153,6 +157,22 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
   const unidadProducto = (id: string) => iny.estado?.materiales.find((m) => m.id === id)?.unidad ?? estado?.materiales.find((m) => m.id === id)?.unidad ?? ''
   const puedeRegistrar = iny.estado?.permisos?.registrar ?? false
   const puedeAnular = iny.estado?.permisos?.anular ?? false
+  const puedeCorregir = iny.estado?.permisos?.corregir ?? false
+  const puedeObjetivo = iny.estado?.permisos?.editar_objetivo ?? false
+  // sql/177: corregir un registro (mismo formulario, con motivo) y agregar/cambiar el objetivo de uno ya guardado
+  const [corrigiendo, setCorrigiendo] = useState<AplicacionInyeccion | null>(null)
+  const [objetivando, setObjetivando] = useState<AplicacionInyeccion | null>(null)
+  const enviarCorreccion = async (a: AplicacionInyeccion, l: LlamadaCorregir) => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('Necesitas señal para corregir.')
+    const { error: e } = await campo.supabase.rpc('fn_iny_corregir', { p_documento: a.id, p_datos: l.p_datos, p_motivo: l.p_motivo, p_id: l.p_id })
+    if (e) throw new Error(/fetch|network|Failed/i.test(e.message) ? 'Necesitas señal para corregir.' : e.message)
+    await iny.actualizar()
+  }
+  const guardarObjetivos = async (a: AplicacionInyeccion, lineas: { material_id: string; objetivos: { id: string; nombre: string; tipo?: string }[] }[]) => {
+    const { error: e } = await campo.supabase.rpc('fn_iny_objetivos_asignar', { p_aplicacion: a.id, p_lineas: lineas })
+    if (e) throw new Error(/fetch|network|Failed/i.test(e.message) ? 'Necesitas señal para guardar el objetivo.' : e.message)
+    await iny.actualizar()
+  }
 
   // El plan de la zona (categorías activas): lo usan Plan y Por lote
   const planZona = useMemo(
@@ -179,7 +199,7 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
     zona && estado && estacionesFert.some((e) => (e.zona_id ?? '') === zona.id && e.custodio_id === estado.yo.id && e.custodia_estado === 'ACTIVA')
   )
   const registraAqui = puedeRegistrar && (!porEstacionero || aCargoEnZona)
-  const marco = zona && estado ? marcoDeZona(zona, estado.yo, { registrar: registraAqui, anular: puedeAnular }) : null
+  const marco = zona && estado ? marcoDeZona(zona, estado.yo, { registrar: registraAqui, anular: puedeAnular, corregir: puedeCorregir }) : null
   // Registro histórico: el permiso temporal de alguna estación de la zona (se registra con esa estación)
   const historico = estacionesZona.map((e) => permisoHistoricoDe(extras, e.id)).find((p) => p !== null) ?? null
   const bodega = estacionesZona.find((e) => e.id === bodegaElegida)?.id || estacionPorDefecto(estacionesZona, estacionId) || estacionesZona[0]?.id || ''
@@ -268,6 +288,10 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
               estacionesZona={estacionesZona}
               yo={estado.yo}
               puedeAnular={puedeAnular}
+              puedeCorregir={puedeCorregir}
+              puedeObjetivo={puedeObjetivo}
+              onCorregir={setCorrigiendo}
+              onObjetivos={setObjetivando}
               puedeEliminar={extras.eliminar_definitivo}
               nombreProducto={nombreProducto}
               unidadProducto={unidadProducto}
@@ -314,6 +338,43 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
 
           {ficha && iny.estado.materiales.find((m) => m.id === ficha) && (
             <FichaProducto producto={iny.estado.materiales.find((m) => m.id === ficha)!} onCerrar={() => setFicha(null)} />
+          )}
+
+          {corrigiendo && zona && marco && (
+            <FormAplicacionLote
+              inyeccion={iny.estado}
+              zona={zona}
+              marco={marco}
+              estacionesZona={estacionesZona}
+              estacionPreferida={estacionId}
+              yo={estado.yo}
+              saldoDe={saldoDe}
+              materialesCampo={estado.materiales}
+              registrar={campo.registrar}
+              corregir={{
+                aplicacion: corrigiendo,
+                contexto: {
+                  tipo: 'aplicacion_lote',
+                  documentoId: corrigiendo.id,
+                  ejecutor: corrigiendo.registrado_por,
+                  enviar: (l) => enviarCorreccion(corrigiendo, l),
+                },
+              }}
+              onCerrar={() => setCorrigiendo(null)}
+              onGuardado={guardado}
+            />
+          )}
+
+          {objetivando && (
+            <FormObjetivosRegistro
+              aplicacion={objetivando}
+              rotulo={rotuloLote(iny.estado.lotes, objetivando.lote)}
+              nombreProducto={nombreProducto}
+              catalogo={iny.estado.objetivos ?? []}
+              guardar={(lineas) => guardarObjetivos(objetivando, lineas)}
+              onCerrar={() => setObjetivando(null)}
+              onGuardado={guardado}
+            />
           )}
 
           {ventana && (

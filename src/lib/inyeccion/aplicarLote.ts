@@ -184,12 +184,12 @@ export function armarAplicacionLote(a: EntradaAplicacionLote): { datos: Record<s
   const delRegistro = limpiar(a.objetivos)
   const lineas = a.lineas.filter((l) => l.material_id && Number.isFinite(Number(l.cantidad)) && Number(l.cantidad) > 0)
   if (lineas.length === 0) return { error: ERR_SIN_PRODUCTOS }
-  // Objetivo por producto: el suyo; si no trae, el del registro; si ninguno, error
+  // Objetivo por producto: el suyo; si no trae, el del registro; si ninguno, queda vacío
   const porLinea = lineas.map((l) => {
     const propios = limpiar(l.objetivos)
     return propios.length > 0 ? propios : delRegistro
   })
-  if (porLinea.some((o) => o.length === 0)) return { error: ERR_SIN_OBJETIVO }
+  // El objetivo es opcional (sql/176): quien tenga permiso lo agrega después
   // 166: lo que salió de una bodega dice de qué estación (por zona no hay estación del registro)
   if (lineas.some((l) => l.de_bodega !== false && !l.estacion_id && !a.estacionId)) return { error: ERR_SIN_ESTACION }
   // Unión (compatibilidad con la base y con AGL): sin repetir, en el orden en que se eligieron

@@ -9,7 +9,7 @@
 
 import type { Aplicacion, BitacoraRiego, Conteo, EstadoCampo, Operacion, Recepcion } from './tipos'
 
-export type TipoCorregible = 'aplicacion' | 'aplicacion_historica' | 'recepcion' | 'conteo' | 'bitacora'
+export type TipoCorregible = 'aplicacion' | 'aplicacion_historica' | 'recepcion' | 'conteo' | 'bitacora' | 'aplicacion_lote'
 
 /** Lo que manda la base (fn_fert_estado_campo · correcciones.visibles). */
 export type CorreccionVisible = {
