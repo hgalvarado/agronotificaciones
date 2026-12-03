@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Pestaña «General» de Fertirriego: por estación, cuánto cabe de cada solución (Calcio, Vegetativa, Generativa…), cuánto
+ * Pestaña «Capacidades» de Fertirriego (antes «General»), con filtro por zona y estación: por estación, cuánto cabe de cada solución (Calcio, Vegetativa, Generativa…), cuánto
  * hay y cuánto puede recibir, con el préstamo de tanque Vegetativa↔Generativa ya sumado. Las tarjetas van contraídas y las
  * más críticas (más llenas) arriba. Con el permiso «Capacidad de almacenaje»: cambiar la capacidad (sql/162) y prestar el tanque.
  */
@@ -28,6 +28,8 @@ export function VistaGeneralCapacidad({
   onCambiarCapacidad: (estacion: Estacion) => void
 }) {
   const [abiertas, setAbiertas] = useState<string[]>([])
+  const [zonaSel, setZonaSel] = useState('')
+  const [estacionSel, setEstacionSel] = useState('')
   const nombre = (id: string) => estado.materiales.find((m) => m.id === id)?.descripcion ?? 'Solución'
   const unidad = (id: string) => estado.materiales.find((m) => m.id === id)?.unidad ?? 'L'
 
@@ -50,6 +52,13 @@ export function VistaGeneralCapacidad({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- el nombre sale de estado.materiales
   }, [estado.estaciones, estado.capacidades, estado.materiales, saldosPorEstacion])
 
+  const zonas = [...new Set(tarjetas.map((t) => t.e.zona || 'Sin zona'))].sort((a, b) => a.localeCompare(b, 'es'))
+  const zonaActiva = zonas.includes(zonaSel) ? zonaSel : ''
+  const deLaZona = tarjetas.filter((t) => !zonaActiva || (t.e.zona || 'Sin zona') === zonaActiva)
+  const estacionActiva = deLaZona.some((t) => t.e.id === estacionSel) ? estacionSel : ''
+  const mostradas = deLaZona.filter((t) => !estacionActiva || t.e.id === estacionActiva)
+  const llenas = mostradas.filter((t) => t.peor >= 85).length
+
   if (!Array.isArray(estado.capacidades)) {
     return <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-600 ring-1 ring-inset ring-slate-200">Aún no hay capacidades. AGL las publica.</p>
   }
@@ -59,8 +68,30 @@ export function VistaGeneralCapacidad({
 
   return (
     <div className="flex flex-col gap-2" data-vista-general-capacidad>
-      {tarjetas.map(({ e, caps, filas, total, peor }) => {
-        const abierta = abiertas.includes(e.id)
+      <div className="flex flex-col gap-2" data-filtro-capacidades>
+        {zonas.length > 1 && (
+          <FilaFiltro titulo="Zona">
+            <ChipFiltro activo={!zonaActiva} onClick={() => { setZonaSel(''); setEstacionSel('') }} data-zona-boton="todas">Todas</ChipFiltro>
+            {zonas.map((z) => (
+              <ChipFiltro key={z} activo={z === zonaActiva} onClick={() => { setZonaSel(z); setEstacionSel('') }} data-zona-boton={z}>{z}</ChipFiltro>
+            ))}
+          </FilaFiltro>
+        )}
+        {deLaZona.length > 1 && (
+          <FilaFiltro titulo="Estación">
+            <ChipFiltro activo={!estacionActiva} onClick={() => setEstacionSel('')} data-estacion-boton="todas">Todas</ChipFiltro>
+            {[...deLaZona].sort((a, b) => a.e.nombre.localeCompare(b.e.nombre, 'es', { numeric: true })).map((t) => (
+              <ChipFiltro key={t.e.id} activo={t.e.id === estacionActiva} onClick={() => setEstacionSel(t.e.id)} data-estacion-boton={t.e.nombre}>{t.e.nombre}</ChipFiltro>
+            ))}
+          </FilaFiltro>
+        )}
+        <p className="text-xs text-slate-600">
+          {mostradas.length} {mostradas.length === 1 ? 'estación' : 'estaciones'}
+          {llenas > 0 ? ` · ${llenas} casi ${llenas === 1 ? 'llena' : 'llenas'} o ${llenas === 1 ? 'llena' : 'llenas'}` : ' · ninguna casi llena'}
+        </p>
+      </div>
+      {mostradas.map(({ e, caps, filas, total, peor }) => {
+        const abierta = abiertas.includes(e.id) || mostradas.length === 1
         return (
           <section key={e.id} data-tarjeta-capacidad={e.nombre} data-destino={e.id} className="flex flex-col gap-2">
             <button
@@ -114,4 +145,29 @@ function notaPrestamo(c: CapacidadSolucion, nombre: (id: string) => string): str
   if (c.cede_a) return `Su tanque llena ${nombre(c.cede_a)}`
   if (c.recibe_de) return `Usa también el tanque de ${nombre(c.recibe_de)}`
   return null
+}
+
+function FilaFiltro({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={titulo}>
+      <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-700">{titulo}</p>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  )
+}
+
+function ChipFiltro({ activo, children, ...props }: { activo: boolean; children: React.ReactNode } & React.ComponentProps<'button'>) {
+  return (
+    <button
+      type="button"
+      aria-pressed={activo}
+      className={`min-h-11 rounded-xl px-3 text-sm font-bold ring-2 ring-inset focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-400 ${
+        activo ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-800 ring-slate-400 hover:ring-brand-500'
+      }`}
+      {...props}
+    >
+      {activo && '✓ '}
+      {children}
+    </button>
+  )
 }

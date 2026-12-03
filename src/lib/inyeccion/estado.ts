@@ -68,12 +68,16 @@ export type AplicacionInyeccion = {
   anulado_at: string | null
   motivo_anulacion: string | null
   observaciones: string[] | null
+  /** sql/177: es el registro corregido por otra persona que no es administrador (insignia «Corregido»). */
+  corregida?: boolean
+  /** sql/177: ya bajó a AGL (ahí no se cambia el objetivo en su lugar: se usa «Corregir»). */
+  bajado_a_agl?: boolean
   lineas: LineaAplicacionInyeccion[]
 }
 
 export type EstadoInyeccion = {
   servidor_en: string
-  permisos?: { ver: boolean; registrar: boolean; anular: boolean }
+  permisos?: { ver: boolean; registrar: boolean; anular: boolean; corregir?: boolean; editar_objetivo?: boolean; es_admin?: boolean }
   categorias: CategoriaInyeccion[]
   plan: FilaPlanInyeccion[]
   materiales: ProductoInyeccion[]

@@ -9,8 +9,8 @@
  *
  * Sin plan también se puede registrar: queda «Sin plan» y la base lo anota (SIN_PLAN).
  *
- * Pantalla compacta (sql/141): lote → fecha y área → UNA fila por producto con su cantidad y SU objetivo (el objetivo se
- * elige por producto, no por registro) → Guardar fijo abajo. Las observaciones solo si se piden. El lote es solo de las
+ * Pantalla en 3 bloques (1 Lote y plan · 2 Cuándo y cuánto · 3 Productos): UNA fila por producto con su cantidad y, si se sabe, SU objetivo
+ * (opcional, sql/176; se elige por producto). Por defecto cada producto «llegó directo» (no descuenta de una estación) → Guardar fijo abajo. Las observaciones solo si se piden. El lote es solo de las
  * zonas de la persona (la base entrega solo esos y vuelve a validar).
  */
 
@@ -31,6 +31,8 @@ import { normalizarObjetivo, objetivosParaEnviar, type ObjetivoCatalogo } from '
 import { EditorLineas, leerLineas, type LineaEditable } from '@/components/fertirriego/EditorLineas'
 import { MarcoRegistro } from '@/components/fertirriego/MarcoRegistro'
 import { FichaProducto } from './FichaProducto'
+import { ProveedorCorreccion, type ContextoCorreccion } from '@/components/fertirriego/Correccion'
+import type { AplicacionInyeccion } from '@/lib/inyeccion/estado'
 import { SelectorObjetivos } from './SelectorObjetivos'
 
 type Datos = {
@@ -46,8 +48,8 @@ type Datos = {
   editadas: LineaEditable[] | null
   /** Objetivos creados en este teléfono (sin señal) que aún no bajan con el catálogo. */
   objetivosNuevos?: ObjetivoCatalogo[]
-  /** sql/163: productos que NO salieron de la bodega de la estación (llegaron directo al lote): no descuentan. */
-  fueraDeBodega?: string[]
+  /** Productos que SÍ salieron de la bodega de una estación (descuentan). Por defecto ninguno: lo normal es que lleguen directo. */
+  deEstacion?: string[]
   /** sql/166: ciclo elegido. */
   ciclo?: string
   /** sql/166: estación de la que salió cada producto (material_id → estación). */
@@ -55,6 +57,36 @@ type Datos = {
 }
 
 const num = (t: string) => Number(t.replace(',', '.'))
+
+/** «Corregir»: lo que ya tiene el registro, con la forma de un borrador para llenar el formulario. */
+function datosDeAplicacion(a: AplicacionInyeccion): Datos {
+  return {
+    lote: a.lote,
+    categoria: a.categoria_clave ?? '',
+    fechaHora: aEntradaLocal(a.fecha_hora),
+    area: String(a.area_mz),
+    objetivosPorProducto: Object.fromEntries(a.lineas.map((l) => [l.material_id, l.objetivo_ids ?? []])),
+    comentario: a.comentario ?? '',
+    editadas: a.lineas.map((l, i) => ({ clave: `c${i}`, material_id: l.material_id, cantidad: String(l.cantidad) })),
+    deEstacion: a.lineas.filter((l) => l.de_bodega !== false).map((l) => l.material_id),
+    ciclo: a.ciclo ?? '',
+    estacionDe: Object.fromEntries(a.lineas.filter((l) => l.estacion_id ?? a.estacion_id).map((l) => [l.material_id, (l.estacion_id ?? a.estacion_id) as string])),
+  }
+}
+
+/** Bloque numerado del formulario: agrupa lo que va junto para que se lea de arriba abajo sin perderse. */
+function SeccionForm({ numero, titulo, detalle, dato, children }: { numero: number; titulo: string; detalle?: string; dato: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl bg-white p-3 ring-1 ring-inset ring-slate-200" data-seccion={dato}>
+      <header className="flex items-center gap-2">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-700 text-xs font-semibold text-white" aria-hidden>{numero}</span>
+        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{titulo}</h3>
+        {detalle && <span className="shrink-0 text-xs text-slate-500">{detalle}</span>}
+      </header>
+      {children}
+    </section>
+  )
+}
 
 export function FormAplicacionLote({
   inyeccion,
@@ -69,6 +101,7 @@ export function FormAplicacionLote({
   historico,
   materialesCampo,
   registrar,
+  corregir,
   onCerrar,
   onGuardado,
 }: {
@@ -91,11 +124,14 @@ export function FormAplicacionLote({
   /** Los demás productos que AGL publicó a las estaciones (catálogo `materiales` de Fertirriego): también se pueden aplicar sin plan. */
   materialesCampo?: Material[]
   registrar: (...ops: Operacion[]) => Promise<void>
+  /** sql/177 · «Corregir»: el registro a corregir y cómo mandarlo (en línea). Sin esto es un registro nuevo. */
+  corregir?: { aplicacion: AplicacionInyeccion; contexto: ContextoCorreccion }
   onCerrar: () => void
   onGuardado: (m: string) => void
 }) {
-  const borrador = useBorrador<Datos>(claveBorrador('aplicacion_lote', yo.id, `zona:${zona.id || 'sin'}`, [loteInicial, categoriaInicial].filter(Boolean).join('@')))
-  const b = borrador.inicial
+  const borrador = useBorrador<Datos>(corregir ? claveBorrador('aplicacion_lote', yo.id, `corregir:${corregir.aplicacion.id}`) : claveBorrador('aplicacion_lote', yo.id, `zona:${zona.id || 'sin'}`, [loteInicial, categoriaInicial].filter(Boolean).join('@')))
+  const [datosCorreccion] = useState<Datos | null>(() => (corregir ? datosDeAplicacion(corregir.aplicacion) : null))
+  const b = datosCorreccion ?? borrador.inicial
   const categorias = inyeccion.categorias
   // El lote es SOLO del catálogo de lotes (lotes + lotes_temporada), de la ZONA elegida y de la temporada ACTIVA (no se elige)
   const catalogoLotes = useMemo(() => {
@@ -118,8 +154,9 @@ export function FormAplicacionLote({
     return [...new Set(ids.filter((x): x is string => Boolean(x)))]
   })
   const [objProducto, setObjProducto] = useState<Record<string, string[]>>(b?.objetivosPorProducto ?? {})
-  const [fueraDeBodega, setFueraDeBodega] = useState<string[]>(b?.fueraDeBodega ?? [])
-  const deBodega = (id: string) => !fueraDeBodega.includes(id)
+  // Por defecto «No, llegó directo» (no descuenta). Solo lo que se marque «Sí» sale de la bodega de una estación.
+  const [deEstacion, setDeEstacion] = useState<string[]>(b?.deEstacion ?? [])
+  const deBodega = (id: string) => deEstacion.includes(id)
   // 166: la estación de la que salió cada producto (por defecto la que usa en Campo, o la única de la zona)
   const [estacionDe, setEstacionDe] = useState<Record<string, string>>(b?.estacionDe ?? {})
   const defectoEstacion = estacionPorDefecto(estacionesZona, estacionPreferida)
@@ -137,7 +174,7 @@ export function FormAplicacionLote({
   const [esHistorico, setEsHistorico] = useState(false)
   const [ficha, setFicha] = useState<string | null>(null)
   const [cicloElegido, setCiclo] = useState(b?.ciclo ?? '')
-  useAutoguardado(borrador, { lote, categoria, fechaHora, area, objetivosPorProducto: objProducto, comentario, editadas, objetivosNuevos, fueraDeBodega, ciclo: cicloElegido, estacionDe })
+  useAutoguardado(borrador, { lote, categoria, fechaHora, area, objetivosPorProducto: objProducto, comentario, editadas, objetivosNuevos, deEstacion, ciclo: cicloElegido, estacionDe })
 
   // El plan de la ZONA (166): los lotes de la zona, de cualquier estación
   const planEstacion = useMemo(
@@ -213,356 +250,358 @@ export function FormAplicacionLote({
     ) : null
 
   return (
-    <MarcoRegistro
-      titulo="Aplicar por lote"
-      estacion={marco}
-      yo={yo}
-      registrar={registrar}
-      onCerrar={onCerrar}
-      onGuardado={onGuardado}
-      borrador={borrador}
-      rapido
-      avisoPie={avisoPie}
-      permisoHistorico={esHistorico}
-      construir={({ ubicacion, enNombreDe }) => {
-        const fh = deEntradaLocal(fechaHora)
-        if (!fh) return 'Indica la fecha y hora de la aplicación.'
-        if (Date.parse(fh) > Date.now() + 5 * 60_000) return 'La aplicación no puede ser en el futuro.'
-        if (esHistorico && dia >= hoyIso()) return 'El registro histórico es solo de días pasados: elige un día anterior a hoy.'
-        const r = leerLineas(lineas.map((l) => ({ ...l, cantidad: l.cantidad })))
-        // Sin productos o con error de formato: el mismo texto que da la base
-        if ('error' in r) return r.error.startsWith('Agrega') ? 'Indica al menos un producto.' : r.error
-        // El objetivo es de CADA producto
-        const sinObjetivo = r.lineas.filter((l) => objetivosDe(l.material_id).length === 0)
-        if (sinObjetivo.length) return `Elige el objetivo de: ${[...new Set(sinObjetivo.map((l) => nombre(l.material_id)))].join(', ')}.`
-        if (ciclos.length > 0 && !ciclo) return 'Elige el ciclo.'
-        if (categorias.length > 1 && !categoriaEfectiva) return 'Elige el tipo de plan.'
-        if (esHistorico && !historico) return 'No tienes el permiso de registro histórico.'
-        const sinEstacion = esHistorico ? [] : r.lineas.filter((l) => deBodega(l.material_id) && !estacionDeLinea(l.material_id))
-        if (sinEstacion.length) return `Elige de qué estación salió: ${[...new Set(sinEstacion.map((l) => nombre(l.material_id)))].join(', ')} (o «No, llegó directo»).`
-        if (faltante.length && !aceptaNegativo) {
-          return 'No hay inventario suficiente para algún producto. Marca la casilla roja de abajo (sobre el botón Guardar) para confirmar que de verdad se aplicó, o corrige la cantidad.'
-        }
-        // La base vuelve a validar; aquí se evita mandar algo que no es del catálogo
-        const canonico = loteCanonico(catalogoLotes, lote)
-        if (!canonico) return 'Elige el lote de la lista (solo salen los lotes de tu zona).'
-        const temporadaPlan = grupo[0]?.temporada ?? planEstacion.find((p) => normLote(p.lote) === normLote(canonico))?.temporada ?? null
-        const a = armarAplicacionLote({
-          // 166: por zona (sin estación del registro); el histórico va con la estación de su permiso
-          estacionId: esHistorico ? historico?.estacion_id ?? null : null,
-          zonaId: zona.id,
-          lote: canonico,
-          categoriaClave: categoriaEfectiva || null,
-          temporada: temporadaActiva ?? temporadaDeLote(catalogoLotes, canonico, temporadaPlan) ?? '',
-          ciclo: ciclo || grupo[0]?.ciclo || null,
-          turnoAglId: grupo[0]?.turno_agl_id ?? null,
-          areaMz: areaNum,
-          areaLote,
-          comentario,
-          sinInventario: faltante.length > 0,
-          lineas: r.lineas.map((l) => ({
-            ...l,
-            de_bodega: !esHistorico && deBodega(l.material_id),
-            estacion_id: !esHistorico && deBodega(l.material_id) ? estacionDeLinea(l.material_id) || null : null,
-            objetivos: objetivosParaEnviar(objetivosDe(l.material_id), todosObjetivos),
-          })),
-          fechaHora: fh,
-        })
-        if ('error' in a) return a.error === 'Indica el área cubierta' ? 'Indica el área cubierta.' : a.error === ERR_SIN_ESTACION ? 'Elige de qué estación salió cada producto.' : a.error
-        return [
-          crearOperacion('aplicacion_lote', esHistorico ? { ...a.datos, historica: true } : a.datos, {
-            ubicacion,
-            enNombreDe,
-            resumen: `${esHistorico ? 'Inyección HISTÓRICA' : 'Inyección'} por lote · ${lote} · ${r.lineas.length} producto(s)${sinPlan ? ' · sin plan' : ''}`,
-          }),
-        ]
-      }}
-    >
-      {ficha && tecnico(ficha) && <FichaProducto producto={tecnico(ficha)!} onCerrar={() => setFicha(null)} />}
+    <ProveedorCorreccion valor={corregir?.contexto ?? null}>
+      <MarcoRegistro
+        titulo="Aplicar por lote"
+        estacion={marco}
+        yo={yo}
+        registrar={registrar}
+        onCerrar={onCerrar}
+        onGuardado={onGuardado}
+        borrador={borrador}
+        rapido
+        avisoPie={avisoPie}
+        permisoHistorico={esHistorico}
+        construir={({ ubicacion, enNombreDe }) => {
+          const fh = deEntradaLocal(fechaHora)
+          if (!fh) return 'Indica la fecha y hora de la aplicación.'
+          if (Date.parse(fh) > Date.now() + 5 * 60_000) return 'La aplicación no puede ser en el futuro.'
+          if (esHistorico && dia >= hoyIso()) return 'El registro histórico es solo de días pasados: elige un día anterior a hoy.'
+          const r = leerLineas(lineas.map((l) => ({ ...l, cantidad: l.cantidad })))
+          // Sin productos o con error de formato: el mismo texto que da la base
+          if ('error' in r) return r.error.startsWith('Agrega') ? 'Indica al menos un producto.' : r.error
+          // El objetivo es opcional (sql/176): el jefe de zona o quien tenga permiso lo agrega después
+          if (ciclos.length > 0 && !ciclo) return 'Elige el ciclo.'
+          if (categorias.length > 1 && !categoriaEfectiva) return 'Elige el tipo de plan.'
+          if (esHistorico && !historico) return 'No tienes el permiso de registro histórico.'
+          const sinEstacion = esHistorico ? [] : r.lineas.filter((l) => deBodega(l.material_id) && !estacionDeLinea(l.material_id))
+          if (sinEstacion.length) return `Elige de qué estación salió: ${[...new Set(sinEstacion.map((l) => nombre(l.material_id)))].join(', ')} (o «No, llegó directo»).`
+          if (faltante.length && !aceptaNegativo) {
+            return 'No hay inventario suficiente para algún producto. Marca la casilla roja de abajo (sobre el botón Guardar) para confirmar que de verdad se aplicó, o corrige la cantidad.'
+          }
+          // La base vuelve a validar; aquí se evita mandar algo que no es del catálogo
+          const canonico = loteCanonico(catalogoLotes, lote)
+          if (!canonico) return 'Elige el lote de la lista (solo salen los lotes de tu zona).'
+          const temporadaPlan = grupo[0]?.temporada ?? planEstacion.find((p) => normLote(p.lote) === normLote(canonico))?.temporada ?? null
+          const a = armarAplicacionLote({
+            // 166: por zona (sin estación del registro); el histórico va con la estación de su permiso
+            estacionId: esHistorico ? historico?.estacion_id ?? null : null,
+            zonaId: zona.id,
+            lote: canonico,
+            categoriaClave: categoriaEfectiva || null,
+            temporada: temporadaActiva ?? temporadaDeLote(catalogoLotes, canonico, temporadaPlan) ?? '',
+            ciclo: ciclo || grupo[0]?.ciclo || null,
+            turnoAglId: grupo[0]?.turno_agl_id ?? null,
+            areaMz: areaNum,
+            areaLote,
+            comentario,
+            sinInventario: faltante.length > 0,
+            lineas: r.lineas.map((l) => ({
+              ...l,
+              de_bodega: !esHistorico && deBodega(l.material_id),
+              estacion_id: !esHistorico && deBodega(l.material_id) ? estacionDeLinea(l.material_id) || null : null,
+              objetivos: objetivosParaEnviar(objetivosDe(l.material_id), todosObjetivos),
+            })),
+            fechaHora: fh,
+          })
+          if ('error' in a) return a.error === 'Indica el área cubierta' ? 'Indica el área cubierta.' : a.error === ERR_SIN_ESTACION ? 'Elige de qué estación salió cada producto.' : a.error
+          return [
+            crearOperacion('aplicacion_lote', esHistorico ? { ...a.datos, historica: true } : a.datos, {
+              ubicacion,
+              enNombreDe,
+              resumen: `${esHistorico ? 'Inyección HISTÓRICA' : 'Inyección'} por lote · ${lote} · ${r.lineas.length} producto(s)${sinPlan ? ' · sin plan' : ''}`,
+            }),
+          ]
+        }}
+      >
+        {ficha && tecnico(ficha) && <FichaProducto producto={tecnico(ficha)!} onCerrar={() => setFicha(null)} />}
 
-      <p className="-mb-2 text-xs font-bold uppercase tracking-wide text-slate-500" data-paso-lote>
-        Lote · {zona.nombre}
-        {temporadaActiva ? ` · ${temporadaActiva}` : ''}
-      </p>
-      <div data-selector-lote>
-        <SelectorBuscable
-          valor={lote}
-          opciones={opcionesLote}
-          onCambiar={(v) => {
-            setLote(v)
-            setEditadas(null)
-            setArea(null)
-          }}
-          placeholder="Elegir lote…"
-          etiquetaBusqueda="Buscar lote"
-          permitirVacio={false}
-        />
-      </div>
-      {catalogoLotes.length === 0 && (
-        <p className="-mt-2 text-xs font-semibold text-amber-700" data-sin-catalogo-lotes>
-          No hay lotes de esta zona en el teléfono todavía. Conéctate y actualiza para poder elegir el lote.
-        </p>
-      )}
-      {lote && ciclos.length > 0 && (
-        <div className="flex flex-col gap-1.5" data-selector-ciclo>
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Ciclo</p>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Ciclo">
-            {ciclos.map((c) => {
-              const marcado = ciclo === c
+        <SeccionForm numero={1} titulo="Lote y plan" detalle={`${zona.nombre}${temporadaActiva ? ` · ${temporadaActiva}` : ''}`} dato="paso-lote">
+        <div data-selector-lote>
+          <SelectorBuscable
+            valor={lote}
+            opciones={opcionesLote}
+            onCambiar={(v) => {
+              setLote(v)
+              setEditadas(null)
+              setArea(null)
+            }}
+            placeholder="Elegir lote…"
+            etiquetaBusqueda="Buscar lote"
+            permitirVacio={false}
+          />
+        </div>
+        {catalogoLotes.length === 0 && (
+          <p className="-mt-2 text-xs font-semibold text-amber-700" data-sin-catalogo-lotes>
+            No hay lotes de esta zona en el teléfono todavía. Conéctate y actualiza para poder elegir el lote.
+          </p>
+        )}
+        {lote && ciclos.length > 0 && (
+          <div className="flex flex-col gap-1.5" data-selector-ciclo>
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Ciclo</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Ciclo">
+              {ciclos.map((c) => {
+                const marcado = ciclo === c
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={marcado}
+                    data-ciclo={c}
+                    onClick={() => {
+                      setCiclo(c)
+                      setEditadas(null)
+                      setArea(null)
+                    }}
+                    className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-inset transition-colors ${
+                      marcado ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'
+                    }`}
+                  >
+                    {marcado ? '✓ ' : ''}
+                    {c}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+        {sinPlan && (
+          <p className="-mt-2 text-xs font-semibold text-amber-700" data-sin-plan>
+            Sin plan: se puede registrar igual, pero queda marcado «sin plan».
+          </p>
+        )}
+        {grupo[0] && (
+          <p className="-mt-2 text-xs text-slate-600" data-plan-lote>
+            Plan: DDT <strong>{grupo[0].ddt ?? '—'}</strong>
+            {grupo[0].fecha_plan ? ` · ${grupo[0].fecha_estimada ? '≈ ' : ''}${grupo[0].fecha_plan}` : ''}
+            {areaLote !== null ? ` · lote ${cantidad(areaLote)} mz` : ''}
+          </p>
+        )}
+
+        {categorias.length > 1 && <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Tipo de plan</p>}
+        {categorias.length > 1 && (
+          <div className="flex flex-wrap gap-2" data-selector-categoria role="group" aria-label="Tipo de plan">
+            {categorias.map((c) => {
+              const marcado = categoriaEfectiva === c.clave
               return (
                 <button
-                  key={c}
+                  key={c.clave}
                   type="button"
                   aria-pressed={marcado}
-                  data-ciclo={c}
+                  data-categoria={c.clave}
                   onClick={() => {
-                    setCiclo(c)
+                    setCategoria(marcado ? '' : c.clave)
                     setEditadas(null)
-                    setArea(null)
                   }}
                   className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-inset transition-colors ${
                     marcado ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'
                   }`}
                 >
                   {marcado ? '✓ ' : ''}
-                  {c}
+                  {etiquetaCategoria(categorias, c.clave)}
                 </button>
               )
             })}
           </div>
-        </div>
-      )}
-      {sinPlan && (
-        <p className="-mt-2 text-xs font-semibold text-amber-700" data-sin-plan>
-          Sin plan: se puede registrar igual, pero queda marcado «sin plan».
-        </p>
-      )}
-      {grupo[0] && (
-        <p className="-mt-2 text-xs text-slate-600" data-plan-lote>
-          Plan: DDT <strong>{grupo[0].ddt ?? '—'}</strong>
-          {grupo[0].fecha_plan ? ` · ${grupo[0].fecha_estimada ? '≈ ' : ''}${grupo[0].fecha_plan}` : ''}
-          {areaLote !== null ? ` · lote ${cantidad(areaLote)} mz` : ''}
-        </p>
-      )}
+        )}
+        </SeccionForm>
 
-      {categorias.length > 1 && <p className="-mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Tipo de plan</p>}
-      {categorias.length > 1 && (
-        <div className="flex flex-wrap gap-2" data-selector-categoria role="group" aria-label="Tipo de plan">
-          {categorias.map((c) => {
-            const marcado = categoriaEfectiva === c.clave
-            return (
-              <button
-                key={c.clave}
-                type="button"
-                aria-pressed={marcado}
-                data-categoria={c.clave}
-                onClick={() => {
-                  setCategoria(marcado ? '' : c.clave)
-                  setEditadas(null)
-                }}
-                className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-inset transition-colors ${
-                  marcado ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'
-                }`}
-              >
-                {marcado ? '✓ ' : ''}
-                {etiquetaCategoria(categorias, c.clave)}
-              </button>
-            )
-          })}
-        </div>
-      )}
-
-      {historico && (
-        <label className="flex items-start gap-2 rounded-xl bg-sky-50 p-3 text-xs leading-snug text-slate-700 ring-1 ring-inset ring-sky-200" data-registro-historico-iny>
-          <input
-            type="checkbox"
-            className="mt-0.5 h-6 w-6 shrink-0"
-            checked={esHistorico}
-            onChange={(e) => {
-              setEsHistorico(e.target.checked)
-              if (e.target.checked && fechaHora.slice(0, 10) >= hoyIso()) setFechaHora(`${ayerIso()}T${fechaHora.split('T')[1] ?? '08:00'}`)
-            }}
-            data-casilla-historico
-          />
-          <span className="min-w-0 flex-1">
-            <strong>Registro histórico</strong> (lo que ya se aplicó antes de usar el sistema): día pasado y NO descuenta el inventario de la
-            estación. Permiso hasta el {historico.hasta}
-            {historico.dias_restantes <= 0 ? ' (vence hoy)' : ` · te quedan ${historico.dias_restantes} día(s)`}.
-          </span>
-        </label>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Entrada
-          type="datetime-local"
-          aria-label="Fecha y hora de la aplicación"
-          value={fechaHora}
-          onChange={(e) => {
-            setFechaHora(e.target.value)
-            if (area === null) setEditadas(null)
-          }}
-          className="w-56 max-w-full"
-          data-fecha-hora
-        />
-        {[['Hoy', hoyIso()], ['Ayer', ayerIso()]].map(([txt, v]) => (
-          <button
-            key={txt}
-            type="button"
-            onClick={() => setFechaHora(`${v}T${fechaHora.split('T')[1] ?? '08:00'}`)}
-            className={`min-h-11 rounded-full px-3.5 text-sm font-semibold ring-1 ring-inset ${fechaHora.startsWith(v) ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200'}`}
-          >
-            {txt}
-          </button>
-        ))}
-      </div>
-
-      <Campo etiqueta="Área cubierta (mz)" requerido>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            inputMode="decimal"
-            value={areaTexto}
-            onChange={(e) => setArea(e.target.value.replace(/[^\d.,]/g, ''))}
-            placeholder="0"
-            aria-label="Área cubierta en manzanas (si cubres solo una parte del lote, escribe esa área)"
-            data-area-cubierta
-            className="w-28 rounded-lg border border-slate-200 bg-white px-3 py-2 text-right text-base font-semibold tabular-nums focus:border-brand-600 focus:outline-none"
-          />
-          {propuesta !== null && area !== null && (
-            <button type="button" onClick={() => setArea(null)} className="min-h-11 rounded-lg px-2 text-xs font-semibold text-brand-700 hover:bg-brand-50" data-area-propuesta>
-              Usar el área del lote ({cantidad(propuesta)})
-            </button>
-          )}
-          {avisoArea && (
-            <span className="text-xs font-semibold text-amber-700" data-aviso-area>
-              Es mayor que el lote ({cantidad(areaLote!)} mz): la base puede rechazarla.
+        <SeccionForm numero={2} titulo="Cuándo y cuánto" dato="paso-cuando">
+        {historico && (
+          <label className="flex items-start gap-2 rounded-xl bg-sky-50 p-3 text-xs leading-snug text-slate-700 ring-1 ring-inset ring-sky-200" data-registro-historico-iny>
+            <input
+              type="checkbox"
+              className="mt-0.5 h-6 w-6 shrink-0"
+              checked={esHistorico}
+              onChange={(e) => {
+                setEsHistorico(e.target.checked)
+                if (e.target.checked && fechaHora.slice(0, 10) >= hoyIso()) setFechaHora(`${ayerIso()}T${fechaHora.split('T')[1] ?? '08:00'}`)
+              }}
+              data-casilla-historico
+            />
+            <span className="min-w-0 flex-1">
+              <strong>Registro histórico</strong> (lo que ya se aplicó antes de usar el sistema): día pasado y NO descuenta el inventario de la
+              estación. Permiso hasta el {historico.hasta}
+              {historico.dias_restantes <= 0 ? ' (vence hoy)' : ` · te quedan ${historico.dias_restantes} día(s)`}.
             </span>
-          )}
-        </div>
-      </Campo>
+          </label>
+        )}
 
-      <div className="flex flex-col gap-2" data-productos-aplicacion>
-        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Productos y su objetivo</p>
-        {productos.length === 0 && <Alerta tono="ambar">No hay productos publicados desde AGL todavía.</Alerta>}
-        <EditorLineas
-          materiales={productos}
-          lineas={lineas}
-          onCambiar={setEditadas}
-          saldos={saldos}
-          plan={grupo.length ? plan : undefined}
-          etiquetaCantidad="Aplicado"
-          pie={(l) => {
-            if (!l.material_id) return null
-            const t = tecnico(l.material_id)
-            const dosis = l.cantidad.trim() ? dosisPorMz(num(l.cantidad), areaNum) : null
-            const propios = objetivosDe(l.material_id)
-            const otrosSinObjetivo = lineas.filter((x) => x.material_id && x.material_id !== l.material_id && objetivosDe(x.material_id).length === 0).length
-            const delPlan = datosPlan.get(l.material_id)
-            const controla = delPlan?.controla ?? t?.plagas_controla ?? null
-            return (
-              <>
-                <div className="mt-2" data-objetivo-producto={l.material_id}>
-                  <SelectorObjetivos
-                    compacto
-                    titulo={`Objetivo de ${nombre(l.material_id)}`}
-                    catalogo={catalogoObjetivos}
-                    locales={objetivosNuevos}
-                    seleccion={propios}
-                    onCambiar={(ids) => setObjProducto((x) => ({ ...x, [l.material_id]: ids }))}
-                    onAgregado={(o) => setObjetivosNuevos((x) => (x.some((y) => y.id === o.id) || catalogoObjetivos.some((y) => y.id === o.id) ? x : [...x, o]))}
-                  />
-                  {propios.length > 0 && otrosSinObjetivo > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setObjProducto((x) => Object.fromEntries([...Object.entries(x), ...lineas.filter((y) => y.material_id && objetivosDe(y.material_id).length === 0).map((y) => [y.material_id, propios])]))}
-                      className="min-h-11 text-xs font-semibold text-brand-700 underline"
-                      data-objetivo-igual-en-todos
-                    >
-                      Usar este objetivo en los otros {otrosSinObjetivo} producto(s)
-                    </button>
-                  )}
-                </div>
-                {!esHistorico && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label={`¿${nombre(l.material_id)} salió de la bodega de la estación?`} data-origen-producto={l.material_id}>
-                    <span className="text-xs font-semibold text-slate-700">¿Salió de una bodega?</span>
-                    {[true, false].map((si) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <Entrada
+            type="datetime-local"
+            aria-label="Fecha y hora de la aplicación"
+            value={fechaHora}
+            onChange={(e) => {
+              setFechaHora(e.target.value)
+              if (area === null) setEditadas(null)
+            }}
+            className="w-56 max-w-full"
+            data-fecha-hora
+          />
+          {[['Hoy', hoyIso()], ['Ayer', ayerIso()]].map(([txt, v]) => (
+            <button
+              key={txt}
+              type="button"
+              onClick={() => setFechaHora(`${v}T${fechaHora.split('T')[1] ?? '08:00'}`)}
+              className={`min-h-11 rounded-full px-3.5 text-sm font-semibold ring-1 ring-inset ${fechaHora.startsWith(v) ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200'}`}
+            >
+              {txt}
+            </button>
+          ))}
+        </div>
+
+        <Campo etiqueta="Área cubierta (mz)" requerido>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              inputMode="decimal"
+              value={areaTexto}
+              onChange={(e) => setArea(e.target.value.replace(/[^\d.,]/g, ''))}
+              placeholder="0"
+              aria-label="Área cubierta en manzanas (si cubres solo una parte del lote, escribe esa área)"
+              data-area-cubierta
+              className="w-28 rounded-lg border border-slate-200 bg-white px-3 py-2 text-right text-base font-semibold tabular-nums focus:border-brand-600 focus:outline-none"
+            />
+            {propuesta !== null && area !== null && (
+              <button type="button" onClick={() => setArea(null)} className="min-h-11 rounded-lg px-2 text-xs font-semibold text-brand-700 hover:bg-brand-50" data-area-propuesta>
+                Usar el área del lote ({cantidad(propuesta)})
+              </button>
+            )}
+            {avisoArea && (
+              <span className="text-xs font-semibold text-amber-700" data-aviso-area>
+                Es mayor que el lote ({cantidad(areaLote!)} mz): la base puede rechazarla.
+              </span>
+            )}
+          </div>
+        </Campo>
+        </SeccionForm>
+
+        <SeccionForm numero={3} titulo="Productos" dato="paso-productos">
+        <div className="flex flex-col gap-2" data-productos-aplicacion>
+          {productos.length === 0 && <Alerta tono="ambar">No hay productos publicados desde AGL todavía.</Alerta>}
+          <EditorLineas
+            materiales={productos}
+            lineas={lineas}
+            onCambiar={setEditadas}
+            saldos={saldos}
+            plan={grupo.length ? plan : undefined}
+            etiquetaCantidad="Aplicado"
+            pie={(l) => {
+              if (!l.material_id) return null
+              const t = tecnico(l.material_id)
+              const dosis = l.cantidad.trim() ? dosisPorMz(num(l.cantidad), areaNum) : null
+              const propios = objetivosDe(l.material_id)
+              const otrosSinObjetivo = lineas.filter((x) => x.material_id && x.material_id !== l.material_id && objetivosDe(x.material_id).length === 0).length
+              const delPlan = datosPlan.get(l.material_id)
+              const controla = delPlan?.controla ?? t?.plagas_controla ?? null
+              return (
+                <>
+                  <div className="mt-2" data-objetivo-producto={l.material_id}>
+                    <p className="mb-1 text-xs font-semibold text-slate-700">Objetivo <span className="font-normal text-slate-500">(opcional: si no lo sabes, déjalo; un jefe lo agrega después)</span></p>
+                    <SelectorObjetivos
+                      compacto
+                      titulo={`Objetivo (opcional) de ${nombre(l.material_id)}`}
+                      catalogo={catalogoObjetivos}
+                      locales={objetivosNuevos}
+                      seleccion={propios}
+                      onCambiar={(ids) => setObjProducto((x) => ({ ...x, [l.material_id]: ids }))}
+                      onAgregado={(o) => setObjetivosNuevos((x) => (x.some((y) => y.id === o.id) || catalogoObjetivos.some((y) => y.id === o.id) ? x : [...x, o]))}
+                    />
+                    {propios.length > 0 && otrosSinObjetivo > 0 && (
                       <button
-                        key={String(si)}
                         type="button"
-                        aria-pressed={deBodega(l.material_id) === si}
-                        onClick={() => setFueraDeBodega((x) => (si ? x.filter((y) => y !== l.material_id) : x.includes(l.material_id) ? x : [...x, l.material_id]))}
-                        className={`min-h-11 rounded-full px-4 py-1.5 text-sm font-semibold ring-1 ring-inset ${deBodega(l.material_id) === si ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'}`}
-                        data-de-bodega={si ? 'si' : 'no'}
+                        onClick={() => setObjProducto((x) => Object.fromEntries([...Object.entries(x), ...lineas.filter((y) => y.material_id && objetivosDe(y.material_id).length === 0).map((y) => [y.material_id, propios])]))}
+                        className="min-h-11 text-xs font-semibold text-brand-700 underline"
+                        data-objetivo-igual-en-todos
                       >
-                        {si ? 'Sí' : 'No, llegó directo'}
+                        Usar este objetivo en los otros {otrosSinObjetivo} producto(s)
                       </button>
-                    ))}
-                  </div>
-                )}
-                {!esHistorico && deBodega(l.material_id) && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label={`¿De qué estación salió ${nombre(l.material_id)}?`} data-estacion-producto={l.material_id}>
-                    {estacionesZona.length === 0 ? (
-                      <span className="text-xs font-semibold text-amber-700" data-zona-sin-estaciones>
-                        Esta zona no tiene estaciones en el teléfono: marca «No, llegó directo» o actualiza con señal.
-                      </span>
-                    ) : (
-                      <>
-                        <span className="text-xs font-semibold text-slate-700">Estación:</span>
-                        {estacionesZona.map((e) => {
-                          const marcada = estacionDeLinea(l.material_id) === e.id
-                          const hay = saldoDe(e.id).get(l.material_id) ?? 0
-                          return (
-                            <button
-                              key={e.id}
-                              type="button"
-                              aria-pressed={marcada}
-                              onClick={() => setEstacionDe((x) => ({ ...x, [l.material_id]: e.id }))}
-                              className={`min-h-11 rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 ring-inset ${marcada ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'}`}
-                              data-estacion-linea={e.nombre}
-                            >
-                              {marcada ? '✓ ' : ''}
-                              {e.nombre}
-                              <span className={`ml-1 text-xs font-normal tabular-nums ${marcada ? 'text-white' : 'text-slate-500'}`}>{cantidad(hay)}</span>
-                            </button>
-                          )
-                        })}
-                      </>
                     )}
                   </div>
-                )}
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600">
-                  {dosis !== null && (
-                    <span data-dosis-mz>
-                      Dosis: <strong>{cantidad(dosis)}</strong> {t?.unidad ?? ''}/mz
-                    </span>
+                  {!esHistorico && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label={`¿${nombre(l.material_id)} salió de la bodega de la estación?`} data-origen-producto={l.material_id}>
+                      <span className="text-xs font-semibold text-slate-700">¿Salió de una estación?</span>
+                      {[false, true].map((si) => (
+                        <button
+                          key={String(si)}
+                          type="button"
+                          aria-pressed={deBodega(l.material_id) === si}
+                          onClick={() => setDeEstacion((x) => (si ? (x.includes(l.material_id) ? x : [...x, l.material_id]) : x.filter((y) => y !== l.material_id)))}
+                          className={`min-h-11 rounded-full px-4 py-1.5 text-sm font-semibold ring-1 ring-inset ${deBodega(l.material_id) === si ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'}`}
+                          data-de-bodega={si ? 'si' : 'no'}
+                        >
+                          {si ? 'Sí, de una estación' : 'No, llegó directo'}
+                        </button>
+                      ))}
+                    </div>
                   )}
-                  <span data-ingrediente-activo>
-                    I.A.: <strong>{textoDato(t?.ingrediente_activo)}</strong>
-                  </span>
-                  {grupo.length > 0 && !plan.has(l.material_id) && <span className="font-semibold text-amber-700">fuera del plan</span>}
-                  <button type="button" onClick={() => setFicha(l.material_id)} className="min-h-11 rounded-lg px-1 font-semibold text-brand-700 underline" data-abrir-ficha>
-                    Ver ficha
-                  </button>
-                </div>
-                {(controla || delPlan?.observaciones) && (
-                  <p className="text-xs text-slate-500" data-plan-controla>
-                    {controla ? `Controla: ${controla}` : ''}
-                    {controla && delPlan?.observaciones ? ' · ' : ''}
-                    {delPlan?.observaciones ? `Plan: ${delPlan.observaciones}` : ''}
-                  </p>
-                )}
-              </>
-            )
-          }}
-        />
-      </div>
+                  {!esHistorico && deBodega(l.material_id) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label={`¿De qué estación salió ${nombre(l.material_id)}?`} data-estacion-producto={l.material_id}>
+                      {estacionesZona.length === 0 ? (
+                        <span className="text-xs font-semibold text-amber-700" data-zona-sin-estaciones>
+                          Esta zona no tiene estaciones en el teléfono: marca «No, llegó directo» o actualiza con señal.
+                        </span>
+                      ) : (
+                        <>
+                          <span className="text-xs font-semibold text-slate-700">Estación:</span>
+                          {estacionesZona.map((e) => {
+                            const marcada = estacionDeLinea(l.material_id) === e.id
+                            const hay = saldoDe(e.id).get(l.material_id) ?? 0
+                            return (
+                              <button
+                                key={e.id}
+                                type="button"
+                                aria-pressed={marcada}
+                                onClick={() => setEstacionDe((x) => ({ ...x, [l.material_id]: e.id }))}
+                                className={`min-h-11 rounded-full px-3.5 py-1.5 text-sm font-semibold ring-1 ring-inset ${marcada ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'}`}
+                                data-estacion-linea={e.nombre}
+                              >
+                                {marcada ? '✓ ' : ''}
+                                {e.nombre}
+                                <span className={`ml-1 text-xs font-normal tabular-nums ${marcada ? 'text-white' : 'text-slate-500'}`}>{cantidad(hay)}</span>
+                              </button>
+                            )
+                          })}
+                        </>
+                      )}
+                    </div>
+                  )}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600">
+                    {dosis !== null && (
+                      <span data-dosis-mz>
+                        Dosis: <strong>{cantidad(dosis)}</strong> {t?.unidad ?? ''}/mz
+                      </span>
+                    )}
+                    <span data-ingrediente-activo>
+                      I.A.: <strong>{textoDato(t?.ingrediente_activo)}</strong>
+                    </span>
+                    {grupo.length > 0 && !plan.has(l.material_id) && <span className="font-semibold text-amber-700">fuera del plan</span>}
+                    <button type="button" onClick={() => setFicha(l.material_id)} className="min-h-11 rounded-lg px-1 font-semibold text-brand-700 underline" data-abrir-ficha>
+                      Ver ficha
+                    </button>
+                  </div>
+                  {(controla || delPlan?.observaciones) && (
+                    <p className="text-xs text-slate-500" data-plan-controla>
+                      {controla ? `Controla: ${controla}` : ''}
+                      {controla && delPlan?.observaciones ? ' · ' : ''}
+                      {delPlan?.observaciones ? `Plan: ${delPlan.observaciones}` : ''}
+                    </p>
+                  )}
+                </>
+              )
+            }}
+          />
+        </div>
+        </SeccionForm>
 
-      {verObservaciones ? (
-        <AreaTexto value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} placeholder="Observaciones (opcional)" aria-label="Observaciones" data-comentario />
-      ) : (
-        <button type="button" onClick={() => setVerObservaciones(true)} className="min-h-11 w-fit rounded-lg px-1 text-sm font-semibold text-brand-700" data-agregar-observacion>
-          ＋ Agregar observaciones
-        </button>
-      )}
-    </MarcoRegistro>
+        {verObservaciones ? (
+          <AreaTexto value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} placeholder="Observaciones (opcional)" aria-label="Observaciones" data-comentario />
+        ) : (
+          <button type="button" onClick={() => setVerObservaciones(true)} className="min-h-11 w-fit rounded-lg px-1 text-sm font-semibold text-brand-700" data-agregar-observacion>
+            ＋ Agregar observaciones
+          </button>
+        )}
+      </MarcoRegistro>
+    </ProveedorCorreccion>
   )
 }

@@ -87,10 +87,12 @@ test('objetivos para enviar: sin repetir y los fusionados van a su destino, con 
   assert.equal(destinoVigente(catalogo, 'O5').id, 'O4')
 })
 
-test('armarAplicacionLote manda los objetivos por id y nombre, sin repetir, y exige al menos uno', () => {
+test('armarAplicacionLote manda los objetivos por id y nombre, sin repetir; sin objetivo también se arma (es opcional)', () => {
   const r = armarAplicacionLote({ ...base, objetivos: [{ id: 'O1', nombre: 'Plaga' }, { id: 'O1', nombre: 'Plaga' }, { id: 'N1', nombre: ' Mildiu ', tipo: 'Hongo' }] })
   assert.deepEqual(r.datos.objetivos, [{ id: 'O1', nombre: 'Plaga' }, { id: 'N1', nombre: 'Mildiu', tipo: 'Hongo' }])
-  assert.deepEqual(armarAplicacionLote({ ...base, objetivos: [{ id: 'O1', nombre: '  ' }] }), { error: 'Elige al menos un objetivo' })
+  const sin = armarAplicacionLote({ ...base, objetivos: [{ id: 'O1', nombre: '  ' }] })
+  assert.ok('datos' in sin)
+  assert.deepEqual(sin.datos.objetivos, [])
 })
 
 const lotes = [
@@ -130,11 +132,10 @@ test('el formulario no ofrece escribir ni crear lotes (sin creación rápida ni 
   assert.equal(/creacionRapida/.test(src.slice(ini, ini + 900)), false)
 })
 
-test('errores con el texto exacto: sin lote, área 0, sin objetivo, todo en 0', () => {
+test('errores con el texto exacto: sin lote, área 0, todo en 0', () => {
   assert.deepEqual(armarAplicacionLote({ ...base, lote: '  ' }), { error: 'Elige el lote' })
   assert.deepEqual(armarAplicacionLote({ ...base, areaMz: 0 }), { error: 'Indica el área cubierta' })
   assert.deepEqual(armarAplicacionLote({ ...base, areaMz: NaN }), { error: 'Indica el área cubierta' })
-  assert.deepEqual(armarAplicacionLote({ ...base, objetivos: [] }), { error: 'Elige al menos un objetivo' })
   assert.deepEqual(armarAplicacionLote({ ...base, lineas: [{ material_id: 'A', cantidad: 0 }, { material_id: 'B', cantidad: 0 }] }), { error: 'Indica al menos un producto' })
 })
 
@@ -238,11 +239,11 @@ test('141 · el objetivo se manda POR PRODUCTO y el del registro es la unión (c
   assert.deepEqual(r.datos.objetivos.map((o) => o.id).sort(), ['O1', 'O2'])
 })
 
-test('141 · un producto sin objetivo propio hereda el del registro; sin ninguno, error', () => {
+test('141 · un producto sin objetivo propio hereda el del registro; sin ninguno, se arma igual', () => {
   const r = armarAplicacionLote({ ...base, lineas: [{ material_id: 'A', cantidad: 1, objetivos: [{ id: 'O2', nombre: 'Maleza' }] }, { material_id: 'B', cantidad: 1 }] })
   assert.ok('datos' in r)
   assert.deepEqual(r.datos.lineas[1].objetivos, undefined)   // hereda el del registro: no viaja por línea
-  assert.deepEqual(armarAplicacionLote({ ...base, objetivos: [], lineas: [{ material_id: 'A', cantidad: 1, objetivos: [{ id: 'O1', nombre: 'Plaga' }] }, { material_id: 'B', cantidad: 1 }] }), { error: 'Elige al menos un objetivo' })
+  assert.deepEqual(armarAplicacionLote({ ...base, objetivos: [], lineas: [{ material_id: 'A', cantidad: 1, objetivos: [{ id: 'O1', nombre: 'Plaga' }] }, { material_id: 'B', cantidad: 1 }] }).datos.lineas[1].objetivos, undefined)
 })
 
 const planDdt = [

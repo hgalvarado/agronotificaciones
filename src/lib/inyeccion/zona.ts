@@ -120,7 +120,7 @@ export function estacionPorDefecto(estacionesZona: { id: string }[], preferida: 
  * El «marco» de los formularios de Inyección por zona: la zona hace de encabezado y la persona registra a su nombre (no
  * hay custodia de una estación). Los permisos son los de Inyección; la base los vuelve a comprobar (sql/166).
  */
-export function marcoDeZona(zona: ZonaInyeccion, yo: Persona, permisos: { registrar: boolean; anular: boolean }): Estacion {
+export function marcoDeZona(zona: ZonaInyeccion, yo: Persona, permisos: { registrar: boolean; anular: boolean; corregir?: boolean }): Estacion {
   return {
     id: `zona:${zona.id || 'sin'}`,
     nombre: zona.nombre,
@@ -138,6 +138,7 @@ export function marcoDeZona(zona: ZonaInyeccion, yo: Persona, permisos: { regist
       trasladar: false,
       autorizar_traslado: false,
       anular: permisos.anular,
+      corregir: permisos.corregir ?? false,
       en_nombre_de: false,
       administrar: false,
       gestionar_choferes: false,
