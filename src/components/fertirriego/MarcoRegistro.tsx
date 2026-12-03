@@ -219,7 +219,7 @@ export function MarcoRegistro({
   /** sql/170: arma el registro corregido y lo manda EN LÍNEA (una sola transacción en la base). */
   async function corregir(c: ContextoCorreccion) {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return setError('Necesitas señal para corregir.')
-    const sinMotivo = validarMotivo(motivoCorreccion)
+    const sinMotivo = c.motivoOpcional && !motivoCorreccion.trim() ? null : validarMotivo(motivoCorreccion)
     if (sinMotivo) return setError(sinMotivo)
     setGuardando(true)
     try {
@@ -227,7 +227,7 @@ export function MarcoRegistro({
       const ubicacion = u.tipo === 'ok' ? u.ubicacion : null
       const r = await construir({ ubicacion, enNombreDe: null, ejecutor: c.ejecutor ?? yo.id })
       if (typeof r === 'string') return setError(r)
-      const llamada = armarCorreccion(r, { tipo: c.tipo, documentoId: c.documentoId, motivo: motivoCorreccion, fijos: c.fijos, extra: c.extra })
+      const llamada = armarCorreccion(r, { tipo: c.tipo, documentoId: c.documentoId, motivo: motivoCorreccion, fijos: c.fijos, extra: c.extra, motivoOpcional: c.motivoOpcional })
       if (typeof llamada === 'string') return setError(llamada)
       await c.enviar(llamada)
       borrador?.terminar()

@@ -357,6 +357,7 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
                   tipo: 'aplicacion_lote',
                   documentoId: corrigiendo.id,
                   ejecutor: corrigiendo.registrado_por,
+                  motivoOpcional: iny.estado.permisos?.es_admin === true,
                   enviar: (l) => enviarCorreccion(corrigiendo, l),
                 },
               }}

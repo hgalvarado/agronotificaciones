@@ -22,6 +22,8 @@ export type ContextoCorreccion = {
   fijos?: Record<string, unknown>
   /** Datos extra para la base (horas: turno y día originales). */
   extra?: Record<string, unknown>
+  /** El administrador corrige sin escribir motivo (no deja huella). */
+  motivoOpcional?: boolean
   enviar: (llamada: LlamadaCorregir) => Promise<void>
 }
 

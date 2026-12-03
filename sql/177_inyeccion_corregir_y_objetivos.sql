@@ -253,6 +253,11 @@ select pg_temp.parchar('public.fn_iny_estado_campo(date)',
             'editar_objetivo', public.fn_es_admin() or public.fn_tiene_permiso('inyeccion', 'editar_objetivo')),$p$,
     '177:permisos');
 select pg_temp.parchar('public.fn_iny_estado_campo(date)',
+    $p$'corregir', public.fn_es_admin() or public.fn_tiene_permiso('inyeccion', 'corregir'),$p$,
+    $p$'es_admin', public.fn_es_admin(),   /* 177:admin */
+            'corregir', public.fn_es_admin() or public.fn_tiene_permiso('inyeccion', 'corregir'),$p$,
+    '177:admin');
+select pg_temp.parchar('public.fn_iny_estado_campo(date)',
     $p$'motivo_anulacion', a.motivo_anulacion,$p$,
     $p$'motivo_anulacion', a.motivo_anulacion,
                        'corregida', exists (select 1 from public.iny_correcciones cz where cz.documento_nuevo = a.id and not cz.silenciosa),   /* 177:corregida */

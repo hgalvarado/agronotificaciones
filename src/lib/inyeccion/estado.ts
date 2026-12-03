@@ -77,7 +77,7 @@ export type AplicacionInyeccion = {
 
 export type EstadoInyeccion = {
   servidor_en: string
-  permisos?: { ver: boolean; registrar: boolean; anular: boolean; corregir?: boolean; editar_objetivo?: boolean }
+  permisos?: { ver: boolean; registrar: boolean; anular: boolean; corregir?: boolean; editar_objetivo?: boolean; es_admin?: boolean }
   categorias: CategoriaInyeccion[]
   plan: FilaPlanInyeccion[]
   materiales: ProductoInyeccion[]

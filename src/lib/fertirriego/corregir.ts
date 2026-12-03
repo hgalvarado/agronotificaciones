@@ -271,9 +271,9 @@ export type LlamadaCorregir = { p_tipo: TipoCorregible; p_documento: string | nu
  */
 export function armarCorreccion(
   ops: Pick<Operacion, 'id' | 'tipo' | 'datos' | 'ubicacion'>[],
-  p: { tipo: TipoCorregible; documentoId: string | null; motivo: string; fijos?: Record<string, unknown>; extra?: Record<string, unknown> }
+  p: { tipo: TipoCorregible; documentoId: string | null; motivo: string; fijos?: Record<string, unknown>; extra?: Record<string, unknown>; motivoOpcional?: boolean }
 ): LlamadaCorregir | string {
-  const m = validarMotivo(p.motivo)
+  const m = p.motivoOpcional && !p.motivo.trim() ? null : validarMotivo(p.motivo)
   if (m) return m
   const tipoOp = p.tipo
   const principal = ops.filter((o) => o.tipo === tipoOp)
