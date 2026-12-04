@@ -102,3 +102,18 @@ $p$              from public.mot_recepciones r
                and coalesce(r.motivo_anulacion, '') <> '~SILENCIO~'   /* 178:oculta-recepciones */
                and (public._mot_dia(r.fecha_hora) >= v_desde$p$,
 $p$178:oculta-recepciones$p$);
+
+-- ficha del motor (Registros): tampoco muestra lo corregido en silencio
+select pg_temp.parchar('public.fn_mot_ficha_completa(uuid,date,date)',
+$p$              from (select * from public.mot_registros z where z.equipo_id = p_equipo$p$,
+$p$              from (select * from public.mot_registros z where z.equipo_id = p_equipo
+                       and coalesce(z.motivo_anulacion, '') <> '~SILENCIO~'   /* 178:oculta-ficha-reg */$p$,
+$p$178:oculta-ficha-reg$p$);
+
+select pg_temp.parchar('public.fn_mot_ficha_completa(uuid,date,date)',
+$p$              from public.mot_recepciones r
+             where r.tanque_id in (select c.tanque_id from public.mot_custodias c where c.equipo_id = p_equipo and c.tanque_id is not null)$p$,
+$p$              from public.mot_recepciones r
+             where r.tanque_id in (select c.tanque_id from public.mot_custodias c where c.equipo_id = p_equipo and c.tanque_id is not null)
+               and coalesce(r.motivo_anulacion, '') <> '~SILENCIO~'   /* 178:oculta-ficha-rec */$p$,
+$p$178:oculta-ficha-rec$p$);
