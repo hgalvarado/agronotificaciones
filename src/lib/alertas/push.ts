@@ -60,7 +60,10 @@ export async function activarPush(): Promise<void> {
     p_auth: j.keys?.auth ?? '',
     p_user_agent: navigator.userAgent,
   })
-  if (error) throw new Error('No se pudo guardar el aviso. Intenta con señal.')
+  if (error) {
+    await sub.unsubscribe().catch(() => false)   // sin guardar en la base no hay avisos: no dejar el teléfono «activo» a medias
+    throw new Error('No se pudo guardar el aviso. Intenta con señal.')
+  }
 }
 
 export async function desactivarPush(): Promise<void> {

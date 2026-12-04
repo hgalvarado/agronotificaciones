@@ -15,6 +15,8 @@ import { ayerIso, deEntradaLocal, ahoraIso, hoyIso } from '@/lib/fechas/zona'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
 import type { Estacion, Operacion, Persona, PermisoHistorico } from '@/lib/fertirriego/tipos'
+import { exentoDeAlertasCuadre, resumenRegistro, textoGalones } from '@/lib/motores/cuadre'
+import { useConfirmarSuma } from './ConfirmarSuma'
 import { devueltoEnRango, recibidoEnDia, saldoTanqueLocal, type EstadoMotores, type MotorEstacion, type OperacionPendienteMotor, type RegistroMotor } from '@/lib/motores/estado'
 import { armarRegistroDiario, calcularRegistro, proponerInicial } from '@/lib/motores/registroDiario'
 import { alertasRegistro, fechaUltimaLocal, horasEstimadas, rendimientoReferencia } from '@/lib/motores/senales'
@@ -145,6 +147,7 @@ export function FormRegistroMotor({
   const hoy = hoyIso()
   // sql/147: el suministro del día = lo recibido ese día en el tanque (recepciones, también las pendientes de enviar)
   const recibido = recibidoHoy
+  const { pedir, dialogo } = useConfirmarSuma()
   const calc = calcularRegistro(
     { horoIni: num(horoIniTxt), horoFin: num(horoFinEf), visorIni: num(visorIniTxt), visorFin: num(visorFinEf), recibido },
     { horoCambiado }
@@ -226,7 +229,7 @@ export function FormRegistroMotor({
       rapido
       avisoPie={avisoPie}
       permisoHistorico={esHistorico}
-      construir={({ ubicacion, enNombreDe }) => {
+      construir={async ({ ubicacion, enNombreDe }) => {
         if (!fecha) return 'Falta la fecha.'
         if (corregir && !motivoOpcional && motivo.trim().length < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
         if (esHistorico && fecha >= hoy) return 'Histórico: elige un día anterior a hoy.'
@@ -255,6 +258,20 @@ export function FormRegistroMotor({
           hoy,
         })
         if ('error' in a) return a.error
+        // diseño 2026-12-04: la suma antes de guardar (no para el administrador ni para quien tenga «Registrar sin alertas de cuadre»)
+        if (!corregir && !esHistorico && !exentoDeAlertasCuadre(estado)) {
+          const r = resumenRegistro({ visorIni: num(visorIniTxt) as number, recibido: 0, visorFin: num(visorFinEf) as number, visorEsperado: visorIni === null ? null : (visorPrevio !== null ? Math.round((visorPrevio + recibidoHoy) * 100) / 100 : null) })
+          const ok = await pedir({
+            titulo: `Gastaste ${textoGalones(calc.gastado ?? r.gastado)} de ${motor.codigo}`,
+            lineas: [
+              { texto: recibido > 0 && !esHistorico ? 'Visor inicial (con lo recibido)' : 'Visor inicial', valor: textoGalones(num(visorIniTxt) as number) },
+              { texto: 'Visor final', valor: `− ${textoGalones(num(visorFinEf) as number)}` },
+              { texto: 'Gastado', valor: textoGalones(calc.gastado ?? r.gastado) },
+            ],
+            avisos: r.avisos,
+          })
+          if (!ok) return 'Revisa los datos y guarda cuando estén bien.'
+        }
         // Corregir: el registro corregido se asienta a nombre de quien lo hizo originalmente (así no exige tener la estación a cargo)
         const silencio = Boolean(corregir) && motivoOpcional && !motivo.trim()   // admin sin motivo: sin huella, ni en la cola
         const nombreDe = corregir ? (corregir.registrado_por ?? enNombreDe) : enNombreDe
@@ -272,6 +289,7 @@ export function FormRegistroMotor({
         return [anula, nuevo]
       }}
     >
+      {dialogo}
       {!motor.tanque && !corregir && (
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-inset ring-amber-600/20" data-aviso-sin-tanque>
           Este motor no tiene tanque ahora. El consumo del día se asienta en el tanque que tenía en esa fecha; si no tenía, no se podrá guardar.
