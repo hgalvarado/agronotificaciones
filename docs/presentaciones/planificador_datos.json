@@ -1,0 +1,245 @@
+{
+ "ruta": {
+  "siembras": 206,
+  "mz": 1821,
+  "lotes": 75,
+  "ut": 75,
+  "variedades": 17,
+  "mz_zona": {
+   "1": 386.56,
+   "3C": 186.48,
+   "2A": 401,
+   "3B": 205.16,
+   "2C": 227.9,
+   "2B": 143.19,
+   "3A": 270.71
+  },
+  "siembras_zona": {
+   "1": 36,
+   "3C": 31,
+   "2A": 41,
+   "3B": 26,
+   "2C": 26,
+   "2B": 13,
+   "3A": 33
+  },
+  "ciclos": {
+   "Ciclo 1": 157,
+   "Ciclo 2": 49
+  },
+  "mz_semana": {
+   "1": 143.47,
+   "2": 124.84,
+   "3": 105.62,
+   "4": 112.19,
+   "5": 104.12,
+   "6": 63.32,
+   "7": 105.56,
+   "8": 76.12,
+   "9": 92.12,
+   "44": 30,
+   "45": 31.15,
+   "46": 51.03,
+   "47": 62.68,
+   "48": 91.12,
+   "49": 79.68,
+   "50": 140.66,
+   "51": 127.24,
+   "52": 137.03,
+   "53": 143.05
+  },
+  "fmin": "2026-12-04T06:00:52.000Z",
+  "fmax": "2026-10-28T06:00:52.000Z",
+  "temporadas": {
+   "2023-2024": 229,
+   "2024-2025": 329,
+   "2025-2026": 257,
+   "2026-2027": 206
+  }
+ },
+ "siembra_real": {
+  "registros": 33,
+  "mz": 213.22,
+  "lotes": 13,
+  "desde": "2026-10-26",
+  "hasta": "2026-11-24",
+  "mz_zona": {
+   "Zona-3B": 48.5,
+   "Zona-2A": 135.64,
+   "Zona-1": 29.08
+  },
+  "estado_lotes": 1
+ },
+ "turnos": {
+  "filas": 34,
+  "sheets": [
+   "Cabecera_Turnos",
+   "Detalle_Lotes"
+  ],
+  "n_Turno": 34,
+  "n_Zona": 3,
+  "n_Responsable": 3,
+  "sum_Área Total (mz)": 315.26
+ },
+ "ltp": {
+  "filas": 13511,
+  "materiales": 169,
+  "departamento": {
+   "Fito-Proteccion": 3774,
+   "Ferti-Riego": 9537,
+   "null": 200
+  },
+  "categoria": {
+   "Herbicidas": 1002,
+   "Preparacion Suelo": 374,
+   "Cultivo Rotacion": 46,
+   "Muestras de suelo": 151,
+   "Directos Produccion": 11,
+   "Fitoproteccion": 2095,
+   "Inyeccion": 226,
+   "Fertilizantes": 8579,
+   "Invernadero": 53,
+   "Sumercion Bandeja": 27,
+   "Trasplante": 100,
+   "Drensh": 23,
+   "Adherentes": 268,
+   "Aseg. Calidad": 120,
+   "Biológicos": 48,
+   "Metan Sodio": 3,
+   "Mtto Manta": 3,
+   "Fertilizantes Foliares": 21,
+   "Fungicidas": 63,
+   "Insecticidas": 54,
+   "Inductor Resistencia": 15,
+   "Hormona, Tamaño y Red": 15,
+   "Insecticida": 3,
+   "Destriuccion Rastrojo": 9,
+   "Maiz Dulce": 2,
+   "undefined": 200
+  }
+ },
+ "ltp_cache_cols": [
+  "fecha_aplicacion",
+  "anio_iso",
+  "semana_iso",
+  "mes",
+  "finca",
+  "ciclo",
+  "variedad",
+  "tipo_fruto",
+  "fecha_siembra",
+  "ddt",
+  "material",
+  "texto_breve",
+  "grupo",
+  "centro",
+  "almacen",
+  "area",
+  "dosis",
+  "calculado",
+  "necesidad",
+  "fila_ltp",
+  "umb"
+ ],
+ "sap": {
+  "partidas": 15333,
+  "ordenes": 368,
+  "gasto": 44516810,
+  "por_mes": {
+   "2026-03": 37789.54,
+   "2026-04": 4074267.13,
+   "2026-05": 10084961.85,
+   "2026-06": 1589964.91,
+   "2026-07": 7540590.5,
+   "2026-08": 2631457.67,
+   "2026-09": 446755.72,
+   "2026-10": 7809680.9,
+   "2026-11": 10301341.49
+  },
+  "por_grupo": {
+   "Insumos": 18707526.19,
+   "Maquinaria": 11113041.38,
+   "Mano de obra": 5256065.09,
+   "Riego y mantenimiento": 4820134.47,
+   "Otros": 4352138.99,
+   "Servicios": 267903.59,
+   "Liquidación": 0
+  },
+  "por_tarea": {
+   "T100 Preparacion de tierras": 28742388.41,
+   "T103 Mantenimiento de Lotes-1 (Apl. Herb": 6569696.52,
+   "T203 Transplante": 5385672.04,
+   "T101 Cultivo Forrajero": 1840490.96,
+   "T300 Mantenimiento de Lotes-2": 477092.11,
+   "T500 Insecticidas": 309540.65,
+   "T106 Alineado de mangueras-1": 104001.53,
+   "Santa Rosa Zona-02 Turno-36": 89150.76,
+   "Santa Rosa Zona-02 Turno-37": 86173.04,
+   "Santa Rosa Zona-02 Turno-38": 77096.88,
+   "Santa Rosa Zona-03 Turno-50": 68646.72,
+   "Santa Rosa Zona-02 Turno-47": 61315.1,
+   "Santa Rosa Zona-03 Turno-51": 59186.94,
+   "T502 Foliares": 55617.18,
+   "T521 Insecticidas-Inyeccion": 51506.01,
+   "T520 Insecticidas-20": 50860,
+   "T501 Fungicidas": 50753.88,
+   "Santa Rosa Zona-02 Turno-46": 50516.53
+  },
+  "fito": 434252,
+  "fito_mes": {
+   "2026-10": 28578.61,
+   "2026-11": 405673.26
+  },
+  "por_sem_nov": {
+   "36": 126639.61,
+   "37": 90081.52,
+   "38": 14088.06,
+   "39": 76230.29,
+   "40": 678860.52,
+   "41": 207292.77,
+   "42": 1512258.4,
+   "43": 2356012.84,
+   "44": 3657606.85,
+   "45": 2747096.37,
+   "46": 3089200.83,
+   "47": 3891654.72,
+   "48": 110755.33
+  },
+  "con_pep": 15333,
+  "mz_lote_temporada": null,
+  "lotes_con_gasto": 80,
+  "gasto_lotes_0016": 44516810
+ },
+ "motores": {
+  "registros": 147,
+  "horas": 1130.9,
+  "galones": 2271,
+  "motores": 7,
+  "desde": "2026-09-08",
+  "hasta": "2026-11-25"
+ },
+ "inyeccion": {
+  "aplicaciones": 3,
+  "lotes": 2
+ },
+ "fert_keys": [
+  "ultimo_cursor",
+  "bajado",
+  "usuario",
+  "origen",
+  "historial",
+  "saldos",
+  "bitacora_riego",
+  "relevos_revisar",
+  "envases_saldos",
+  "eliminados_hasta",
+  "eliminados_disponible",
+  "eliminados_error",
+  "eliminados_purgados_total"
+ ],
+ "fert_n_historial": 30,
+ "fert_n_saldos": 35,
+ "fert_n_bitacora_riego": 66,
+ "fert_n_relevos_revisar": 0,
+ "fert_n_envases_saldos": 4
+}

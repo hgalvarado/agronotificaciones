@@ -26,6 +26,7 @@ export function FormRecibirDiesel({
   fechaInicial,
   saldoDe,
   corregir,
+  motivoOpcional = false,
   campo,
   estacion,
   yo,
@@ -43,6 +44,8 @@ export function FormRecibirDiesel({
   saldoDe: (tanqueId: string) => number
   /** Solo administrador: corrige una recepción ya guardada (se anula la vieja y se guarda la corregida, con motivo). */
   corregir?: RecepcionMotor
+  /** Administrador: corregir sin motivo y sin huella (sql/178). */
+  motivoOpcional?: boolean
   campo: EstadoCampo
   estacion: Estacion
   yo: Persona
@@ -82,7 +85,7 @@ export function FormRecibirDiesel({
       rapido
       construir={({ ubicacion, enNombreDe }) => {
         if (tanques.length === 0) return 'Sin tanques. Pide uno a Torre de Control.'
-        if (corregir && motivo.trim().length < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
+        if (corregir && !motivoOpcional && motivo.trim().length < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
         const fh = deEntradaLocal(fechaHora)
         if (!fh) return 'Falta la fecha y hora.'
         if (Date.parse(fh) > Date.now() + 5 * 60_000) return 'La fecha no puede ser futura.'
@@ -97,8 +100,8 @@ export function FormRecibirDiesel({
         })
         if ('error' in a) return a.error
         // sql/150: corregir = UNA sola operación que anula la vieja y guarda la nueva en la misma transacción (todo o nada)
-        const datos = corregir ? { ...a.datos, corrige_id: corregir.id, motivo: `Corrección: ${motivo.trim()}`, ...(aceptaNegativo ? { acepta_saldo_negativo: true } : {}) } : a.datos
-        const nueva = crearOperacion('diesel_recibir', datos, { ubicacion, enNombreDe: corregir ? (corregir.registrado_por ?? enNombreDe) : enNombreDe, resumen: `${corregir ? 'Recepción CORREGIDA' : 'Combustible recibido'} · ${tanques.find((t) => t.id === tanque)?.nombre ?? estacion.nombre} · ${g} gal` })
+        const datos = corregir ? { ...a.datos, corrige_id: corregir.id, ...(motivo.trim() ? { motivo: `Corrección: ${motivo.trim()}` } : {}), ...(aceptaNegativo ? { acepta_saldo_negativo: true } : {}) } : a.datos
+        const nueva = crearOperacion('diesel_recibir', datos, { ubicacion, enNombreDe: corregir ? (corregir.registrado_por ?? enNombreDe) : enNombreDe, resumen: `${corregir && (!motivoOpcional || motivo.trim()) ? 'Recepción CORREGIDA' : 'Combustible recibido'} · ${tanques.find((t) => t.id === tanque)?.nombre ?? estacion.nombre} · ${g} gal` })
         return [...nuevos, nueva]
       }}
     >
@@ -160,7 +163,7 @@ export function FormRecibirDiesel({
         />
       </Campo>
       {corregir && (
-        <Campo etiqueta="Motivo de la corrección" requerido>
+        <Campo etiqueta="Motivo de la corrección" requerido={!motivoOpcional}>
           <AreaTexto value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} placeholder="Qué estaba mal" data-motivo-correccion />
         </Campo>
       )}

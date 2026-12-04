@@ -184,6 +184,8 @@ export type EstadoMotores = {
     ver: boolean
     registrar: boolean
     anular: boolean
+    /** sql/178: el administrador corrige sin motivo y sin huella. */
+    es_admin?: boolean
     configurar: boolean
     /** sql/138: un permiso por trabajo (configurar los incluye a todos). */
     motor_recibir?: boolean

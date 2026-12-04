@@ -16,6 +16,7 @@ export function FormAnularMotor({
   yo,
   registrar,
   puedeAceptarNegativo = false,
+  motivoOpcional = false,
   onCerrar,
   onGuardado,
 }: {
@@ -25,6 +26,8 @@ export function FormAnularMotor({
   registrar: (...ops: Operacion[]) => Promise<void>
   /** Solo administrador: permite anular una recepción ya gastada aunque el tanque quede en negativo (la base lo vuelve a comprobar). */
   puedeAceptarNegativo?: boolean
+  /** Administrador: el motivo no es obligatorio (sql/178). */
+  motivoOpcional?: boolean
   onCerrar: () => void
   onGuardado: (m: string) => void
 }) {
@@ -42,14 +45,14 @@ export function FormAnularMotor({
       sinCustodia
       textoGuardar="Anular"
       construir={({ ubicacion, enNombreDe }) => {
-        if (!motivo.trim()) return 'Escribe por qué se anula.'
+        if (!motivoOpcional && !motivo.trim()) return 'Escribe por qué se anula.'
         return [
-          crearOperacion('anulacion', { estacion_id: estacion.id, documento_tipo: doc.tipo, documento_id: doc.id, motivo: motivo.trim(), ...(aceptaNegativo ? { acepta_saldo_negativo: true } : {}) }, { ubicacion, enNombreDe, resumen: `Anulación · ${doc.texto}` }),
+          crearOperacion('anulacion', { estacion_id: estacion.id, documento_tipo: doc.tipo, documento_id: doc.id, ...(motivo.trim() ? { motivo: motivo.trim() } : {}), ...(aceptaNegativo ? { acepta_saldo_negativo: true } : {}) }, { ubicacion, enNombreDe, resumen: `Anulación · ${doc.texto}` }),
         ]
       }}
     >
       <p className="text-sm text-slate-700">{doc.texto}. El tanque vuelve a como estaba antes de este registro.</p>
-      <Campo etiqueta="Motivo" requerido>
+      <Campo etiqueta="Motivo" requerido={!motivoOpcional}>
         <AreaTexto value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} data-motivo-anulacion />
       </Campo>
       {puedeAceptarNegativo && doc.tipo === 'diesel_recepcion' && (

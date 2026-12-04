@@ -35,3 +35,6 @@ Excepción verificada: comentario `// ui-ok: motivo` en la línea o la anterior.
 - **Paleta contenida:** pocos colores a la vez; la leyenda solo muestra lo que hay en pantalla.
 - El hook `scripts/revisar-ui.mjs` avisa (`negrita-en-fila`, `fondo-color-en-fila`); excepción verificada con `// ui-ok: motivo`.
 
+
+## Textos breves (pedido 2026-11-24, Motores y todo Campo)
+Los usuarios de campo no leen. Mensajes, ayudas e instrucciones: una línea, máximo ~10 palabras, verbo primero («Recibe diésel», «Falta el visor»). Nada de párrafos; el detalle va en el detalle de la fila o en «¿Cómo se usa?». Una sola idea por aviso, con la acción a tomar.
