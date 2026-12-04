@@ -83,7 +83,7 @@ export function Modal({
             <h2 className="text-base font-semibold text-slate-900">{titulo}</h2>
             <button
               onClick={onCerrar}
-              className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+              className="flex size-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               aria-label="Cerrar"
             >
               <IconX />
