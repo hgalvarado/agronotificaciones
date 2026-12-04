@@ -13,7 +13,9 @@ import { aEntradaLocal, ahoraIso, deEntradaLocal } from '@/lib/fechas/zona'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
 import type { Chofer, EstadoCampo, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
-import type { RecepcionMotor, TanqueFijo } from '@/lib/motores/estado'
+import type { EstadoMotores, RecepcionMotor, TanqueFijo } from '@/lib/motores/estado'
+import { exentoDeAlertasCuadre, recepcionesRecientes, resumenRecepcion, textoGalones, ultimoRegistroTanque } from '@/lib/motores/cuadre'
+import { useConfirmarSuma } from './ConfirmarSuma'
 import { armarRecepcionDiesel } from '@/lib/motores/registroDiario'
 import { SelectorChofer, SelectorVehiculo } from '@/components/fertirriego/ChoferVehiculo'
 import { MarcoRegistro } from '@/components/fertirriego/MarcoRegistro'
@@ -27,6 +29,7 @@ export function FormRecibirDiesel({
   saldoDe,
   corregir,
   motivoOpcional = false,
+  motores,
   campo,
   estacion,
   yo,
@@ -46,6 +49,8 @@ export function FormRecibirDiesel({
   corregir?: RecepcionMotor
   /** Administrador: corregir sin motivo y sin huella (sql/178). */
   motivoOpcional?: boolean
+  /** Estado de Motores: para la ventana de suma antes de guardar (registros, recepciones y exentos). */
+  motores?: EstadoMotores
   campo: EstadoCampo
   estacion: Estacion
   yo: Persona
@@ -71,6 +76,7 @@ export function FormRecibirDiesel({
   const choferes = useMemo(() => [...campo.choferes, ...choferesAqui], [campo.choferes, choferesAqui])
   const vehiculos = useMemo(() => [...campo.vehiculos, ...vehiculosAqui], [campo.vehiculos, vehiculosAqui])
   const g = Number(galones.replace(',', '.'))
+  const { pedir, dialogo } = useConfirmarSuma()
 
   return (
     <MarcoRegistro
@@ -83,7 +89,7 @@ export function FormRecibirDiesel({
       onGuardado={onGuardado}
       borrador={borrador}
       rapido
-      construir={({ ubicacion, enNombreDe }) => {
+      construir={async ({ ubicacion, enNombreDe }) => {
         if (tanques.length === 0) return 'Sin tanques. Pide uno a Torre de Control.'
         if (corregir && !motivoOpcional && motivo.trim().length < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
         const fh = deEntradaLocal(fechaHora)
@@ -99,6 +105,17 @@ export function FormRecibirDiesel({
           comentario,
         })
         if ('error' in a) return a.error
+        // diseño 2026-12-04: la suma antes de guardar (no para el administrador ni para quien tenga «Registrar sin alertas de cuadre»)
+        if (!corregir && motores && !exentoDeAlertasCuadre(motores)) {
+          const t = tanques.find((x) => x.id === tanque)
+          const r = resumenRecepcion({ saldoAntes: saldoDe(tanque), galones: g, fecha: fh.slice(0, 10), ultimoRegistroFecha: ultimoRegistroTanque(motores, tanque), capacidad: t?.capacidad_gal ?? null, recientes: recepcionesRecientes(motores, tanque) })
+          const ok = await pedir({
+            titulo: `Hoy recibes ${textoGalones(g)} y tenías ${textoGalones(r.antes)}`,
+            lineas: [{ texto: 'Tenías', valor: textoGalones(r.antes) }, { texto: 'Recibes', valor: `+ ${textoGalones(g)}` }, { texto: 'Quedarán', valor: textoGalones(r.despues) }],
+            avisos: r.avisos,
+          })
+          if (!ok) return 'Revisa los datos y guarda cuando estén bien.'
+        }
         // sql/150: corregir = UNA sola operación que anula la vieja y guarda la nueva en la misma transacción (todo o nada)
         const datos = corregir ? { ...a.datos, corrige_id: corregir.id, ...(motivo.trim() ? { motivo: `Corrección: ${motivo.trim()}` } : {}), ...(aceptaNegativo ? { acepta_saldo_negativo: true } : {}) } : a.datos
         const nueva = crearOperacion('diesel_recibir', datos, { ubicacion, enNombreDe: corregir ? (corregir.registrado_por ?? enNombreDe) : enNombreDe, resumen: `${corregir && (!motivoOpcional || motivo.trim()) ? 'Recepción CORREGIDA' : 'Combustible recibido'} · ${tanques.find((t) => t.id === tanque)?.nombre ?? estacion.nombre} · ${g} gal` })
@@ -108,6 +125,7 @@ export function FormRecibirDiesel({
       <p className="text-sm text-slate-700" data-bodega-recibir>
         Entra al <strong>tanque</strong>, no a la bodega.
       </p>
+      {dialogo}
       <Campo etiqueta="Tanque" requerido>
         <div data-selector-tanque-diesel>
           <SelectorBuscable

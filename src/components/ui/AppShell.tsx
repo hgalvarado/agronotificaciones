@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client'
 import { marcarSalidaVoluntaria } from '@/components/auth/GuardiaSesion'
 import { IconChevronDown, IconLogout, IconMas } from './Icons'
 import { CampanaNotificaciones } from './CampanaNotificaciones'
+import { PedirAvisos } from './PedirAvisos'
 import { IndicadorConexion } from '@/components/campo/IndicadorConexion'
 import { Logo } from './Logo'
 import { SelectorTema } from './SelectorTema'
@@ -201,6 +202,7 @@ export function AppShell({
   return (
     <div className="min-h-dvh lg:flex">
       <AvisoFlotante aviso={aviso} />
+      <PedirAvisos />
       {/* ---------------- Barra lateral (escritorio) ---------------- */}
       <aside className="no-imprimir sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
         {/* La marca es el camino de vuelta a la portada (migración 71).

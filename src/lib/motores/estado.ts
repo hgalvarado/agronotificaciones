@@ -194,6 +194,8 @@ export type EstadoMotores = {
     motor_mantenimiento?: boolean
     /** sql/179: pasar el tanque de un motor a otro de la misma estación. */
     motor_cambiar_tanque?: boolean
+    /** sql/181: registra y corrige sin que salte la alerta de cuadre ni la ventana de suma (el administrador siempre). */
+    motor_sin_alerta_cuadre?: boolean
     /** sql/147: ve todos los motores con su ficha completa (nadie por defecto; el administrador sí). */
     auditar?: boolean
     /** sql/149: vista General de solo lectura (todos los motores, tiempo real). */
