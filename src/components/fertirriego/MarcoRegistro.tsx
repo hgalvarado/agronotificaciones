@@ -262,7 +262,7 @@ export function MarcoRegistro({
     <Modal
       abierto
       onCerrar={onCerrar}
-      titulo={`${correccion ? 'Corregir · ' : ''}${titulo} · ${estacion.nombre}`}
+      titulo={`${correccion ? 'Corregir · ' : ''}${titulo}${titulo.includes(estacion.nombre) ? '' : ` · ${estacion.nombre}`}`}
       pie={
         soloLectura ? (
           <Boton className="w-full" onClick={onCerrar} data-listo-detalle>
