@@ -38,7 +38,7 @@ const NOMBRE_NIVEL_FILTRO = [
   { valor: 'verde', etiqueta: 'Bien' },
   { valor: 'gris', etiqueta: 'Sin dato' },
 ]
-const NOMBRE_MOV: Record<string, string> = { INSTALADO: 'Motor recibido', TRASLADADO: 'Motor movido', RETIRADO: 'Motor retirado', AL_TALLER: 'Al taller', DE_VUELTA: 'De vuelta del taller' }
+const NOMBRE_MOV: Record<string, string> = { INSTALADO: 'Motor recibido', CAMBIO_TANQUE: 'Cambio de tanque', TRASLADADO: 'Motor movido', RETIRADO: 'Motor retirado', AL_TALLER: 'Al taller', DE_VUELTA: 'De vuelta del taller' }
 const NOMBRE_UBICACION: Record<string, string> = { ESTACION: 'En estación', TALLER: 'En el taller', RETIRADO: 'Retirado' }
 
 const TABLAS_VIVAS = ['mot_registros', 'mot_recepciones', 'mot_motores', 'mot_custodias']
