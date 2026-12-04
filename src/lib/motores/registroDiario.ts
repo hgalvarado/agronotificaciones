@@ -258,6 +258,22 @@ export function armarMovimientoMotor(args: {
  * `fin`: equipoId = el reparado (vuelve a su tanque), horometro = del reparado; el sustituto vuelve solo a donde estaba.
  * Una sola operación `motor_asignar` (la base hace los movimientos de siempre en una transacción).
  */
+export function armarCambioTanque(args: {
+  tanqueId: string
+  equipoId: string
+  estacionId: string
+  fechaHora: string
+  motivo?: string
+}): { datos: Record<string, unknown>; operacion: 'motor_asignar' } | { error: string } {
+  if (!args.equipoId) return { error: 'Elige el motor que usará el tanque.' }
+  if (!args.tanqueId) return { error: 'Falta el tanque.' }
+  if (!args.fechaHora) return { error: 'Falta la fecha y hora.' }
+  return {
+    datos: { tipo: 'CAMBIO_TANQUE', equipo_id: args.equipoId, tanque_id: args.tanqueId, estacion_id: args.estacionId, fecha_hora: args.fechaHora, motivo: args.motivo?.trim() || undefined },
+    operacion: 'motor_asignar',
+  }
+}
+
 export function armarReemplazoMotor(args: {
   modo: 'inicio' | 'fin'
   equipoId: string

@@ -41,6 +41,7 @@ import { PestanaHoy, type AccionHoy } from './PestanaHoy'
 import { DetalleMotor, PestanaMotores, type AccionMotor } from './PestanaMotores'
 import { DetalleTanque, PestanaTanques } from './PestanaTanques'
 import { VistaGeneral } from './VistaGeneral'
+import { FormCambiarTanque } from './FormCambiarTanque'
 import { ProveedorModoAcceso } from '@/lib/campo/modoAcceso'
 import { pestanaPermitida, pestanaValida, type AccesoCampo } from '@/lib/campo/pestanas'
 
@@ -49,7 +50,7 @@ const RUTAS_SW = ['/motores']
 type Pestana = 'hoy' | 'motores' | 'historial' | 'tanques' | 'general'
 
 type Ventana = {
-  tipo: 'registro' | 'corregir' | 'corregir_recepcion' | 'recibir' | 'devolver' | 'mover' | 'retirar' | 'reemplazo' | 'reactivar' | 'mantenimiento' | 'detalle_motor' | 'detalle_tanque' | 'elegir_motor' | 'recibir_motor' | 'administrar_tanques'
+  tipo: 'registro' | 'corregir' | 'corregir_recepcion' | 'recibir' | 'devolver' | 'mover' | 'retirar' | 'reemplazo' | 'reactivar' | 'mantenimiento' | 'detalle_motor' | 'detalle_tanque' | 'elegir_motor' | 'recibir_motor' | 'administrar_tanques' | 'cambiar_tanque'
   equipoId: string
   tanqueId?: string
   /** Día del registro que pidió recibir combustible (la recepción viene con esa fecha). */
@@ -117,6 +118,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
   const puedeRecibirMotor = puedeConfigurar || (p?.motor_recibir ?? false)
   const puedeMover = puedeConfigurar || (p?.motor_mover ?? false)
   const puedeRetirar = puedeConfigurar || (p?.motor_retirar ?? false)
+  const puedeCambiarTanque = puedeConfigurar || (p?.motor_cambiar_tanque ?? false)
   const puedeMantenimiento = puedeConfigurar || (p?.motor_mantenimiento ?? false)
   // sql/160: el reemplazo temporal saca un motor y mete otro (retirar + recibir o mover)
   const puedeReemplazar = puedeRetirar && (puedeRecibirMotor || puedeMover)
@@ -353,6 +355,8 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
                 motor={t.motor_equipo_id ? (me.motores.find((m) => m.equipo_id === t.motor_equipo_id)?.codigo ?? null) : null}
                 estado={me}
                 puedeRecibir={puedeRegistrar}
+                puedeCambiar={puedeCambiarTanque}
+                onCambiar={() => setVentana({ tipo: 'cambiar_tanque', equipoId: '', tanqueId: t.id })}
                 onRecibir={() => setVentana({ tipo: 'recibir', equipoId: '', tanqueId: t.id })}
                 onDevolver={() => setVentana({ tipo: 'devolver', equipoId: '', tanqueId: t.id })}
                 onCerrar={() => setVentana(null)}
@@ -422,6 +426,17 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               tanqueInicial={ventana.tanqueId}
               saldoDe={saldoDe}
               campo={estado}
+              estacion={estacion}
+              yo={estado.yo}
+              registrar={campo.registrar}
+              onCerrar={() => setVentana(null)}
+              onGuardado={guardado}
+            />
+          )}
+          {ventana?.tipo === 'cambiar_tanque' && ventana.tanqueId && estacion && me.tanques?.find((x) => x.id === ventana.tanqueId) && (
+            <FormCambiarTanque
+              tanque={me.tanques.find((x) => x.id === ventana.tanqueId)!}
+              estado={me}
               estacion={estacion}
               yo={estado.yo}
               registrar={campo.registrar}

@@ -132,7 +132,7 @@ export type MantenimientoMotor = {
 export type AsignacionMotor = {
   id: string
   equipo_id: string
-  tipo: 'INSTALADO' | 'TRASLADADO' | 'RETIRADO' | 'AL_TALLER' | 'DE_VUELTA'
+  tipo: 'INSTALADO' | 'TRASLADADO' | 'RETIRADO' | 'AL_TALLER' | 'DE_VUELTA' | 'CAMBIO_TANQUE'
   estacion_origen: string | null
   estacion_destino: string | null
   tanque_id: string | null
@@ -192,6 +192,8 @@ export type EstadoMotores = {
     motor_mover?: boolean
     motor_retirar?: boolean
     motor_mantenimiento?: boolean
+    /** sql/179: pasar el tanque de un motor a otro de la misma estación. */
+    motor_cambiar_tanque?: boolean
     /** sql/147: ve todos los motores con su ficha completa (nadie por defecto; el administrador sí). */
     auditar?: boolean
     /** sql/149: vista General de solo lectura (todos los motores, tiempo real). */
@@ -314,6 +316,11 @@ export function devueltoEnRango(tanqueId: string, desde: string, hasta: string, 
 /** Los motores de una estación (instalados ahí), por código. */
 export function motoresDeEstacion(estado: EstadoMotores, estacionId: string): MotorEstacion[] {
   return estado.motores.filter((m) => m.estado === 'EN_ESTACION' && m.estacion_id === estacionId).sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }))
+}
+
+/** sql/179: motores de la estación que pueden recibir el tanque (todos menos el que ya lo usa). */
+export function motoresParaCambioTanque(estado: EstadoMotores, estacionId: string, motorActualId: string | null): MotorEstacion[] {
+  return motoresDeEstacion(estado, estacionId).filter((m) => m.equipo_id !== motorActualId)
 }
 
 /** Motores fuera de una estación (taller, retirados, sin asignar): solo los ve quien tiene «configurar». */

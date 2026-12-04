@@ -27,7 +27,7 @@ import { BarraVistaHistorial, HojaMotor, type VistaHistorial } from './HojaMotor
 import { ResumenTemporada } from './ResumenTemporada'
 import { EncabezadoDia } from '@/components/campo/EncabezadoDia'
 
-const NOMBRE_MOV: Record<string, string> = { INSTALADO: 'Motor recibido', TRASLADADO: 'Motor movido', RETIRADO: 'Motor retirado', AL_TALLER: 'Al taller', DE_VUELTA: 'De vuelta del taller' }
+const NOMBRE_MOV: Record<string, string> = { INSTALADO: 'Motor recibido', CAMBIO_TANQUE: 'Cambio de tanque', TRASLADADO: 'Motor movido', RETIRADO: 'Motor retirado', AL_TALLER: 'Al taller', DE_VUELTA: 'De vuelta del taller' }
 /** sql/160: el reemplazo temporal se lee como reparación, no como taller. */
 const nombreMovimiento = (a: { tipo: string; motivo_codigo: string | null }) =>
   a.motivo_codigo === 'DANO_REEMPLAZO' && a.tipo === 'AL_TALLER' ? 'En reparación'

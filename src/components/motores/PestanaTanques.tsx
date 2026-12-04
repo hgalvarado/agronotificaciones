@@ -87,8 +87,10 @@ export function DetalleTanque({
   motor,
   estado,
   puedeRecibir,
+  puedeCambiar = false,
   onRecibir,
   onDevolver,
+  onCambiar,
   onCerrar,
 }: {
   tanque: TanqueFijo
@@ -96,8 +98,11 @@ export function DetalleTanque({
   motor: string | null
   estado: EstadoMotores
   puedeRecibir: boolean
+  /** sql/179: cambiar el motor que usa este tanque. */
+  puedeCambiar?: boolean
   onRecibir: () => void
   onDevolver: () => void
+  onCambiar?: () => void
   onCerrar: () => void
 }) {
   const sem = semaforoTanque(saldo, tanque.capacidad_gal)
@@ -122,6 +127,11 @@ export function DetalleTanque({
         {puedeRecibir && saldo > 0 && (
           <Boton variante="secundario" className="min-h-11 w-full" onClick={onDevolver} data-devolver-en-tanque>
             Devolver a bodega
+          </Boton>
+        )}
+        {puedeCambiar && onCambiar && (
+          <Boton variante="secundario" className="min-h-11 w-full" onClick={onCambiar} data-cambiar-motor-tanque>
+            Cambiar de motor
           </Boton>
         )}
         <Boton variante="fantasma" className="min-h-11" onClick={onCerrar}>

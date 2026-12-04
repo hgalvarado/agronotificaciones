@@ -17,7 +17,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 const PREFIJO = 'fert:borrador:'
 const VIGENCIA_MS = 7 * 24 * 3600_000
 
-export type TipoBorrador = 'recepcion' | 'envases' | 'aplicacion' | 'aplicacion_historica' | 'conteo' | 'bitacora' | 'relevo' | 'traslado' | 'devolucion_bodega' | 'aplicacion_lote' | 'motor_registro' | 'diesel_recibir' | 'diesel_devolver' | 'motor_recibir' | 'motor_mover' | 'motor_retirar' | 'motor_mantenimiento' | 'motor_reemplazo_inicio' | 'motor_reemplazo_fin'
+export type TipoBorrador = 'recepcion' | 'envases' | 'aplicacion' | 'aplicacion_historica' | 'conteo' | 'bitacora' | 'relevo' | 'traslado' | 'devolucion_bodega' | 'aplicacion_lote' | 'motor_registro' | 'diesel_recibir' | 'diesel_devolver' | 'motor_recibir' | 'motor_mover' | 'motor_retirar' | 'motor_mantenimiento' | 'motor_reemplazo_inicio' | 'motor_reemplazo_fin' | 'motor_cambiar_tanque'
 
 export const NOMBRE_BORRADOR: Record<TipoBorrador, string> = {
   recepcion: 'Recibir producto',
@@ -39,6 +39,7 @@ export const NOMBRE_BORRADOR: Record<TipoBorrador, string> = {
   motor_mantenimiento: 'Mantenimiento del motor',
   motor_reemplazo_inicio: 'Reemplazo temporal del motor',
   motor_reemplazo_fin: 'Reactivar motor reparado',
+  motor_cambiar_tanque: 'Cambio de motor de un tanque',
 }
 
 type Guardado<T> = { guardado: string; datos: T }
