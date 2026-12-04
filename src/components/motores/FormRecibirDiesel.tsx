@@ -101,7 +101,7 @@ export function FormRecibirDiesel({
         if ('error' in a) return a.error
         // sql/150: corregir = UNA sola operación que anula la vieja y guarda la nueva en la misma transacción (todo o nada)
         const datos = corregir ? { ...a.datos, corrige_id: corregir.id, ...(motivo.trim() ? { motivo: `Corrección: ${motivo.trim()}` } : {}), ...(aceptaNegativo ? { acepta_saldo_negativo: true } : {}) } : a.datos
-        const nueva = crearOperacion('diesel_recibir', datos, { ubicacion, enNombreDe: corregir ? (corregir.registrado_por ?? enNombreDe) : enNombreDe, resumen: `${corregir ? 'Recepción CORREGIDA' : 'Combustible recibido'} · ${tanques.find((t) => t.id === tanque)?.nombre ?? estacion.nombre} · ${g} gal` })
+        const nueva = crearOperacion('diesel_recibir', datos, { ubicacion, enNombreDe: corregir ? (corregir.registrado_por ?? enNombreDe) : enNombreDe, resumen: `${corregir && (!motivoOpcional || motivo.trim()) ? 'Recepción CORREGIDA' : 'Combustible recibido'} · ${tanques.find((t) => t.id === tanque)?.nombre ?? estacion.nombre} · ${g} gal` })
         return [...nuevos, nueva]
       }}
     >

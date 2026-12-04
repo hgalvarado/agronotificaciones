@@ -256,17 +256,18 @@ export function FormRegistroMotor({
         })
         if ('error' in a) return a.error
         // Corregir: el registro corregido se asienta a nombre de quien lo hizo originalmente (así no exige tener la estación a cargo)
+        const silencio = Boolean(corregir) && motivoOpcional && !motivo.trim()   // admin sin motivo: sin huella, ni en la cola
         const nombreDe = corregir ? (corregir.registrado_por ?? enNombreDe) : enNombreDe
         const nuevo = crearOperacion('motor_registro_diario', { ...a.datos, ...(esHistorico ? { historica: true } : {}) }, {
           ubicacion,
           enNombreDe: nombreDe,
-          resumen: `${corregir ? 'Registro CORREGIDO' : esHistorico ? 'Registro HISTÓRICO' : 'Registro diario'} · ${motor.codigo} · ${fmtFecha(fecha).slice(0, 5)}${calc.horas !== null ? ` · ${calc.horas} h` : ''}`,
+          resumen: `${corregir && !silencio ? 'Registro CORREGIDO' : esHistorico ? 'Registro HISTÓRICO' : 'Registro diario'} · ${motor.codigo} · ${fmtFecha(fecha).slice(0, 5)}${calc.horas !== null ? ` · ${calc.horas} h` : ''}`,
         })
         if (!corregir) return [nuevo]
         // Corregir = anular el registro viejo (el tanque vuelve a como estaba) y guardar el corregido, EN ESE ORDEN: la cola se ordena
         // por creado_en (a segundos), así que el corregido lleva un segundo MÁS que la anulación; si no, a veces iría primero y la
         // base lo rechazaría («Ya hay un registro de ese día») dejando el día sin registro.
-        const anula = crearOperacion('anulacion', { estacion_id: estacion.id, documento_tipo: 'motor_registro', documento_id: corregir.id, ...(motivo.trim() ? { motivo: `Corrección: ${motivo.trim()}` } : { silencioso: true }) }, { ubicacion, enNombreDe, resumen: `Corrección · anula registro del ${fmtFecha(corregir.fecha).slice(0, 5)}` })
+        const anula = crearOperacion('anulacion', { estacion_id: estacion.id, documento_tipo: 'motor_registro', documento_id: corregir.id, ...(motivo.trim() ? { motivo: `Corrección: ${motivo.trim()}` } : { silencioso: true }) }, { ubicacion, enNombreDe, resumen: silencio ? `Registro diario · ${motor.codigo}` : `Corrección · anula registro del ${fmtFecha(corregir.fecha).slice(0, 5)}` })
         nuevo.creado_en = ahoraIso(new Date(Date.parse(anula.creado_en) + 1000))
         return [anula, nuevo]
       }}
