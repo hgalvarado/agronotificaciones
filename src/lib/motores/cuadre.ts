@@ -40,9 +40,10 @@ export function resumenRecepcion(a: {
   capacidad: number | null
   recientes: number[]
 }): { antes: number; despues: number; avisos: AvisoCuadre[] } {
-  const despues = r2(a.saldoAntes + a.galones)
+  let despues = r2(a.saldoAntes + a.galones)
   const avisos: AvisoCuadre[] = []
   if (a.ultimoRegistroFecha && a.fecha <= a.ultimoRegistroFecha) {
+    despues = r2(a.saldoAntes)   // la base realinea con el visor: esa fecha ya está incluida y el saldo no sube
     avisos.push({
       codigo: 'FECHA_ANTERIOR_AL_VISOR',
       texto: `El visor del ${a.ultimoRegistroFecha} ya incluye esta fecha: el saldo del tanque debería seguir en ${gal(a.saldoAntes)}.`,

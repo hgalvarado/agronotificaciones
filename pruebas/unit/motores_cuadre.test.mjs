@@ -21,6 +21,7 @@ test('fecha anterior al último registro → aviso FECHA_ANTERIOR_AL_VISOR (caso
   const r = resumenRecepcion({ ...base, fecha: '2026-08-17' })
   assert.deepEqual(r.avisos.map((x) => x.codigo), ['FECHA_ANTERIOR_AL_VISOR'])
   assert.match(r.avisos[0].texto, /seguir en 43/)
+  assert.equal(r.despues, 43)   // no se contradice con el aviso: la base realinea y el saldo no sube
 })
 
 test('el mismo día del último registro también avisa', () => {

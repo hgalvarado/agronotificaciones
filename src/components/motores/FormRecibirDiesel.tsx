@@ -110,7 +110,7 @@ export function FormRecibirDiesel({
           const t = tanques.find((x) => x.id === tanque)
           const r = resumenRecepcion({ saldoAntes: saldoDe(tanque), galones: g, fecha: fh.slice(0, 10), ultimoRegistroFecha: ultimoRegistroTanque(motores, tanque), capacidad: t?.capacidad_gal ?? null, recientes: recepcionesRecientes(motores, tanque) })
           const ok = await pedir({
-            titulo: `Hoy recibes ${textoGalones(g)} y tenías ${textoGalones(r.antes)}`,
+            titulo: `Recibes ${textoGalones(g)} y tenías ${textoGalones(r.antes)}`,
             lineas: [{ texto: 'Tenías', valor: textoGalones(r.antes) }, { texto: 'Recibes', valor: `+ ${textoGalones(g)}` }, { texto: 'Quedarán', valor: textoGalones(r.despues) }],
             avisos: r.avisos,
           })

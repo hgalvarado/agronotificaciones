@@ -260,14 +260,13 @@ export function FormRegistroMotor({
         if ('error' in a) return a.error
         // diseño 2026-12-04: la suma antes de guardar (no para el administrador ni para quien tenga «Registrar sin alertas de cuadre»)
         if (!corregir && !esHistorico && !exentoDeAlertasCuadre(estado)) {
-          const r = resumenRegistro({ visorIni: num(visorIniTxt) as number, recibido, visorFin: num(visorFinEf) as number, visorEsperado: visorIni === null ? null : (visorPrevio !== null ? Math.round((visorPrevio + recibidoHoy) * 100) / 100 : null) })
+          const r = resumenRegistro({ visorIni: num(visorIniTxt) as number, recibido: 0, visorFin: num(visorFinEf) as number, visorEsperado: visorIni === null ? null : (visorPrevio !== null ? Math.round((visorPrevio + recibidoHoy) * 100) / 100 : null) })
           const ok = await pedir({
-            titulo: `Gastaste ${textoGalones(r.gastado)} de ${motor.codigo}`,
+            titulo: `Gastaste ${textoGalones(calc.gastado ?? r.gastado)} de ${motor.codigo}`,
             lineas: [
-              { texto: 'Visor inicial', valor: textoGalones(num(visorIniTxt) as number) },
-              ...(recibido > 0 ? [{ texto: 'Recibido hoy', valor: `+ ${textoGalones(recibido)}` }] : []),
+              { texto: recibido > 0 && !esHistorico ? 'Visor inicial (con lo recibido)' : 'Visor inicial', valor: textoGalones(num(visorIniTxt) as number) },
               { texto: 'Visor final', valor: `− ${textoGalones(num(visorFinEf) as number)}` },
-              { texto: 'Gastado', valor: textoGalones(r.gastado) },
+              { texto: 'Gastado', valor: textoGalones(calc.gastado ?? r.gastado) },
             ],
             avisos: r.avisos,
           })

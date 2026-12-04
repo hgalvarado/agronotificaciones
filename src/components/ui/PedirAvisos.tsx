@@ -68,7 +68,7 @@ export function PedirAvisos() {
   if (oculto || (estado !== 'inactivo' && estado !== 'bloqueado' && estado !== 'instalar_ios')) return null
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex justify-center px-3 pb-3 sm:pb-6" data-pedir-avisos>
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center px-3 pt-2 sm:pt-4" data-pedir-avisos>
       <div role="alertdialog" aria-label="Activar avisos" className="anim-aparecer pointer-events-auto w-full max-w-md rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-slate-300">
         <p className="text-base font-bold text-slate-900">Activa los avisos en tu teléfono</p>
         <p className="mt-1 text-sm text-slate-700">
