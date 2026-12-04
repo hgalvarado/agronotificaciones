@@ -478,7 +478,7 @@ export function PestanaHistorial({
           }}
         />
       )}
-      {anulando && <FormAnularMotor doc={anulando} estacion={estacion} yo={yo} registrar={registrar} puedeAceptarNegativo={puedeEliminar} onCerrar={() => setAnulando(null)} onGuardado={onGuardado} />}
+      {anulando && <FormAnularMotor doc={anulando} estacion={estacion} yo={yo} registrar={registrar} puedeAceptarNegativo={puedeEliminar} motivoOpcional={estado.permisos.es_admin === true} onCerrar={() => setAnulando(null)} onGuardado={onGuardado} />}
     </div>
   )
 }

@@ -367,6 +367,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               estacion={estacion}
               yo={estado.yo}
               corregir={me.registros.find((x) => x.id === ventana.registroId)}
+              motivoOpcional={me.permisos.es_admin === true}
               registrar={campo.registrar}
               onAbrirRecibir={(f) => setVentana({ tipo: 'recibir', equipoId: motorVentana.equipo_id, fecha: f })}
               onCerrar={() => setVentana(null)}
@@ -392,6 +393,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               tanques={tanques}
               saldoDe={saldoDe}
               corregir={me.recepciones.find((x) => x.id === ventana.recepcionId)}
+              motivoOpcional={me.permisos.es_admin === true}
               campo={estado}
               estacion={estacion}
               yo={estado.yo}

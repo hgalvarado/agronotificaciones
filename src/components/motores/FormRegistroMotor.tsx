@@ -80,6 +80,7 @@ export function FormRegistroMotor({
   yo,
   historico,
   corregir,
+  motivoOpcional = false,
   registrar,
   onAbrirRecibir,
   onCerrar,
@@ -94,6 +95,8 @@ export function FormRegistroMotor({
   historico?: PermisoHistorico | null
   /** Solo administrador: corrige un registro ya guardado (se anula el viejo y se guarda el corregido, con motivo). */
   corregir?: RegistroMotor
+  /** Administrador: corregir sin motivo y sin huella (sql/178). */
+  motivoOpcional?: boolean
   registrar: (...ops: Operacion[]) => Promise<void>
   /** «Recibir combustible»: abre la recepción al tanque, con la fecha de este registro. */
   onAbrirRecibir: (fecha: string) => void
@@ -225,7 +228,7 @@ export function FormRegistroMotor({
       permisoHistorico={esHistorico}
       construir={({ ubicacion, enNombreDe }) => {
         if (!fecha) return 'Falta la fecha.'
-        if (corregir && motivo.trim().length < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
+        if (corregir && !motivoOpcional && motivo.trim().length < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
         if (esHistorico && fecha >= hoy) return 'Histórico: elige un día anterior a hoy.'
         if (!completo) return 'Escribe un número válido.'
         const rpmNum = rpm.trim() ? num(rpm) : null
@@ -263,7 +266,7 @@ export function FormRegistroMotor({
         // Corregir = anular el registro viejo (el tanque vuelve a como estaba) y guardar el corregido, EN ESE ORDEN: la cola se ordena
         // por creado_en (a segundos), así que el corregido lleva un segundo MÁS que la anulación; si no, a veces iría primero y la
         // base lo rechazaría («Ya hay un registro de ese día») dejando el día sin registro.
-        const anula = crearOperacion('anulacion', { estacion_id: estacion.id, documento_tipo: 'motor_registro', documento_id: corregir.id, motivo: `Corrección: ${motivo.trim()}` }, { ubicacion, enNombreDe, resumen: `Corrección · anula registro del ${fmtFecha(corregir.fecha).slice(0, 5)}` })
+        const anula = crearOperacion('anulacion', { estacion_id: estacion.id, documento_tipo: 'motor_registro', documento_id: corregir.id, ...(motivo.trim() ? { motivo: `Corrección: ${motivo.trim()}` } : { silencioso: true }) }, { ubicacion, enNombreDe, resumen: `Corrección · anula registro del ${fmtFecha(corregir.fecha).slice(0, 5)}` })
         nuevo.creado_en = ahoraIso(new Date(Date.parse(anula.creado_en) + 1000))
         return [anula, nuevo]
       }}
@@ -394,7 +397,7 @@ export function FormRegistroMotor({
       </div>
 
       {corregir && (
-        <Campo etiqueta="Motivo de la corrección" requerido>
+        <Campo etiqueta="Motivo de la corrección" requerido={!motivoOpcional}>
           <AreaTexto value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} placeholder="Qué estaba mal" data-motivo-correccion />
         </Campo>
       )}
