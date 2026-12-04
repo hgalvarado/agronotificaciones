@@ -22,6 +22,7 @@
 
 ## 2. Reglas de trabajo (acordadas con el usuario)
 
+- **Regla 2026-12-04: nada a producción con errores; las pruebas con clics las hace SIEMPRE un agente/conversación NUEVO sin contexto de este chat (brief autocontenido).** Estado exacto y pendientes: `proyecto-seguimiento.md` §0 (⭐).
 - Ramas: commits en `desarrollo`. **Nunca** push ni merge a `main` sin que el usuario diga «pasa a producción».
 - Bases Supabase: producción `ooxoqopaiavfhfxxtzgh` (Vercel, `.env.produccion.local`) y desarrollo
   `ifzwqdstpoyoidsflvuo` (`.env.local`). Claude **no ejecuta SQL de DDL**: entrega `sql/NN_*.sql`, los prueba en
