@@ -265,7 +265,8 @@ export function PestanaHistorial({
         clave,
         dia: diaLocal(a.fecha_hora),
         ts: a.fecha_hora,
-        motorId: a.equipo_id,
+        // un cambio de tanque toca a DOS motores (el que lo pierde y el que lo recibe): se ve con cualquier filtro de motor
+        motorId: a.tipo === 'CAMBIO_TANQUE' ? null : a.equipo_id,
         tanqueId: null,
         conAlerta: false,
         fila: (
@@ -285,7 +286,7 @@ export function PestanaHistorial({
                 <DatoHoja etiqueta="De la estación" valor={nombreEstacion(a.estacion_origen)} />
                 <DatoHoja etiqueta="A la estación" valor={nombreEstacion(a.estacion_destino)} />
                 <DatoHoja etiqueta="Tanque" valor={a.tanque_id ? (tanqueNombre.get(a.tanque_id) ?? '—') : null} />
-                <DatoHoja etiqueta="Diésel en el tanque (gal)" valor={a.saldo_gal === null ? null : cantidad(a.saldo_gal)} />
+                {a.tipo !== 'CAMBIO_TANQUE' && <DatoHoja etiqueta="Diésel en el tanque (gal)" valor={a.saldo_gal === null ? null : cantidad(a.saldo_gal)} />}
                 <DatoHoja etiqueta="Motivo" valor={a.motivo} ancho />
               </dl>
               {(puede || puedeEliminar) && (

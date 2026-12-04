@@ -49,6 +49,21 @@ const RECHAZO_SERVIDOR = (e: EntradaDiagnostico) => e.resultado === 'RECHAZADO'
 
 const REGLAS: { clave: string; cuando: (e: EntradaDiagnostico) => boolean; caso: (e: EntradaDiagnostico) => Caso }[] = [
   {
+    clave: 'anular_en_orden',
+    cuando: (e) => /anúlalos primero|anulalos primero|solo se puede anular el último movimiento/.test(t(e)),
+    caso: () => ({
+      titulo: 'Anulación en el orden equivocado',
+      quePaso: 'Quisiste anular un movimiento del motor (o un cambio de tanque), pero después de él hay otro movimiento o registro.',
+      causa: 'Los movimientos de un motor se deshacen del más nuevo al más viejo; el servidor no anula uno viejo si hay uno posterior.',
+      porQue: 'Si se anulara uno viejo con otros encima, el tanque y los horómetros quedarían descuadrados.',
+      alUsuario: 'Anula primero el movimiento o registro más reciente del motor y después el que querías. Si quedó en «Envíos», toca «Descartar».',
+      alAdministrador: 'Revisa en Historial qué hay después del movimiento (registros del día o otro cambio de tanque del mismo motor) y anúlalo primero.',
+      gravedad: 'aviso',
+      seperdio: 'no',
+      comoVerificar: 'En Historial, el movimiento sigue sin tachar y el tanque conserva su saldo.',
+    }),
+  },
+  {
     clave: 'turno_archivado',
     cuando: (e) => /ya termin[oó] su ciclo|archivado/.test(t(e)),
     caso: () => ({

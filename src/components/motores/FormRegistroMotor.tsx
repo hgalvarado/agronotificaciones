@@ -272,6 +272,11 @@ export function FormRegistroMotor({
         return [anula, nuevo]
       }}
     >
+      {!motor.tanque && !corregir && (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-inset ring-amber-600/20" data-aviso-sin-tanque>
+          Este motor no tiene tanque ahora. El consumo del día se asienta en el tanque que tenía en esa fecha; si no tenía, no se podrá guardar.
+        </p>
+      )}
       {historico && !corregir && (
         <label className="flex items-start gap-2 rounded-xl bg-sky-50 p-3 text-xs leading-snug text-slate-700 ring-1 ring-inset ring-sky-600/20" data-registro-historico-motor>
           <input
