@@ -58,6 +58,7 @@ import { FormRecepcion } from './FormRecepcion'
 import { PanelEstacion } from './PanelEstacion'
 import { RegistroServiceWorker } from './RegistroServiceWorker'
 import { VistaBitacora } from './VistaBitacora'
+import { useRevisarPendientes } from '@/lib/fertirriego/useRevisarPendientes'
 import { VistaEnvios } from './VistaEnvios'
 import { CorregirRegistro } from './CorregirRegistro'
 import { correccionDeHoras } from '@/lib/fertirriego/corregir'
@@ -261,6 +262,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
     .map((o) => ({ id: o.id, placa: String(o.datos.placa), tipo: (o.datos.tipo as string) ?? null, marca: null, color: null, validado: false, pendiente: true }))
 
   const enLinea = campo.conexion === 'en_linea'
+  useRevisarPendientes(campo.supabase, enLinea, Boolean(estado))
   const porAutorizarSinEstacion = (estado?.traslados ?? []).filter((t) => t.estado === 'POR_AUTORIZAR' && t.autorizador_id === estado?.yo.id && !cola.some((o) => o.datos.traslado_id === t.id))
   const leerBloqueo = useCallback(() => campo.preferencia<{ intentos: number; hasta: number }>('bloqueo_relevo'), [campo])
   const guardarBloqueo = useCallback((b: { intentos: number; hasta: number }) => campo.guardarPreferencia('bloqueo_relevo', b), [campo])

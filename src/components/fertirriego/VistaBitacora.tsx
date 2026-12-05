@@ -36,6 +36,9 @@ import type { EstadoInyeccion } from '@/lib/inyeccion/estado'
 import { BandaLateral } from '@/components/ui/Banda'
 import { InsigniaMovimiento, LeyendaMovimientos } from './InsigniaMovimiento'
 import { EncabezadoDia } from '@/components/campo/EncabezadoDia'
+import { cumplimientoPorAplicacion } from '@/lib/fertirriego/cumplimiento'
+import { CumplimientoAplicacion } from './CumplimientoAplicacion'
+import { PendientesPlan } from './PendientesPlan'
 
 const RELOJ = new Intl.DateTimeFormat('es-HN', { timeZone: 'America/Tegucigalpa', hour: '2-digit', minute: '2-digit' })
 const DIA = new Intl.DateTimeFormat('es-HN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
@@ -98,6 +101,8 @@ export function VistaBitacora({
     f
   )
   const hoy = hoyIso()
+  // Cumplimiento contra el plan de cada aplicación (con lo que el teléfono ya tiene: plan, turnos, aplicaciones y cola)
+  const cumplimientos = useMemo(() => cumplimientoPorAplicacion(estado, cola, estacionId), [estado, cola, estacionId])
   const indiceIny = useMemo(() => indiceDeCumplimiento(inyeccion, estacionId, hoy), [inyeccion, estacionId, hoy])
   const hayIny = useMemo(() => todos.some(esInyeccion), [todos])
   const cuentaDe = (o: Origen) => (o === 'todo' ? todos.length : todos.filter((x) => (o === 'iny' ? esInyeccion(x) : !esInyeccion(x))).length)
@@ -111,6 +116,14 @@ export function VistaBitacora({
   const material = (id: string | null) => (id ? estado.materiales.find((m) => m.id === id) : undefined)
   const envase = (id: string | null) => (id ? (estado.envases_tipos ?? []).find((e) => e.id === id)?.nombre : undefined) ?? 'Envase'
   const turno = (id: string) => estado.turnos.find((t) => t.id === id)?.turno
+  /** Chip y comparativo con el plan, debajo de la aplicación (una vez por registro; no sale en lo anulado). */
+  const tiraCumplimiento = (x: { tipo: string; documento_id: string; anulado: boolean }) => {
+    if ((x.tipo !== 'APLICACION' && x.tipo !== 'HISTORICO') || x.anulado) return null
+    const c = cumplimientos.get(x.documento_id)
+    return c ? (
+      <CumplimientoAplicacion c={c} producto={(id) => material(id)?.descripcion ?? material(id)?.codigo ?? 'Producto'} unidad={(id) => material(id)?.unidad ?? ''} />
+    ) : null
+  }
   const turnosEstacion = estado.turnos.filter((t) => t.estacion_id === estacionId).sort((a, b) => a.turno.localeCompare(b.turno, 'es', { numeric: true }))
   const usados = useMemo(() => new Set(todos.map((x) => x.material_id).filter(Boolean) as string[]), [todos])
   const tiposUsados = useMemo(() => [...new Set(todos.map((x) => x.tipo))], [todos])
@@ -148,6 +161,7 @@ export function VistaBitacora({
 
   return (
     <div className="flex flex-col gap-3">
+      <PendientesPlan estado={estado} cola={cola} estacionId={estacionId} hoy={hoy} />
       {hayIny && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Origen del movimiento" data-origen-bitacora>
           {(
@@ -316,7 +330,18 @@ export function VistaBitacora({
           <EncabezadoDia>{DIA.format(new Date(`${dia}T12:00:00Z`))}</EncabezadoDia>
           <div className="divide-y divide-slate-100 overflow-hidden rounded-xl bg-white ring-1 ring-inset ring-slate-200">
             {bloquesDe(delDia).map((b) => {
-              if (b.filas.length === 1) return filaMovimiento(b.filas[0])
+              if (b.filas.length === 1) {
+                const unico = b.filas[0]
+                const tira = tiraCumplimiento(unico)
+                return tira ? (
+                  <div key={unico.clave}>
+                    {filaMovimiento(unico)}
+                    {tira}
+                  </div>
+                ) : (
+                  filaMovimiento(unico)
+                )
+              }
               const clave = `${dia}|${b.clave}`
               const abierto = !cerrados.has(clave)
               const primero = b.filas[0]
@@ -367,6 +392,7 @@ export function VistaBitacora({
                       </span>
                     </span>
                   </button>
+                  {tiraCumplimiento(primero)}
                   {abierto && <div className="ml-6 divide-y divide-slate-100 border-l border-slate-200">{b.filas.map((x) => filaMovimiento(x, true))}</div>}
                 </div>
               )
