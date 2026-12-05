@@ -20,7 +20,8 @@ test('recibir 100 con 43 → quedan 143, sin avisos', () => {
 test('fecha anterior al último registro → aviso FECHA_ANTERIOR_AL_VISOR (caso Espino Mendez)', () => {
   const r = resumenRecepcion({ ...base, fecha: '2026-08-17' })
   assert.deepEqual(r.avisos.map((x) => x.codigo), ['FECHA_ANTERIOR_AL_VISOR'])
-  assert.match(r.avisos[0].texto, /seguir en 43/); assert.match(r.avisos[0].texto, /09/09/2026/)
+  assert.match(r.avisos[0].texto, /seguir en 43/)
+  assert.ok(r.avisos[0].texto.includes('09/09/2026'))
   assert.equal(r.despues, 43)   // no se contradice con el aviso: la base realinea y el saldo no sube
 })
 
