@@ -164,7 +164,8 @@ export function AppShell({
 
   // Los avisos son para quien revisa: quien puede corregir un ticket es
   // quien necesita enterarse de que le cerraron uno.
-  const verAvisos = sinMigracion || concedidos.has('tickets:editar')
+  // la campanita la ve quien tiene avisos de tickets O alertas de Campo (las alertas ya no tienen módulo propio en el menú)
+  const verAvisos = sinMigracion || concedidos.has('tickets:editar') || concedidos.has('alertas:ver')
   // El indicador «En línea / Sin señal» va en el encabezado de todas las pantallas; con cola de envíos y panel solo
   // para quien usa Campo (el menú nunca da permisos: se mira la matriz)
   const usaCampo = sinMigracion || ['campo', 'fertirriego', 'inyeccion', 'motores', 'agrometricas'].some((p) => concedidos.has(`${p}:ver`)) || concedidos.has('motores:ver_general') || concedidos.has('agrometricas:ver_registros')
@@ -310,7 +311,7 @@ export function AppShell({
               <p className="break-words text-sm font-semibold text-slate-800">{nombre}</p>
               <p className="break-words text-xs text-slate-600">{rolNombre}</p>
             </div>
-            {verAvisos && <CampanaNotificaciones />}
+            {verAvisos && <CampanaNotificaciones puedeAlertas={sinMigracion || concedidos.has('alertas:ver')} />}
             <button
               onClick={salir}
               className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
@@ -338,7 +339,7 @@ export function AppShell({
           <div className="flex items-center gap-0.5">
             <IndicadorConexion usuarioId={usuarioId} conCola={usaCampo} />
             <SelectorTema compacto />
-            {verAvisos && <CampanaNotificaciones compacta />}
+            {verAvisos && <CampanaNotificaciones compacta puedeAlertas={sinMigracion || concedidos.has('alertas:ver')} />}
             <button
               onClick={salir}
               className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-slate-400 transition-colors active:bg-slate-100"
