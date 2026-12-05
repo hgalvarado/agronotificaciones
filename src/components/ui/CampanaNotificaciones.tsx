@@ -66,7 +66,7 @@ const oyentesAlertas = new Set<(n: number) => void>()
  * el panel si no cabe. Es la misma cuenta que usan los demás paneles del
  * sistema, así que el gesto se comporta igual en todos.
  */
-export function CampanaNotificaciones({ compacta = false }: { compacta?: boolean }) {
+export function CampanaNotificaciones({ compacta = false, puedeAlertas = false }: { compacta?: boolean; puedeAlertas?: boolean }) {
   const supabase = createClient()
   const [pendientes, setPendientes] = useState(ultimoNumero)
   const [alertas, setAlertas] = useState(ultimoAlertas)
@@ -253,6 +253,11 @@ export function CampanaNotificaciones({ compacta = false }: { compacta?: boolean
               Ver todas, atender y configurar avisos
             </Link>
           </div>
+        )}
+        {alertas === 0 && puedeAlertas && (
+          <Link href="/alertas" onClick={() => setAbierto(false)} data-campana-alertas-pie className="flex min-h-11 items-center border-b border-slate-100 px-4 text-sm font-semibold text-brand-700 underline">
+            Alertas de Campo: ver todas y configurar avisos
+          </Link>
         )}
         <div
           className="overflow-y-auto overscroll-contain"
