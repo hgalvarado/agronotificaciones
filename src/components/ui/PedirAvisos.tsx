@@ -71,10 +71,10 @@ export function PedirAvisos() {
 
   return (
     <div className="px-2 py-1.5 lg:pointer-events-none lg:fixed lg:bottom-4 lg:right-4 lg:z-40 lg:w-96 lg:p-0" data-pedir-avisos>
-      <div role="alertdialog" aria-label="Activar avisos" className="anim-aparecer pointer-events-auto mx-auto w-full max-w-md rounded-xl bg-white px-3 py-2 shadow-lg ring-1 ring-slate-300">
+      <div role="region" aria-label="Activar avisos" className="anim-aparecer pointer-events-auto mx-auto w-full max-w-md rounded-xl bg-white px-3 py-2 shadow-lg ring-1 ring-slate-300">
         {estado === 'inactivo' && (
           <>
-            <p className="text-sm font-semibold text-slate-900">Activa los avisos: es importante.</p>
+            <p className="text-sm font-semibold text-slate-900">Activa los avisos para enterarte de lo urgente.</p>
             {error && <p className="mt-1 rounded-lg bg-red-50 px-2 py-1 text-xs text-red-800" role="alert">{error}</p>}
             <div className="mt-1.5 flex gap-2">
               <Boton className="min-h-11 flex-1" onClick={permitir} disabled={ocupado} data-permitir-avisos>

@@ -6,7 +6,7 @@ create or replace function pg_temp.borra(p uuid) returns text language plpgsql a
 begin
     delete from public.perfiles where id = p;
     return 'borrado';
-exception when sqlstate '23001' then
+exception when sqlstate '23503' then
     return 'bloqueado: ' || sqlerrm;
 end $$;
 select pg_temp.fx_ok((select count(*) from seguridad.fn_perfil_columnas_sin_registrar()) = 0, '1: ninguna columna de persona sin registrar',
@@ -17,7 +17,7 @@ select pg_temp.fx_ok(pg_temp.borra((select adm from fx)) like 'bloqueado%desact�
 do $$ begin
     delete from auth.users where id = (select noex from fx);
     raise notice 'FALLA 3: auth.users se borró con registros';
-exception when sqlstate '23001' then null; end $$;
+exception when sqlstate '23503' then null; end $$;
 select pg_temp.fx_ok(exists (select 1 from perfiles where id = (select noex from fx)), '3: borrar el usuario de auth tampoco borra a quien tiene registros');
 -- 4) desactivar sí, y conserva el nombre
 update perfiles set activo = false where id = (select noex from fx);

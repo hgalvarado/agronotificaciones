@@ -34,7 +34,7 @@ export function FiltrosHistorialInyeccion({
         onClick={() => setAbierto((a) => !a)}
         aria-expanded={abierto}
         data-filtros-iny-alternar
-        className="flex h-10 w-full items-center justify-between gap-2 text-left"
+        className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
       >
         <span className="flex items-center gap-2 text-sm font-bold text-slate-900">
           Filtros

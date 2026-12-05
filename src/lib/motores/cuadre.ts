@@ -651,6 +651,18 @@ export function textoExplicacion(e: ExplicacionCuadre): string {
   return txt
 }
 
+/** UN solo texto de una alerta de cuadre (lista, ventana flotante y push dicen lo mismo): de `datos`; si es vieja, su cuerpo. */
+export function textoAlerta(a: { datos?: unknown; cuerpo?: string | null }): string {
+  const e = leerExplicacion(a.datos)
+  return e ? textoExplicacion(e) : (a.cuerpo ?? '')
+}
+
+/** ¿La alerta la causó esta persona? (`datos.autor_id`, sql/193). Quien la causó no la atiende ni ve «Revisar urgente». */
+export function esAutorAlerta(a: { datos?: unknown }, yoId: string | null | undefined): boolean {
+  const d = a.datos as Record<string, unknown> | null | undefined
+  return Boolean(yoId && d && typeof d === 'object' && d.autor_id === yoId)
+}
+
 /** Lee `alertas.datos` (o null si no es una explicación válida). */
 export function leerExplicacion(x: unknown): ExplicacionCuadre | null {
   if (!x || typeof x !== 'object') return null

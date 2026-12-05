@@ -7,10 +7,10 @@
  * filas y «Ver más». Las señales se calculan aquí con las reglas de la base, así que funcionan sin señal.
  */
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Boton, Insignia } from '@/components/ui/Primitivos'
 import { EliminarPorCompleto } from '@/components/fertirriego/EliminarPorCompleto'
-import { formatearFechaHora, formatearFechaHoraCorta } from '@/lib/estados'
+import { formatearFechaHoraCorta } from '@/lib/estados'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import { DESTINOS_DEVOLUCION } from '@/lib/fertirriego/devolucionBodega'
 import type { TipoEliminable } from '@/lib/fertirriego/eliminar'
@@ -206,7 +206,7 @@ export function PestanaHistorial({
             <div className="mx-3 mb-2 mt-1 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200" data-detalle-recepcion-motor>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
                 <DatoHoja etiqueta="Galones" valor={cantidad(x.galones)} />
-                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHora(x.fecha_hora)} />
+                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHoraCorta(x.fecha_hora)} />
                 <DatoHoja etiqueta="Tanque" valor={x.tanque_id ? (tanqueNombre.get(x.tanque_id) ?? '—') : null} />
                 <DatoHoja etiqueta="Entregó (chofer)" valor={chofer} />
                 <DatoHoja etiqueta="Vehículo" valor={placa} />
@@ -247,7 +247,7 @@ export function PestanaHistorial({
               <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
                 <DatoHoja etiqueta="Galones" valor={cantidad(x.galones)} />
                 <DatoHoja etiqueta="A dónde" valor={destino} />
-                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHora(x.fecha_hora)} />
+                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHoraCorta(x.fecha_hora)} />
                 <DatoHoja etiqueta="Tanque" valor={tanqueNombre.get(x.tanque_id) ?? null} />
                 <DatoHoja etiqueta="Saldo antes" valor={x.saldo_antes === null ? null : `${cantidad(x.saldo_antes)} gal`} />
                 <DatoHoja etiqueta="Saldo después" valor={x.saldo_despues === null ? null : `${cantidad(x.saldo_despues)} gal`} />
@@ -333,7 +333,7 @@ export function PestanaHistorial({
             <div className="mx-3 mb-2 mt-1 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200" data-detalle-movimiento-motor>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
                 <DatoHoja etiqueta="Qué pasó" valor={nombreMovimiento(a)} />
-                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHora(a.fecha_hora)} />
+                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHoraCorta(a.fecha_hora)} />
                 <DatoHoja etiqueta="De la estación" valor={nombreEstacion(a.estacion_origen)} />
                 <DatoHoja etiqueta="A la estación" valor={nombreEstacion(a.estacion_destino)} />
                 <DatoHoja etiqueta="Tanque" valor={a.tanque_id ? (tanqueNombre.get(a.tanque_id) ?? '—') : null} />
@@ -408,7 +408,7 @@ export function PestanaHistorial({
         desde,
         hasta,
         generadoPor: yo.nombre,
-        generadoEn: formatearFechaHora(new Date().toISOString()),
+        generadoEn: formatearFechaHoraCorta(new Date().toISOString()),
       },
       `Motores_${estacion.nombre}`
     )

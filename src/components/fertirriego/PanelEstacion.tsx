@@ -7,7 +7,7 @@
 
 import { useState } from 'react'
 import { Boton, Insignia } from '@/components/ui/Primitivos'
-import { formatearFechaHora } from '@/lib/estados'
+import { formatearFechaHoraCorta } from '@/lib/estados'
 import { hoyIso } from '@/lib/fechas/zona'
 import { cantidad, planDelDia } from '@/lib/fertirriego/calculos'
 import type { EstadoCampo, Estacion, Persona, PermisoHistorico } from '@/lib/fertirriego/tipos'
@@ -25,7 +25,7 @@ export function FilaDeBodega({ fila: f, onVerProducto }: { fila: FilaBodega; onV
         <span className="block text-xs text-slate-400">{f.detalle ?? f.codigo ?? ''}</span>
         {(f.ultimaRecepcion || f.procedencia) && (
           <span className="mt-0.5 block text-xs text-slate-500" data-procedencia>
-            {f.ultimaRecepcion ? `Última recepción ${formatearFechaHora(f.ultimaRecepcion)}` : ''}
+            {f.ultimaRecepcion ? `Última recepción ${formatearFechaHoraCorta(f.ultimaRecepcion)}` : ''}
             {f.ultimaRecepcion && f.procedencia ? ' · ' : ''}
             {f.procedencia ?? ''}
           </span>
@@ -126,7 +126,7 @@ export function PanelEstacion({
               ? `A cargo de ${estacion.custodio}`
               : 'Nadie tiene la estación a cargo'}
         </p>
-        {estacion.custodia_desde && <p className="text-xs text-slate-500">Desde {formatearFechaHora(estacion.custodia_desde)}</p>}
+        {estacion.custodia_desde && <p className="text-xs text-slate-500">Desde {formatearFechaHoraCorta(estacion.custodia_desde)}</p>}
         {!regla.si && <p className="mt-1 text-xs text-amber-800">{regla.motivo}</p>}
         {regla.porOtro && <p className="mt-1 text-xs text-amber-800">Puedes registrar a nombre de un estacionero de la estación.</p>}
         {/* ---- Relevo ---- */}
@@ -151,7 +151,7 @@ export function PanelEstacion({
           <p className="mt-1 text-xs text-amber-800">Entregaste la estación: ya no puedes registrar en ella hasta que la vuelvas a recibir.</p>
         )}
         {estacion.permisos.administrar && (
-          <button type="button" disabled={!enLinea} onClick={() => onAccion('custodia')} data-asignar-custodia className="mt-2 text-xs font-bold text-brand-700 underline disabled:text-slate-400 disabled:no-underline">
+          <button type="button" disabled={!enLinea} onClick={() => onAccion('custodia')} data-asignar-custodia className="mt-1 min-h-11 text-sm font-bold text-brand-700 underline disabled:text-slate-400 disabled:no-underline">
             {enLinea ? 'Asignar la estación a una persona' : 'Asignar la estación (necesita señal)'}
           </button>
         )}

@@ -142,11 +142,7 @@ export function FormRegistroMotor({
   const tanqueId = motor.tanque?.id ?? corregir?.tanque_id ?? ''
   const libro = useMemo(() => libroConCola(estado, pendientes), [estado, pendientes])
   const recibidoHoy = tanqueId ? recibidoEnDia(tanqueId, fecha, estado, pendientes) : 0
-  const visorPrevio = useMemo(() => {
-    if (!tanqueId) return null
-    if (corregir) return visorIniEsperado(libro.estado, corregir)
-    return visorInicialPropuesto(libro.estado, tanqueId, fecha)?.visor ?? null
-  }, [libro, tanqueId, corregir, fecha])
+  const visorPrevio = !tanqueId ? null : corregir ? visorIniEsperado(libro.estado, corregir) : (visorInicialPropuesto(libro.estado, tanqueId, fecha)?.visor ?? null)
   const visorIniTxt = visorIni ?? (visorPrevio !== null ? String(visorPrevio) : '')
   const yaRegistrado = !corregir && fechasRegistradas(estado, motor.equipo_id, pendientes).has(fecha)
   const horoFinEf = horoMalo ? horoIniTxt : horoFin
@@ -170,25 +166,22 @@ export function FormRegistroMotor({
   const ultima = fechaUltimaLocal(motor, pendientes)
   // el libro solo se compara con el registro más reciente del motor (igual que la base)
   const compararLibro = !esHistorico && (ultima === null || fecha > ultima)
-  const alertas = useMemo(
-    () =>
-      alertasRegistro({
-        fecha,
-        horoIni: num(horoIniTxt),
-        horoFin: num(horoFinEf),
-        visorIni: num(visorIniTxt),
-        visorFin: num(visorFinEf),
-        suministro: recibido,
-        horoCambiado,
-        visorCambiado,
-        previo: { horoIni: propuesta.horoIni, visorEsperado: visorPrevio, fechaBase: propuesta.fechaBase },
-        sistemaIni: compararLibro ? sistemaIni : null,
-        registros: estado.registros,
-        equipoId: motor.equipo_id,
-        historico: esHistorico,
-      }),
-    [fecha, horoIniTxt, horoFinEf, visorIniTxt, visorFinEf, recibido, horoCambiado, visorCambiado, propuesta, visorPrevio, compararLibro, sistemaIni, estado.registros, motor.equipo_id, esHistorico]
-  )
+  // cálculo barato y puro: sin useMemo (el compilador de React memoriza solo)
+  const alertas = alertasRegistro({
+    fecha,
+    horoIni: num(horoIniTxt),
+    horoFin: num(horoFinEf),
+    visorIni: num(visorIniTxt),
+    visorFin: num(visorFinEf),
+    suministro: recibido,
+    horoCambiado,
+    visorCambiado,
+    previo: { horoIni: propuesta.horoIni, visorEsperado: visorPrevio, fechaBase: propuesta.fechaBase },
+    sistemaIni: compararLibro ? sistemaIni : null,
+    registros: estado.registros,
+    equipoId: motor.equipo_id,
+    historico: esHistorico,
+  })
   const estimadas = completo && calc.horas === 0 && calc.gastado !== null ? horasEstimadas(0, calc.gastado, rendimientoReferencia(estado.registros, motor.equipo_id, fecha)) : null
 
   const avisoPie = (

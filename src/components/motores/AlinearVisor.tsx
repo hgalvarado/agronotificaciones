@@ -10,6 +10,8 @@ import { createClient } from '@/lib/supabase/client'
 import { Alerta, Boton } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
 import { cantidad } from '@/lib/fertirriego/calculos'
+import { fraseDiferencia } from '@/lib/motores/cuadre'
+import { useAccionUnica } from '@/lib/ui/useAccionUnica'
 
 type Cuadre = { nombre: string; saldo: number; esperado: number | null; diferencia: number; hay_visor: boolean }
 
@@ -27,7 +29,7 @@ export function AlinearVisor({
   const supabase = useMemo(() => createClient(), [])
   const [cuadre, setCuadre] = useState<Cuadre | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [ocupado, setOcupado] = useState(false)
+  const { ocupado, ejecutar } = useAccionUnica()
 
   // bucle-ok: una sola lectura al abrir la ventana
   useEffect(() => {
@@ -42,18 +44,18 @@ export function AlinearVisor({
     }
   }, [supabase, tanqueId])
 
-  async function alinear() {
-    if (ocupado) return
-    setOcupado(true)
-    setError(null)
-    const { data, error: e } = await supabase.rpc('fn_mot_alinear_tanque', { p_tanque: tanqueId })
-    setOcupado(false)
-    if (e) {
-      setError(e.message || 'No se pudo alinear.')
-      return
-    }
-    onAlineado?.(Number(data ?? 0))
-    onCerrar()
+  // F8: un clic = un ajuste; los clics extra no llaman a la base ni cambian el mensaje
+  function alinear() {
+    return ejecutar(async () => {
+      setError(null)
+      const { data, error: e } = await supabase.rpc('fn_mot_alinear_tanque', { p_tanque: tanqueId })
+      if (e) {
+        setError(e.message || 'No se pudo alinear.')
+        return
+      }
+      onAlineado?.(Number(data ?? 0))
+      onCerrar()
+    })
   }
 
   const sinDiferencia = cuadre !== null && cuadre.hay_visor && cuadre.diferencia === 0
@@ -71,14 +73,13 @@ export function AlinearVisor({
               <dd className="tabular-nums">{cantidad(cuadre.saldo)} gal</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3 text-sm text-slate-700">
-              <dt>El visor del motor marca</dt>
+              <dt>Según el visor debería haber</dt>
               <dd className="tabular-nums">{cantidad(cuadre.esperado ?? 0)} gal</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3 border-t border-slate-200 pt-2 text-lg font-semibold text-slate-900">
-              <dt>Diferencia (sistema − visor)</dt>
+              <dt>{cuadre.diferencia === 0 ? 'Cuadra' : 'Diferencia'}</dt>
               <dd className="tabular-nums" data-alinear-diferencia>
-                {cuadre.diferencia > 0 ? '+' : ''}
-                {cantidad(cuadre.diferencia)} gal
+                {cuadre.diferencia === 0 ? '0 gal' : fraseDiferencia(cuadre.saldo, cuadre.esperado ?? 0)}
               </dd>
             </div>
           </dl>

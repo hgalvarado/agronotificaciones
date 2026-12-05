@@ -171,9 +171,12 @@ export function AppShell({
 
   // En el celular los grupos se aplanan: cada avance es su propia
   // entrada, que es más directo que un desplegable dentro de una hoja.
+  // 194: «Campo: Campo» → «Campo». El nombre del grupo solo se antepone si el del hijo se repite en otro grupo.
+  const hijos = visibles.flatMap((i) => i.hijos ?? [])
+  const repetido = (e: string) => hijos.filter((h) => h.etiqueta === e).length + visibles.filter((v) => !v.hijos?.length && v.etiqueta === e).length > 1
   const planos: ItemNav[] = visibles.flatMap((i) =>
     i.hijos && i.hijos.length > 0
-      ? i.hijos.map((h) => ({ ...h, etiqueta: `${i.etiqueta}: ${h.etiqueta}` }))
+      ? i.hijos.map((h) => ({ ...h, etiqueta: h.etiqueta === i.etiqueta || !repetido(h.etiqueta) ? h.etiqueta : `${i.etiqueta}: ${h.etiqueta}` }))
       : [i]
   )
 
@@ -204,7 +207,7 @@ export function AppShell({
     <div className="min-h-dvh lg:flex">
       <AvisoFlotante aviso={aviso} />
       <PedirAvisos />
-      <AlertaFlotante puedeVer={sinMigracion || concedidos.has('alertas:ver')} puedeAlinear={sinMigracion || concedidos.has('motores:configurar')} />
+      <AlertaFlotante yoId={usuarioId} puedeVer={sinMigracion || concedidos.has('alertas:ver')} puedeAlinear={sinMigracion || concedidos.has('motores:configurar')} />
       {/* ---------------- Barra lateral (escritorio) ---------------- */}
       <aside className="no-imprimir sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
         {/* La marca es el camino de vuelta a la portada (migración 71).

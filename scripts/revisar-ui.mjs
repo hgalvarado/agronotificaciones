@@ -24,6 +24,25 @@ import { fileURLToPath } from 'node:url'
 const RAIZ = resolve(process.cwd())
 
 /** Tonos que el tema oscuro ya redefine (globals.css): usar uno de ellos es seguro; otros no cambian en oscuro. */
+/**
+ * 194: tonos de TEXTO y FONDO que el tema oscuro sí corrige (solo lo que está dentro de `html[data-tema='oscuro']`). Un aviso con
+ * `text-amber-950` sobre un fondo que en oscuro se vuelve oscuro quedaba ilegible: el revisor ya no acepta un tono solo porque
+ * exista en el tema claro.
+ */
+const TEMA_OSCURO = (() => {
+  try {
+    const css = readFileSync(join(RAIZ, 'src/app/globals.css'), 'utf8')
+    const s = new Set()
+    const bloque = /html\[data-tema='oscuro'\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    for (const m of bloque.matchAll(/--color-([a-z]+-\d+)\s*:/g)) s.add(`bg-${m[1]}`)
+    for (const m of css.matchAll(/html\[data-tema='oscuro'\][^{]*?\.((?:text|bg)-[a-z]+-\d+)/g)) s.add(m[1])
+    for (const l of css.split(/\r?\n/)) if (l.includes("data-tema='oscuro'")) for (const m of l.matchAll(/\.((?:text|bg)-[a-z]+-\d+)/g)) s.add(m[1])
+    return s
+  } catch {
+    return new Set()
+  }
+})()
+
 const TEMA = (() => {
   try {
     const css = readFileSync(join(RAIZ, 'src/app/globals.css'), 'utf8')
@@ -131,6 +150,14 @@ export function revisar(texto, nombre) {
       for (const cm of o.matchAll(/\b(?:text|bg|border|ring|fill|stroke)-((?:red|green|blue|amber|yellow|orange|emerald|rose|sky|indigo|violet|purple|teal|cyan|lime|pink|fuchsia)-\d{2,3})\b/g)) {
         if (/className|class=/.test(o) && !TEMA.has(cm[1]) && !/\bdark:/.test(o))
           add(i, 'color-fijo', `Clase de color «${cm[0]}» que el tema oscuro (globals.css) no redefine: usa un tono mapeado o una variable (guía e).`)
+      }
+    }
+    // (e2) 194: texto/fondo de color que el tema OSCURO no corrige (contraste); los pasteles 50/100 y los textos 600–950
+    if (!esUi && /className|class=/.test(o) && !/\bdark:/.test(o)) {
+      for (const cm of o.matchAll(/(?<![:\w-])((?:text|bg)-(?:red|green|blue|amber|yellow|orange|emerald|rose|sky|indigo|violet|purple|teal|cyan|lime|lima|naranja|pink|fuchsia)-(\d{2,3}))\b/g)) {
+        const n = Number(cm[2])
+        const critico = cm[1].startsWith('text-') ? n >= 600 : n <= 100
+        if (critico && !TEMA_OSCURO.has(cm[1])) add(i, 'color-oscuro', `«${cm[1]}» no tiene versión oscura en globals.css: en tema oscuro no se lee. Agrégala o usa un tono mapeado.`)
       }
     }
     // (f) select nativo

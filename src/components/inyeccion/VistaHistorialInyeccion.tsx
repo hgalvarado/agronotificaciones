@@ -14,7 +14,7 @@ import type { OpcionSelector } from '@/components/ui/SelectorMultiple'
 import { BandaLateral, InsigniaSobria } from '@/components/ui/Banda'
 import { MarcoRegistro } from '@/components/fertirriego/MarcoRegistro'
 import { EliminarPorCompleto } from '@/components/fertirriego/EliminarPorCompleto'
-import { formatearFechaHora } from '@/lib/estados'
+import { formatearFechaHoraCorta } from '@/lib/estados'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
 import { hoyIso } from '@/lib/fechas/zona'
@@ -217,7 +217,7 @@ export function VistaHistorialInyeccion({
     return (
       <div className="mx-3 mb-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600 ring-1 ring-inset ring-slate-200" data-detalle-aplicacion>
         <p>
-          {formatearFechaHora(a.fecha_hora)} · {cantidad(a.area_mz)} mz · {quien ?? 'Persona sin nombre en este teléfono'}
+          {formatearFechaHoraCorta(a.fecha_hora)} · {cantidad(a.area_mz)} mz · {quien ?? 'Persona sin nombre en este teléfono'}
         </p>
         {a.observaciones?.includes('REGISTRO_HISTORICO') && <p>Registro histórico</p>}
         {a.corregida && <p className="font-semibold text-sky-800" data-corregida>Corregido</p>}
@@ -344,7 +344,7 @@ export function VistaHistorialInyeccion({
                 aria-checked={modo === v}
                 onClick={() => setModo(v)}
                 data-modo-historial-opcion={v}
-                className={`min-h-9 rounded-md px-3 text-xs font-semibold ${modo === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
+                className={`min-h-11 min-w-14 rounded-md px-3 text-sm font-semibold ${modo === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
               >
                 {t}
               </button>

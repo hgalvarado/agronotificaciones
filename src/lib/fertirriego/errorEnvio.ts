@@ -24,6 +24,17 @@ const m = (e: Entrada) => (e.mensaje ?? '').toLowerCase()
 
 const REGLAS: { cuando: (e: Entrada) => boolean; caso: ExplicacionEnvio }[] = [
   {
+    // 194 (F10): un segundo envío de la misma anulación (doble toque) ya no es un «error no clasificado»
+    cuando: (e) => /ya (estaba|est[aá]) anulad/.test(m(e)),
+    caso: {
+      titulo: 'Ese registro ya estaba anulado',
+      quePaso: 'Ese registro ya se había anulado antes (por ejemplo, con un toque doble).',
+      porQue: 'No se puede anular dos veces. Lo primero que enviaste sí quedó.',
+      queHacer: 'No hay que hacer nada: toca «Descartar».',
+      acciones: ['descartar', 'ayuda'],
+    },
+  },
+  {
     cuando: (e) => /todav[ií]a no publica el producto di[eé]sel/.test(m(e)),
     caso: {
       titulo: 'El diésel todavía no está publicado',
@@ -125,6 +136,16 @@ export function explicarEnvio(e: Entrada): ExplicacionEnvio {
   }
   const d = diagnosticar({ mensaje: e.mensaje, resultado: 'RECHAZADO', tipoOperacion: e.tipo, observaciones: e.observaciones })
   const acciones: AccionEnvio[] = d.clave === 'duplicado' ? ['descartar', 'ayuda'] : d.clave === 'saldo_insuficiente' ? ['corregir', 'ayuda', 'descartar'] : ['reintentar', 'ayuda', 'descartar']
+  if (d.clave === 'desconocido') {
+    // 194: sin jerga para quien registra; el texto técnico queda en el detalle plegable de «Envíos»
+    return {
+      titulo: 'No se pudo guardar. Avísale a tu supervisor.',
+      quePaso: 'El sistema no aceptó este registro.',
+      porQue: 'Todavía no sabemos el motivo.',
+      queHacer: 'Toca «Pedir ayuda» y no lo repitas hasta que te digan.',
+      acciones: asegurar(['ayuda', 'reintentar', 'descartar']),
+    }
+  }
   return { titulo: d.titulo, quePaso: d.quePaso, porQue: d.porQue, queHacer: d.alUsuario, acciones: asegurar(acciones) }
 }
 

@@ -20,10 +20,6 @@ const num = (v: unknown): number => {
   const n = Number(String(v ?? '').replace(',', '.'))
   return Number.isFinite(n) ? n : 0
 }
-const diaLocal = (iso: string): string => {
-  const ms = Date.parse(iso)
-  return Number.isFinite(ms) ? new Date(ms - 6 * 3600_000).toISOString().slice(0, 10) : iso.slice(0, 10)
-}
 
 /** Días de calendario entre dos fechas AAAA-MM-DD (b − a). */
 export function diasEntre(a: string, b: string): number {

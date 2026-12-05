@@ -116,11 +116,12 @@ export function useMotores(usuarioId: string) {
     }
   }, [bajar])
 
-  // 193: cuando la base crea o cambia una alerta (alguien registró en un tanque) se baja lo nuevo, con los frenos de
-  // useAvisosCambios (agrupa avisos, mínimo 15 s, disyuntor) y los de esta bajada. Así la pantalla no se queda con un saldo viejo.
+  // 193/194: cuando otra persona registra o recibe en un tanque (o cambia una alerta) se baja lo nuevo, con los frenos de
+  // useAvisosCambios (agrupa avisos, mínimo 15 s, disyuntor) y los de esta bajada. Antes solo se escuchaba `alertas` y la
+  // pantalla se quedaba con un saldo viejo cuando el cambio no creaba alerta (F9).
   const alAlerta = useCallback(() => void bajar(false), [bajar])
   const ultima = useCallback(() => ultimaBajada.current, [])
-  useAvisosCambios({ tablas: ['alertas'], alCambiar: alAlerta, ultima })
+  useAvisosCambios({ tablas: ['alertas', 'mot_registros', 'mot_recepciones'], alCambiar: alAlerta, ultima })
 
   const actualizar = useCallback(() => void bajar(true), [bajar])
   return { estado, cargando, error, actualizar }

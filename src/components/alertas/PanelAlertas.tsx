@@ -8,7 +8,7 @@ import { MiTelefono } from './MiTelefono'
 type Pestana = 'alertas' | 'control' | 'telefono'
 
 /** Centro de alertas: Alertas (las que me tocan) · Control (alcance «Todas») · Mi teléfono (avisos push). */
-export function PanelAlertas({ esControl }: { esControl: boolean }) {
+export function PanelAlertas({ esControl, yoId, puedeConfigurar = false }: { esControl: boolean; yoId?: string; puedeConfigurar?: boolean }) {
   const [pestana, setPestana] = useState<Pestana>('alertas')
   const pestanas: [Pestana, string][] = [
     ['alertas', 'Alertas'],
@@ -33,7 +33,7 @@ export function PanelAlertas({ esControl }: { esControl: boolean }) {
           </button>
         ))}
       </div>
-      {pestana === 'alertas' && <ListaAlertas />}
+      {pestana === 'alertas' && <ListaAlertas yoId={yoId} puedeConfigurar={puedeConfigurar} />}
       {pestana === 'control' && esControl && <ControlAlertas />}
       {pestana === 'telefono' && <MiTelefono />}
     </div>

@@ -14,7 +14,7 @@ export default async function AlertasPage() {
   return (
     <div className="anim-aparecer mx-auto flex max-w-2xl flex-col gap-3 p-4 lg:p-6">
       <LimiteError modulo="alertas">
-        <PanelAlertas esControl={alcance === 'global'} />
+        <PanelAlertas esControl={alcance === 'global'} yoId={perfil.id} puedeConfigurar={puede(permisos, 'motores', 'configurar')} />
       </LimiteError>
     </div>
   )

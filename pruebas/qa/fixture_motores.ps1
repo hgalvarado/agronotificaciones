@@ -4,6 +4,11 @@
 #   powershell -ExecutionPolicy Bypass -File pruebas/qa/fixture_motores.ps1 -Accion descuadrar -Estacion A -Galones -29
 #   powershell -ExecutionPolicy Bypass -File pruebas/qa/fixture_motores.ps1 -Accion estado
 #   powershell -ExecutionPolicy Bypass -File pruebas/qa/fixture_motores.ps1 -Accion borrar
+#   (194) -Archivo <ruta.json>: otro fixture en paralelo (por defecto pruebas/qa/fixture_motores.local.json)
+#   (194) -Accion descuadrar -Estacion A -Galones -29 -Alertar: además deja la alerta ABIERTA de verdad: `noex` (NO exento)
+#         envía por la MISMA ruta REST de la app (rpc/fn_fert_sincronizar con su sesión) una recepción de HOY de 1 gal
+#         (suma sin igualar: la diferencia sigue y la base crea la alerta). Sirve para probar «Alinear con el visor».
+#   (194) -Accion reabrir -Estacion A: vuelve a abrir la alerta del tanque (estado abierta, sin lecturas) para repetir la prueba.
 #
 # crear: con un prefijo único QAX<fecha-hora> crea 5 usuarios con contraseña (API de administración de Supabase) y, con
 #   pruebas/sql/_fixture_motores.sql (el MISMO de las pruebas SQL), sus roles propios y 3 estaciones REALES (no práctica):
@@ -22,18 +27,21 @@
 # borrar: convierte las estaciones del fixture en práctica, borra TODO lo suyo y a las personas. Si una persona tiene registros
 #   reales en otra parte (regla de la 192), se DESACTIVA y se informa. Al final verifica que no quedó nada.
 param(
-    [ValidateSet('crear', 'borrar', 'descuadrar', 'estado')][string]$Accion = 'crear',
+    [ValidateSet('crear', 'borrar', 'descuadrar', 'estado', 'reabrir')][string]$Accion = 'crear',
     [ValidateSet('A', 'B', 'C')][string]$Estacion = 'A',
-    [decimal]$Galones = 0
+    [decimal]$Galones = 0,
+    [switch]$Alertar,
+    [string]$Archivo = ''
 )
 $ErrorActionPreference = 'Stop'
 $Raiz = (Resolve-Path "$PSScriptRoot\..\..").Path
-$Archivo = Join-Path $PSScriptRoot 'fixture_motores.local.json'
+if (-not $Archivo) { $Archivo = Join-Path $PSScriptRoot 'fixture_motores.local.json' }
+elseif (-not [IO.Path]::IsPathRooted($Archivo)) { $Archivo = Join-Path (Get-Location) $Archivo }
 $PSQL = 'C:\Program Files\PostgreSQL\17\bin\psql.exe'
 
 $envv = @{}
 Get-Content "$Raiz\.env.local" | Where-Object { $_ -match '=' -and $_ -notmatch '^\s*#' } | ForEach-Object { $k, $x = $_ -split '=', 2; $envv[$k.Trim()] = $x.Trim().Trim('"') }
-$URLB = $envv['NEXT_PUBLIC_SUPABASE_URL']; $SERV = $envv['SUPABASE_SERVICE_ROLE_KEY']; $DB = $envv['SUPABASE_DB_URL_DESARROLLO']
+$URLB = $envv['NEXT_PUBLIC_SUPABASE_URL']; $SERV = $envv['SUPABASE_SERVICE_ROLE_KEY']; $DB = $envv['SUPABASE_DB_URL_DESARROLLO']; $ANON = $envv['NEXT_PUBLIC_SUPABASE_ANON_KEY']
 if ($URLB -notmatch 'ifzwqdstpoyoidsflvuo' -or $DB -notmatch 'ifzwqdstpoyoidsflvuo') { throw 'La configuración NO apunta a la base de DESARROLLO: cancelado.' }
 $hServ = @{ apikey = $SERV; Authorization = "Bearer $SERV" }
 
@@ -128,6 +136,31 @@ select public._mot_mover(public._mot_op_realineo('QA: descuadre de prueba'), '$t
   from mot_tanques t where t.id = '$tq';
 select 'OK estación $Estacion · saldo ' || round(c.saldo, 2) || ' · visor ' || round(c.esperado, 2) || ' · diferencia ' || round(c.diferencia, 2) from public._mot_cuadre_tanque('$tq') c;
 "@
+    if ($Alertar) {
+        # la alerta real: una operación de una persona NO exenta por la misma ruta que usa la app (sesión de noex + REST)
+        $est = $f.estaciones | Where-Object { $_.letra -eq $Estacion }
+        $quien = if ($Estacion -eq 'A') { $f.personas.noex } elseif ($Estacion -eq 'B') { $f.personas.solo } else { throw 'La estación C es del exento: no crea alerta.' }
+        $ses = Invoke-RestMethod -Method Post -Uri "$URLB/auth/v1/token?grant_type=password" -Headers @{ apikey = $ANON } -ContentType 'application/json' -Body (@{ email = $quien.email; password = $quien.clave } | ConvertTo-Json)
+        $ahora = (Get-Date).ToUniversalTime().ToString('o')
+        $op = @{ id = [guid]::NewGuid().ToString(); tipo = 'diesel_recibir'; creado_en = $ahora; enviado_en = $ahora; inmediato = $true
+                 ubicacion = @{ lat = 13.3; lon = -87.2 }
+                 datos = @{ tanque_id = $est.tanque_id; estacion_id = $est.estacion_id; galones = 1; fecha_hora = (Get-Date).AddMinutes(-2).ToUniversalTime().ToString('o') } }
+        $cuerpo = '{"p_ops":[' + ($op | ConvertTo-Json -Depth 5 -Compress) + ']}'
+        $r = Invoke-RestMethod -Method Post -Uri "$URLB/rest/v1/rpc/fn_fert_sincronizar" -Headers @{ apikey = $ANON; Authorization = "Bearer $($ses.access_token)" } -ContentType 'application/json' -Body ([Text.Encoding]::UTF8.GetBytes($cuerpo))
+        Write-Output ("  envío de {0}: {1} {2}" -f $quien.email, $r[0].estado, $r[0].mensaje)
+        Sql "select 'ALERTA ' || coalesce((select a.estado || ' · versión ' || a.version || ' · ' || a.cuerpo from alertas a where a.clave = 'cuadre|$tq'), 'ninguna');"
+    }
+    exit 0
+}
+
+if ($Accion -eq 'reabrir') {
+    $tq = ($f.estaciones | Where-Object { $_.letra -eq $Estacion }).tanque_id
+    Sql @"
+delete from alertas_lecturas where alerta_id in (select id from alertas where clave = 'cuadre|$tq');
+update alertas set estado = 'abierta', atendida_at = null, atendida_por = null, atendida_nota = null, resuelta_at = null,
+       version = version + 1, actualizada_at = now() where clave = 'cuadre|$tq';
+select 'ALERTA ' || coalesce((select a.estado || ' · versión ' || a.version from alertas a where a.clave = 'cuadre|$tq'), 'ninguna (primero -Accion descuadrar -Alertar)');
+"@
     exit 0
 }
 
@@ -145,6 +178,7 @@ delete from fert_operaciones where estacion_id = any($E) or id in (select id fro
                               or id in (select operacion_id from mot_movimientos where tanque_id = any($T));
 delete from mot_movimientos where tanque_id = any($T);
 delete from mot_saldos where tanque_id = any($T);
+delete from mot_visor_orden where tanque_id = any($T);   -- 194
 delete from mot_registros where equipo_id = any($Q) or estacion_id = any($E);
 delete from mot_recepciones where estacion_id = any($E);
 delete from mot_devoluciones where estacion_id = any($E);
@@ -198,7 +232,7 @@ select set_config('fert.libro_permitir', 'off', true);
 select 'QUEDAN estaciones=' || (select count(*) from estaciones_riego where id = any($E))
     || ' tanques=' || (select count(*) from mot_tanques where id = any($T))
     || ' motores=' || (select count(*) from mot_motores where equipo_id = any($Q))
-    || ' movimientos=' || (select count(*) from mot_movimientos where tanque_id = any($T))
+    || ' movimientos=' || (select count(*) from mot_movimientos where tanque_id = any($T)) || (select case when count(*) > 0 then ' orden_visor=' || count(*) else '' end from mot_visor_orden where tanque_id = any($T))
     || ' operaciones=' || (select count(*) from fert_operaciones where estacion_id = any($E))
     || ' personas_activas=' || (select count(*) from perfiles where id = any($P) and activo)
     || ' personas_desactivadas=' || (select count(*) from perfiles where id = any($P) and not activo)

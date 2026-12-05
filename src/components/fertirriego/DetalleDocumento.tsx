@@ -14,7 +14,7 @@
 import { useState, type ReactNode } from 'react'
 import { Alerta, AreaTexto, Boton, Campo } from '@/components/ui/Primitivos'
 import { textoDdt } from '@/lib/fertirriego/ddt'
-import { formatearFechaHora } from '@/lib/estados'
+import { formatearFechaHoraCorta } from '@/lib/estados'
 import { nombrePersona } from '@/lib/fertirriego/bitacora'
 import { NOMBRE_MOVIMIENTO, cantidad } from '@/lib/fertirriego/calculos'
 import { crearOperacion, nombreObservacion, nuevoId, observacionesVisibles } from '@/lib/fertirriego/operaciones'
@@ -225,7 +225,7 @@ export function DetalleDocumento({
         {anulado && (
           <p className="font-semibold text-red-700" data-detalle-anulado>
             Anulado{motivoAnulacion ? `: ${motivoAnulacion}` : ''}
-            {dev?.anulado_at ? ` · por ${dev.anulado_por_nombre ?? 'persona sin nombre en este teléfono'} el ${formatearFechaHora(dev.anulado_at)}` : ''}
+            {dev?.anulado_at ? ` · por ${dev.anulado_por_nombre ?? 'persona sin nombre en este teléfono'} el ${formatearFechaHoraCorta(dev.anulado_at)}` : ''}
           </p>
         )}
         <dl>
@@ -233,7 +233,7 @@ export function DetalleDocumento({
             {autor ? <span data-detalle-quien>{persona(autor)}</span> : null}
           </Dato>
           <Dato etiqueta="Fecha y hora" data="fecha">
-            {fechaHora ? formatearFechaHora(fechaHora) : null}
+            {fechaHora ? formatearFechaHoraCorta(fechaHora) : null}
           </Dato>
 
           {dev && (
@@ -411,8 +411,8 @@ export function DetalleDocumento({
         {operacion && (
           <Seccion titulo="Registro" data="operacion">
             <dl data-detalle-operacion>
-              <Dato etiqueta="En el teléfono">{operacion.creado_en ? formatearFechaHora(operacion.creado_en) : null}</Dato>
-              <Dato etiqueta="Llegó al servidor">{operacion.recibido_en ? formatearFechaHora(operacion.recibido_en) : null}</Dato>
+              <Dato etiqueta="En el teléfono">{operacion.creado_en ? formatearFechaHoraCorta(operacion.creado_en) : null}</Dato>
+              <Dato etiqueta="Llegó al servidor">{operacion.recibido_en ? formatearFechaHoraCorta(operacion.recibido_en) : null}</Dato>
               <Dato etiqueta="Ubicación" data="ubicacion">
                 {operacion.lat != null && operacion.lon != null ? 'Sí (con GPS)' : 'No (sin ubicación)'}
               </Dato>

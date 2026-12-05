@@ -140,10 +140,12 @@ export function VistaEnvios({
                       <dt className="inline font-bold">Qué hacer: </dt>
                       <dd className="inline">{d.queHacer}</dd>
                     </div>
-                    <div className="text-slate-500">
-                      <dt className="inline font-bold">Mensaje del sistema: </dt>
-                      <dd className="inline break-words">{o.mensaje}</dd>
-                    </div>
+                    {o.mensaje && (
+                      <details className="text-slate-500" data-detalle-tecnico>
+                        <summary className="min-h-11 cursor-pointer py-2 font-bold">Detalle para el supervisor</summary>
+                        <p className="break-words">{o.mensaje}</p>
+                      </details>
+                    )}
                   </dl>
                   {o.ayuda_pedida && <p className="mt-1 text-xs font-semibold text-brand-700">Ya pediste ayuda: el administrador lo está viendo.</p>}
                   {avisos[o.id] && (

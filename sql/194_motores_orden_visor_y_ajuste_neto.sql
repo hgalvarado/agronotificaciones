@@ -548,3 +548,11 @@ $p$                  where pf.activo and public._alerta_ve(pf.id, a.zona_id, a.e
 $p$                  where pf.activo and public._alerta_ve(pf.id, a.zona_id, a.estacion_id) is not null
                     and pf.id::text is distinct from (a.datos->>'autor_id') /* 194:sin-autor */ loop$p$,
 $p$194:sin-autor$p$);
+
+-- ---------------------------------------------------------------- 9 · borrar una persona con registros: 409 claro por la API REST
+-- (con 23001 PostgREST respondía 400; con 23503 responde 409 Conflict y el mismo mensaje de la 192. El borrado desde
+--  Auth (/auth/v1/admin/users) lo envuelve Supabase y responde 500 «Database error deleting user»: no depende de nosotros.)
+select pg_temp.parchar('seguridad.trg_perfil_no_borrar_con_registros()',
+$p$      using errcode = '23001',$p$,
+$p$      using errcode = '23503',   -- 194:409$p$,
+$p$194:409$p$);

@@ -16,7 +16,8 @@ import { AvisoFlotante, useAvisoFlotante } from '@/components/ui/AvisoFlotante'
 import { AlinearVisor } from '@/components/motores/AlinearVisor'
 import { useAvisosCambios } from '@/lib/datos/useAvisosCambios'
 import { haceCuanto, urlDeAlerta, type DestinoAlerta } from '@/lib/alertas/destinos'
-import { autorTxt, fraseCambio, fraseDentroVisor, leerExplicacion, numTxt } from '@/lib/motores/cuadre'
+import { esAutorAlerta, textoAlerta } from '@/lib/motores/cuadre'
+import { useAccionUnica } from '@/lib/ui/useAccionUnica'
 
 type AlertaUrgente = {
   id: string
@@ -27,18 +28,25 @@ type AlertaUrgente = {
   /** 193: la explicación única del cuadre (mismos números que el aviso al autor y la ventana) */
   datos?: unknown
   creada_at: string
+  /** 194: sube cuando cambia el valor de la alerta; la ventana vuelve a salir */
+  version?: number
+  /** 194: última vez que cambió (el «hace N min» se cuenta desde aquí) */
+  actualizada_at?: string
   estado_usuario: 'nueva' | 'leida' | 'atendida'
 }
 
+/** Identidad de una alerta para «ya la vi»: id + versión (si la base no la trae, la fecha). */
+const claveVista = (a: AlertaUrgente) => `${a.id}|${a.version ?? a.creada_at}`
+
 const TIPO = 'descuadre_combustible'
 
-export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; puedeAlinear: boolean }) {
+export function AlertaFlotante({ yoId, puedeVer, puedeAlinear }: { yoId?: string; puedeVer: boolean; puedeAlinear: boolean }) {
   const supabase = useMemo(() => createClient(), [])
   const [alertas, setAlertas] = useState<AlertaUrgente[]>([])
   const [minimizada, setMinimizada] = useState(false)
   const [atendiendo, setAtendiendo] = useState(false)
   const [nota, setNota] = useState('')
-  const [ocupado, setOcupado] = useState(false)
+  const { ocupado, ejecutar } = useAccionUnica()
   const [error, setError] = useState<string | null>(null)
   const [alinear, setAlinear] = useState<string | null>(null)
   const [activo, setActivo] = useState(puedeVer)
@@ -54,14 +62,15 @@ export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; 
       if (e.code === '42501') setActivo(false)
       return
     }
-    const filas = ((data as AlertaUrgente[]) ?? []).filter((a) => a.estado_usuario !== 'atendida')
-    // una alerta nueva (o reabierta con otro valor) vuelve a abrir la ventana aunque estuviera minimizada
-    const nueva = filas.some((a) => !vistas.current.has(`${a.id}|${a.creada_at}`))
-    for (const a of filas) vistas.current.add(`${a.id}|${a.creada_at}`)
+    // 194: quien causó el descuadre no recibe «Revisar urgente» de su propia operación (ya tiene su aviso ámbar)
+    const filas = ((data as AlertaUrgente[]) ?? []).filter((a) => a.estado_usuario !== 'atendida' && !esAutorAlerta(a, yoId))
+    // una alerta nueva (o la misma con otro valor: versión nueva) vuelve a abrir la ventana aunque estuviera minimizada
+    const nueva = filas.some((a) => !vistas.current.has(claveVista(a)))
+    for (const a of filas) vistas.current.add(claveVista(a))
     setAlertas(filas)
     // si la persona ya tiene otra ventana abierta (p. ej. «Revisa antes de guardar»), no se le monta encima: queda el botón rojo
     if (nueva) setMinimizada(typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]') !== null)
-  }, [supabase])
+  }, [supabase, yoId])
 
   // bucle-ok: una carga al abrir la app; después solo cuando Realtime avisa (con freno) o al volver a la ventana
   useEffect(() => {
@@ -72,23 +81,33 @@ export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; 
   useAvisosCambios({ tablas: ['alertas'], alCambiar: cargar, habilitado: activo, ultima: () => ultima.current })
 
   const actual = alertas[0] ?? null
+  // F5: con el botón rojo a la vista la página reserva espacio abajo (no tapa «Recibir combustible» ni los botones de la estación)
+  const chip = activo && Boolean(actual) && minimizada && !alinear
+  useEffect(() => {
+    if (!chip) return
+    const previo = document.body.style.paddingBottom
+    document.body.style.paddingBottom = '4.5rem'
+    return () => {
+      document.body.style.paddingBottom = previo
+    }
+  }, [chip])
   if (!activo) return null
   if (!actual) return <AvisoFlotante aviso={aviso} />   // la alerta ya se atendió: queda solo el aviso «Listo»
   const tanqueId = actual.destino?.tanque_id ?? null
 
-  async function atender() {
-    if (!actual || ocupado) return
-    setOcupado(true)
-    setError(null)
-    const { error: e } = await supabase.rpc('fn_alertas_marcar', { p_ids: [actual.id], p_accion: 'atendida', p_nota: nota.trim() || null })
-    setOcupado(false)
-    if (e) {
-      setError('No se pudo guardar. Intenta de nuevo.')
-      return
-    }
-    setAtendiendo(false)
-    setNota('')
-    await cargar()
+  function atender() {
+    return ejecutar(async () => {
+      if (!actual) return
+      setError(null)
+      const { error: e } = await supabase.rpc('fn_alertas_marcar', { p_ids: [actual.id], p_accion: 'atendida', p_nota: nota.trim() || null })
+      if (e) {
+        setError(/propia operación/.test(e.message) ? 'Este aviso es de tu propia operación: lo revisa tu supervisor.' : 'No se pudo guardar. Intenta de nuevo.')
+        return
+      }
+      setAtendiendo(false)
+      setNota('')
+      await cargar()
+    })
   }
 
   async function marcarLeida() {
@@ -102,7 +121,7 @@ export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; 
         <button
           type="button"
           onClick={() => setMinimizada(false)}
-          className="fixed inset-x-3 bottom-20 z-30 mx-auto flex min-h-11 max-w-md items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white shadow-lg"
+          className="fixed bottom-20 right-3 z-30 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white shadow-lg lg:bottom-4"
           data-alerta-flotante-chip
         >
           Revisar urgente · {alertas.length}
@@ -112,9 +131,9 @@ export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; 
         <div className="flex flex-col gap-3" data-alerta-flotante={actual.id}>
           <div className="rounded-xl bg-red-50 p-3 ring-1 ring-inset ring-red-600/20" role="alert">
             <p className="text-base font-semibold text-red-900">{tituloAlerta(actual.titulo)}</p>
-            <ExplicacionAlerta datos={actual.datos} cuerpo={actual.cuerpo} />
+            <p className="mt-1 text-sm text-red-900" data-alerta-explicacion>{textoAlerta(actual)}</p>
             <p className="mt-1 text-xs text-red-800">
-              {haceCuanto(actual.creada_at)}
+              {haceCuanto(actual.actualizada_at ?? actual.creada_at)}
               {alertas.length > 1 ? ` · 1 de ${alertas.length}` : ''}
             </p>
           </div>
@@ -164,8 +183,9 @@ export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; 
         <AlinearVisor
           tanqueId={alinear}
           onCerrar={() => setAlinear(null)}
-          onAlineado={(a) => {
-            mostrar(a === 0 ? 'Ya cuadraba: no hubo nada que alinear.' : 'Listo: el tanque quedó igual al visor.')
+          onAlineado={() => {
+            // la confirmación solo existe si había diferencia: el resultado siempre es «quedó igual al visor» (F8)
+            mostrar('Listo: el tanque quedó igual al visor.')
             void cargar()
           }}
         />
@@ -179,26 +199,4 @@ export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; 
 export function tituloAlerta(t: string): string {
   const x = t.replace(/^Revisar urgente:\s*/i, '')
   return x.charAt(0).toLocaleUpperCase('es') + x.slice(1)
-}
-
-/** Cifra titular (cuánto cambió el tanque) y el detalle, de `alertas.datos`; si la alerta es vieja, su texto. */
-function ExplicacionAlerta({ datos, cuerpo }: { datos: unknown; cuerpo: string }) {
-  const e = leerExplicacion(datos)
-  if (!e) return <p className="mt-1 text-sm text-red-900">{cuerpo}</p>
-  const sinCuadrar = Math.abs(e.ajuste) < 0.005 && e.diferencia !== undefined && Math.abs(e.diferencia) > 0.005
-  return (
-    <div className="mt-1 flex flex-col gap-1 text-sm text-red-900" data-alerta-explicacion>
-      <p className="text-base font-bold" data-alerta-cambio={e.cambio}>
-        {sinCuadrar
-          ? `Tiene ${numTxt(e.saldo_despues)} gal y el visor dice ${numTxt(e.visor ?? 0)} (${(e.diferencia ?? 0) < 0 ? 'faltan' : 'sobran'} ${numTxt(Math.abs(e.diferencia ?? 0))}).`
-          : `El tanque ${fraseCambio(e)}.`}
-      </p>
-      {fraseDentroVisor(e, false) && <p>{fraseDentroVisor(e, false)}</p>}
-      <p>
-        {e.verbo ?? 'Operación'} de {autorTxt(e.autor)}
-        {e.a_nombre_de ? ` (a nombre de ${e.a_nombre_de})` : ''}
-        {e.recibido ? ` · ${numTxt(Math.abs(e.recibido))} gal` : ''}
-      </p>
-    </div>
-  )
 }
