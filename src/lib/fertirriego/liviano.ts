@@ -63,6 +63,9 @@ export function fusionarLiviano(anterior: EstadoCampo | null, liviano: Partial<E
 }
 
 /** ¿Lo que se va a enviar deja al día el estado liviano? (todo es de Motores/Inyección/choferes/vehículos) */
-export function liviandadPosible(pendientes: Pick<Operacion, 'tipo'>[]): boolean {
-  return pendientes.every((o) => TIPOS_LIVIANOS.has(o.tipo))
+/** Anular algo de Motores también es liviano (no toca Fertirriego); anular una aplicación de Fertirriego no. */
+const ANULA_MOTORES = new Set(['motor_registro', 'diesel_recepcion', 'diesel_devolucion', 'motor_asignacion', 'motor_mantenimiento'])
+
+export function liviandadPosible(pendientes: Pick<Operacion, 'tipo' | 'datos'>[]): boolean {
+  return pendientes.every((o) => TIPOS_LIVIANOS.has(o.tipo) || (o.tipo === 'anulacion' && ANULA_MOTORES.has(String(o.datos?.documento_tipo ?? ''))))
 }

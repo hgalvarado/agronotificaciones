@@ -90,3 +90,15 @@ $v$        if not (public.fn_fert_puede(p_estacion, 'en_nombre_de')
                 or (public.fn_tiene_permiso('motores', 'anular')
                     and exists (select 1 from public.mot_registros z where z.estacion_id = p_estacion and z.registrado_por = p_en_nombre))) then   -- 187:autor$v$,
 $v$187:autor$v$);
+
+-- 6 · anular en Motores: quien tiene «Anular» de Motores en el alcance de la estación (no el «Anular» de Fertirriego)
+select pg_temp.parchar('public._mot_op_anulacion(uuid, jsonb, timestamptz, boolean)',
+$v$(public.fn_tiene_permiso('motores', 'anular') and (v_estacion is null or public.fn_fert_puede(v_estacion, 'anular')))$v$,
+$v$(public.fn_tiene_permiso('motores', 'anular') and (v_estacion is null or public.fn_fert_puede(v_estacion, 'anular') or public._campo_estacion_en_alcance('motores', 'anular', v_estacion))) /* 187:anular */$v$,
+$v$187:anular$v$);
+
+-- 7 · el registro diario guardado «a nombre de» otra persona (corregir) queda a nombre de ella, no de quien corrige
+select pg_temp.parchar('public._mot_op_registro_diario(uuid, jsonb, timestamptz, boolean, uuid)',
+$v$v_rend, v_rpm, v_hc, v_vc, v_coment, (select auth.uid()), v_fh,$v$,
+$v$v_rend, v_rpm, v_hc, v_vc, v_coment, coalesce(p_en_nombre, (select auth.uid())), v_fh,   -- 187:autor-registro$v$,
+$v$187:autor-registro$v$);
