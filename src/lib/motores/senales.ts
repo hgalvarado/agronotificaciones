@@ -200,6 +200,20 @@ export function recepcionYaEnVisor(rec: { recibido_en?: string | null }, registr
   return a <= b
 }
 
+/**
+ * Galones recibidos el MISMO día de `registro`, en su tanque, guardados DESPUÉS de él: no estaban en su visor (sql/186/189).
+ * Sirve (a) para no esperarlos en el visor inicial de ese registro y (b) para sumarlos al visor inicial del registro SIGUIENTE
+ * (quien registra al día siguiente ya los ve en el visor).
+ */
+export function galonesTardios(
+  recepciones: Pick<RecepcionMotor, 'tanque_id' | 'galones' | 'fecha_hora' | 'anulado_at' | 'recibido_en'>[],
+  registro: { tanque_id: string; fecha: string; recibido_en?: string | null }
+): number {
+  return recepciones
+    .filter((x) => !x.anulado_at && x.tanque_id === registro.tanque_id && diaLocal(x.fecha_hora) === registro.fecha && !recepcionYaEnVisor(x, registro))
+    .reduce((s, x) => s + x.galones, 0)
+}
+
 // ---------------------------------------------------------------- señales por día de registro (§5.2)
 
 type RegSenal = Pick<
@@ -244,8 +258,10 @@ export function senalesDeRegistro(
     const delDia = recepciones.filter((x) => !x.anulado_at && x.tanque_id === r.tanque_id && diaLocal(x.fecha_hora) === r.fecha).reduce((s, x) => s + x.galones, 0)
     const devuelto = devoluciones.filter((x) => !x.anulado_at && x.tanque_id === r.tanque_id && diaLocal(x.fecha_hora) >= prev.fecha && diaLocal(x.fecha_hora) < r.fecha).reduce((s, x) => s + x.galones, 0)
     // sql/189: una recepción del mismo día guardada DESPUÉS del registro no la conocía quien registró (no entra en su visor inicial)
-    const tardias = recepciones.filter((x) => !x.anulado_at && x.tanque_id === r.tanque_id && diaLocal(x.fecha_hora) === r.fecha && !recepcionYaEnVisor(x, r)).reduce((s, x) => s + x.galones, 0)
-    const esperado = prev.visor_fin + enRango + Math.max(delDia - tardias, r.recibido_gal - tardias, 0) - devuelto
+    const tardias = galonesTardios(recepciones, r)
+    // y las del día del registro ANTERIOR guardadas después de él: quien registra hoy ya las ve en el visor
+    const tardiasPrevias = galonesTardios(recepciones, prev)
+    const esperado = prev.visor_fin + enRango + tardiasPrevias + Math.max(delDia - tardias, r.recibido_gal - tardias, 0) - devuelto
     const d = r.visor_ini - esperado
     if (d < -TOLERANCIA_GAL) add('rojo', 'VISOR_FALTA', `Visor inicial: faltan ${t(-d)} gal.`)
     else if (d > TOLERANCIA_GAL) add('amarillo', 'VISOR_SOBRA', `Visor inicial: sobran ${t(d)} gal. ¿Falta recibir combustible?`)

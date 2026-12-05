@@ -40,7 +40,6 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
   const [error, setError] = useState<string | null>(null)
   const [rechazos, setRechazos] = useState<{ id: string; resumen: string; mensaje: string }[]>([])
   const [llaves, setLlaves] = useState<LlavePersona[]>([])
-  const rechazosCargados = useRef(false)
   // Reintento con espera creciente (118): tras una falla no se insiste cada minuto, se espera 5 s, 10 s, 20 s… (tope 5 min)
   const fallos = useRef(0)
   const proximo = useRef(0)
@@ -92,16 +91,21 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     return r
   }, [supabase, recargarCola, modulo])
 
-  // Los avisos «No se aceptó» sobreviven a recargar (por persona, con tope y caducidad). Se leen UNA vez y recién entonces se escribe.
+  // Los avisos «No se aceptó» sobreviven a recargar (por persona, con tope y caducidad). Se leen UNA vez; el primer guardado
+  // (que corre en el MISMO ciclo que la lectura, con la lista aún vacía) se salta para no borrar lo leído.
+  const saltarGuardado = useRef(0)
   useEffect(() => {
-    rechazosCargados.current = false
+    saltarGuardado.current = 1
     const guardados = leerRechazos(window.localStorage, usuarioId)
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lectura única al abrir (localStorage no existe en el servidor)
     setRechazos((p) => [...guardados.filter((g) => !p.some((x) => x.id === g.id)), ...p])
-    rechazosCargados.current = true
   }, [usuarioId])
   useEffect(() => {
-    if (rechazosCargados.current) guardarRechazos(window.localStorage, usuarioId, rechazos)
+    if (saltarGuardado.current > 0) {
+      saltarGuardado.current--
+      return
+    }
+    guardarRechazos(window.localStorage, usuarioId, rechazos)
   }, [rechazos, usuarioId])
 
   // Abrir el almacén y mostrar lo guardado; después, sincronizar

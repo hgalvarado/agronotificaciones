@@ -20,7 +20,7 @@ import { exentoDeAlertasCuadre, resumenRegistro, textoGalones } from '@/lib/moto
 import { useConfirmarSuma } from './ConfirmarSuma'
 import { devueltoEnRango, recibidoEnDia, saldoTanqueLocal, type EstadoMotores, type MotorEstacion, type OperacionPendienteMotor, type RegistroMotor } from '@/lib/motores/estado'
 import { armarRegistroDiario, calcularRegistro, proponerInicial } from '@/lib/motores/registroDiario'
-import { alertasRegistro, fechaUltimaLocal, horasEstimadas, rendimientoReferencia } from '@/lib/motores/senales'
+import { alertasRegistro, fechaUltimaLocal, galonesTardios, horasEstimadas, rendimientoReferencia } from '@/lib/motores/senales'
 import { MarcoRegistro } from '@/components/fertirriego/MarcoRegistro'
 import { TONO_DE_NIVEL } from './ElementosMotor'
 
@@ -140,7 +140,10 @@ export function FormRegistroMotor({
   const recibidoHoy = tanqueId ? recibidoEnDia(tanqueId, fecha, estado, pendientes) : 0
   // sql/155: lo devuelto a bodega desde el último registro (ese día incluido) hasta antes de esta fecha baja el visor esperado
   const devuelto = tanqueId && propuesta.fechaBase && !esHistorico ? devueltoEnRango(tanqueId, propuesta.fechaBase, fecha, estado, pendientes) : 0
-  const visorPrevio = propuesta.visorIni !== null ? Math.round((propuesta.visorIni - devuelto) * 100) / 100 : null
+  // sql/189: lo recibido el día del registro base pero guardado DESPUÉS de él ya está en el visor de hoy
+  const regBase = tanqueId && propuesta.fechaBase ? estado.registros.find((x) => x.tanque_id === tanqueId && x.fecha === propuesta.fechaBase && !x.anulado_at) : undefined
+  const tardiasBase = regBase && !esHistorico ? galonesTardios(estado.recepciones, regBase) : 0
+  const visorPrevio = propuesta.visorIni !== null ? Math.round((propuesta.visorIni - devuelto + tardiasBase) * 100) / 100 : null
   const visorIniTxt = visorIni ?? (visorPrevio !== null ? String(Math.round((visorPrevio + (esHistorico ? 0 : recibidoHoy)) * 100) / 100) : '')
   const horoFinEf = horoMalo ? horoIniTxt : horoFin
   const visorFinEf = visorFin

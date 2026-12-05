@@ -166,3 +166,14 @@ $p$                       'recibido_en', ro.recibido_en))   -- 189:recepcion-rec
 $p$                       'recibido_en', ro.recibido_en,   -- 189:recepcion-recibido_en
                        'corregida', case when 'CORREGIDO' = any(ro.observaciones) then true end))   -- 189:recepcion-corregida$p$,
 $p$189:recepcion-corregida$p$);
+
+-- Igual que Fertirriego: una corrección del administrador no deja huella visible (ni con motivo escrito).
+select pg_temp.parchar('public._mot_op_registro_diario(uuid, jsonb, timestamp with time zone, boolean, uuid)',
+$p$if v_mot is not null then v_obs_corr := public._fert_obs(v_obs_corr, array['CORREGIDO']); end if;   -- 189:corregido$p$,
+$p$if v_mot is not null and not public.fn_es_admin() then v_obs_corr := public._fert_obs(v_obs_corr, array['CORREGIDO']); end if;   -- 189:corregido · 189:no-admin$p$,
+$p$189:no-admin$p$);
+
+select pg_temp.parchar('public._mot_op_diesel_recibir(uuid, jsonb, timestamp with time zone, boolean, uuid)',
+$p$if v_mot is not null then v_obs := public._fert_obs(v_obs, array['CORREGIDO']); end if;   -- 189:corregido$p$,
+$p$if v_mot is not null and not public.fn_es_admin() then v_obs := public._fert_obs(v_obs, array['CORREGIDO']); end if;   -- 189:corregido · 189:no-admin$p$,
+$p$189:no-admin$p$);

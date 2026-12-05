@@ -232,7 +232,8 @@ begin
     if not found then
         raise exception 'El tanque no existe.';
     end if;
-    if t.estacion_id is not null and not public.fn_fert_puede(t.estacion_id, 'ver') then
+    -- Motores depende de SUS permisos (sql/187): vale el acceso de Fertirriego o el alcance propio de Motores
+    if t.estacion_id is not null and not (public.fn_fert_puede(t.estacion_id, 'ver') or public._campo_estacion_en_alcance('motores', 'ver', t.estacion_id)) then
         raise exception 'No tienes acceso a esa estación.' using errcode = '42501';
     end if;
     select * into c from public._mot_cuadre_tanque(p_tanque);
@@ -256,7 +257,7 @@ begin
     if not found then
         raise exception 'El tanque no existe o no está activo.';
     end if;
-    if t.estacion_id is not null and not public.fn_fert_puede(t.estacion_id, 'ver') then
+    if t.estacion_id is not null and not (public.fn_fert_puede(t.estacion_id, 'ver') or public._campo_estacion_en_alcance('motores', 'configurar', t.estacion_id)) then
         raise exception 'No tienes acceso a esa estación.' using errcode = '42501';
     end if;
     v_esp := public._mot_esperado_tanque(p_tanque);

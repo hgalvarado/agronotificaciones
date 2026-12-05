@@ -218,3 +218,13 @@ test('recepcionYaEnVisor: la guardada DESPUÉS del registro no estaba en su viso
   assert.equal(S.recepcionYaEnVisor({}, reg), true)                                          // sin hora: como antes
   assert.equal(S.recepcionYaEnVisor({ recibido_en: 'basura' }, reg), true)
 })
+
+test('sql/189: la recepción tardía del día anterior SÍ se espera en el visor del día siguiente (sin «sobran»)', () => {
+  const prev = reg('2026-11-10', { horo_fin: 106, visor_fin: 188, recibido_en: '2026-11-10T20:00:00Z' })
+  const rec = [{ tanque_id: 'T', galones: 40, fecha_hora: '2026-11-11T02:00:00Z', anulado_at: null, recibido_en: '2026-11-11T03:00:00Z' }]   // día 10 (UTC-6), guardada después del registro del 10
+  assert.equal(S.galonesTardios(rec, prev), 40)
+  const dia11 = reg('2026-11-11', { horo_ini: 106, visor_ini: 228, visor_fin: 220, recibido_gal: 0 })   // 188 + 40 que ya se ven en el visor
+  assert.ok(!S.senalesDeRegistro(dia11, prev, [], rec).map((x) => x.codigo).includes('VISOR_SOBRA'))
+  assert.ok(!S.senalesDeRegistro(dia11, prev, [], rec).map((x) => x.codigo).includes('VISOR_FALTA'))
+  assert.equal(S.galonesTardios([], prev), 0)
+})
