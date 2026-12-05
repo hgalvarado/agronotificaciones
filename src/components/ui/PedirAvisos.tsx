@@ -68,38 +68,47 @@ export function PedirAvisos() {
   if (oculto || (estado !== 'inactivo' && estado !== 'bloqueado' && estado !== 'instalar_ios')) return null
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center px-3 pt-2 sm:pt-4" data-pedir-avisos>
-      <div role="alertdialog" aria-label="Activar avisos" className="anim-aparecer pointer-events-auto w-full max-w-md rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-slate-300">
-        <p className="text-base font-bold text-slate-900">Activa los avisos en tu teléfono</p>
-        <p className="mt-1 text-sm text-slate-700">
-          Es importante: así te llegan al instante los problemas con el combustible y lo que hay que revisar.
-        </p>
+    <div className="px-2 py-1.5 lg:pointer-events-none lg:fixed lg:bottom-4 lg:right-4 lg:z-40 lg:w-96 lg:p-0" data-pedir-avisos>
+      <div role="alertdialog" aria-label="Activar avisos" className="anim-aparecer pointer-events-auto mx-auto w-full max-w-md rounded-xl bg-white px-3 py-2 shadow-lg ring-1 ring-slate-300">
         {estado === 'inactivo' && (
           <>
-            {error && <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{error}</p>}
-            <Boton className="mt-3 min-h-14 w-full text-base" onClick={permitir} disabled={ocupado} data-permitir-avisos>
-              {ocupado ? 'Activando…' : 'Permitir avisos'}
-            </Boton>
+            <p className="text-sm font-semibold text-slate-900">Activa los avisos: es importante.</p>
+            {error && <p className="mt-1 rounded-lg bg-red-50 px-2 py-1 text-xs text-red-800" role="alert">{error}</p>}
+            <div className="mt-1.5 flex gap-2">
+              <Boton className="min-h-11 flex-1" onClick={permitir} disabled={ocupado} data-permitir-avisos>
+                {ocupado ? 'Activando…' : 'Permitir avisos'}
+              </Boton>
+              <Boton variante="fantasma" className="min-h-11" onClick={mas_tarde} data-avisos-mas-tarde>
+                Más tarde
+              </Boton>
+            </div>
           </>
         )}
         {estado === 'bloqueado' && (
           <>
-            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" data-avisos-bloqueados>
-              Los bloqueaste. Toca el candado (o los tres puntos) junto a la dirección › Permisos › Notificaciones › Permitir. Luego toca «Ya lo desbloqueé».
+            <p className="text-sm text-amber-900" data-avisos-bloqueados>
+              Bloqueaste los avisos. Candado junto a la dirección › Permisos › Notificaciones › Permitir.
             </p>
-            <Boton className="mt-3 min-h-14 w-full text-base" onClick={() => void revisar()}>
-              Ya lo desbloqueé
-            </Boton>
+            <div className="mt-1.5 flex gap-2">
+              <Boton className="min-h-11 flex-1" onClick={() => void revisar()}>
+                Ya lo desbloqueé
+              </Boton>
+              <Boton variante="fantasma" className="min-h-11" onClick={mas_tarde} data-avisos-mas-tarde>
+                Más tarde
+              </Boton>
+            </div>
           </>
         )}
         {estado === 'instalar_ios' && (
-          <p className="mt-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900" data-avisos-instalar>
-            En iPhone primero instala la app: Compartir › «Agregar a pantalla de inicio». Ábrela desde ese ícono y aquí te saldrá «Permitir avisos».
-          </p>
+          <>
+            <p className="text-sm text-sky-900" data-avisos-instalar>
+              iPhone: Compartir › «Agregar a pantalla de inicio» y ábrela desde ese ícono.
+            </p>
+            <Boton variante="fantasma" className="mt-1.5 min-h-11 w-full" onClick={mas_tarde} data-avisos-mas-tarde>
+              Más tarde
+            </Boton>
+          </>
         )}
-        <Boton variante="fantasma" className="mt-1 min-h-11 w-full" onClick={mas_tarde} data-avisos-mas-tarde>
-          Más tarde
-        </Boton>
       </div>
     </div>
   )

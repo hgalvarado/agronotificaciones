@@ -43,3 +43,4 @@ select 'restos' as k,
        (select count(*) from iny_plan where turno_agl_id = 'TR-DEMO-1') as plan,
        (select count(*) from fert_operaciones where id::text like 'd3a00000-0000-4000-8000-%') as ops;
 -- demo capacidades: delete from fert_capacidad_estandar where material_id in ('8ad99410-1296-46b1-822d-46dd0f3a0b28','7fde9617-6cca-4555-9d47-553ad46864aa','3854ce2b-5ac8-42b2-b8fe-d0c53ebd9621');
+-- demo alertas: delete from alertas where clave like 'demo|%';

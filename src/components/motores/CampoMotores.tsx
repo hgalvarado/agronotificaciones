@@ -17,6 +17,7 @@ import { FiltroEstaciones } from '@/components/campo/FiltroEstaciones'
 import { useEstacionElegida } from '@/lib/campo/estacionElegida'
 import { RegistroServiceWorker } from '@/components/fertirriego/RegistroServiceWorker'
 import { conCustodiaLocal } from '@/lib/fertirriego/calculos'
+import { AvisoRechazos } from '@/components/campo/AvisoRechazos'
 import { EVENTO_GUARDADO_FALLIDO, type GuardadoFallido } from '@/lib/fertirriego/guardadoFondo'
 import { useCampo } from '@/lib/fertirriego/useCampo'
 import { EncabezadoEnvios } from '@/components/fertirriego/EncabezadoEnvios'
@@ -218,7 +219,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
   ] as [Pestana, string][]).filter(([id]) => pestanaPermitida('motores', id, acceso)) // sql/169: pestañas con permiso
   const pestana = pestanaValida(pestanaElegida, pestanas.map(([id]) => id))
   // sql/169: en modo «zona» se registra con el permiso de Motores, sin custodia
-  const modoRegistro = { porZona: acceso?.modo === 'zona', permitido: puedeRegistrar }
+  const modoRegistro = { porZona: acceso?.modo === 'zona', permitido: puedeRegistrar, permisos: { anular: p?.anular ?? false } }
   const COLUMNAS = ['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4', 'grid-cols-5']
 
   return (
@@ -236,6 +237,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
           {aviso}
         </div>
       )}
+      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} />
       {fallo && (
         <div role="alert" data-guardado-fallido className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-600/20">
           <p className="font-medium">No se guardó «{fallo.formulario}» ({fallo.estacion}, {fallo.hora}).</p>

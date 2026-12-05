@@ -12,6 +12,7 @@ import { Boton, Campo, Entrada } from '@/components/ui/Primitivos'
 import { hoyIso } from '@/lib/fechas/zona'
 import type { CorreccionVisible, LlamadaCorregir } from '@/lib/fertirriego/corregir'
 import { DetalleCorreccion, ProveedorCorreccion, type ContextoCorreccion } from './Correccion'
+import { useEsAdmin } from '@/lib/fertirriego/useEsAdmin'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
@@ -82,12 +83,13 @@ export function FormBitacora({
   const [corrigiendo, setCorrigiendo] = useState(false)
   const [fechaN, setFechaN] = useState(fecha)
   const [turnoN, setTurnoN] = useState(turno.id)
+  const esAdmin = useEsAdmin()
   const valorCorreccion = useMemo<ContextoCorreccion | null>(
     () =>
       corrigiendo && corregir
-        ? { tipo: 'bitacora', documentoId: null, extra: { original_turno_ciclo_id: turno.id, original_fecha: fecha }, enviar: corregir }
+        ? { tipo: 'bitacora', documentoId: null, extra: { original_turno_ciclo_id: turno.id, original_fecha: fecha }, motivoOpcional: esAdmin, enviar: corregir }
         : null,
-    [corrigiendo, corregir, turno.id, fecha]
+    [corrigiendo, corregir, turno.id, fecha, esAdmin]
   )
 
   return (

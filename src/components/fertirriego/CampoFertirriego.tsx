@@ -8,6 +8,7 @@
  * Relevos (cambio de jornada con código) · Traslados (entre estaciones) · Envíos (pendientes, rechazados, observaciones).
  */
 
+import { AvisoRechazos } from '@/components/campo/AvisoRechazos'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
 import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
@@ -334,6 +335,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
           </div>
         </div>
       )}
+      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} />
       {fallos.map((f) => (
         <div key={f.id} role="alert" data-guardado-fallido className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-300">
           <p className="font-bold">No se pudo guardar «{f.formulario}» ({f.estacion}, {f.hora}).</p>

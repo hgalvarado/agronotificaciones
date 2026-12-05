@@ -34,13 +34,15 @@ export function esCorregible(documentoTipo: string): boolean {
   return documentoTipo === 'aplicacion' || documentoTipo === 'recepcion' || documentoTipo === 'conteo'
 }
 
-export const MOTIVO_MINIMO = 3
+export const MOTIVO_MINIMO = 10
+/** El administrador puede escribir un motivo corto (o ninguno). */
+export const MOTIVO_MINIMO_ADMIN = 3
 export const MOTIVO_MAXIMO = 500
 
 /** null si el motivo sirve; si no, el aviso. */
-export function validarMotivo(motivo: string): string | null {
+export function validarMotivo(motivo: string, minimo: number = MOTIVO_MINIMO): string | null {
   const m = motivo.trim()
-  if (m.length < MOTIVO_MINIMO) return 'Escribe el motivo de la corrección.'
+  if (m.length < minimo) return `Escribe el motivo de la corrección (mínimo ${minimo} letras).`
   if (m.length > MOTIVO_MAXIMO) return `El motivo es muy largo (máximo ${MOTIVO_MAXIMO} letras).`
   return null
 }
@@ -273,7 +275,7 @@ export function armarCorreccion(
   ops: Pick<Operacion, 'id' | 'tipo' | 'datos' | 'ubicacion'>[],
   p: { tipo: TipoCorregible; documentoId: string | null; motivo: string; fijos?: Record<string, unknown>; extra?: Record<string, unknown>; motivoOpcional?: boolean }
 ): LlamadaCorregir | string {
-  const m = p.motivoOpcional && !p.motivo.trim() ? null : validarMotivo(p.motivo)
+  const m = p.motivoOpcional ? (p.motivo.trim() ? validarMotivo(p.motivo, MOTIVO_MINIMO_ADMIN) : null) : validarMotivo(p.motivo)
   if (m) return m
   const tipoOp = p.tipo
   const principal = ops.filter((o) => o.tipo === tipoOp)

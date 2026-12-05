@@ -2,6 +2,7 @@
 -- Uso: psql <desarrollo> -At -v ON_ERROR_STOP=1 -f pruebas/sql/180_realinear_recepcion.sql   (esperado: «OK» al final)
 begin;
 select set_config('request.jwt.claim.sub', (select pr.perfil_id::text from seguridad.perfiles_roles pr join roles r on r.id = pr.rol_id where r.acceso_total limit 1), true);
+select set_config('fert.corregir','cdc7f282-c3ba-4a7d-8da7-5d7b6381eabe', true);
 create temp table tt as
   select t.id as tanque, r.fecha
     from mot_tanques t

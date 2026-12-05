@@ -286,7 +286,12 @@ export function saldoTanqueLocal(tanqueId: string, estado: EstadoMotores, pendie
   let saldo = base
   const activas = pendientes.filter((o) => o.estado_local === 'PENDIENTE')
   for (const op of activas) {
-    if (op.tipo === 'diesel_recibir' && tanqueDeRecepcion(estado, op.datos) === tanqueId) saldo += num(op.datos.galones)
+    if (op.tipo === 'diesel_recibir' && tanqueDeRecepcion(estado, op.datos) === tanqueId) {
+      // sql/180: una recepción de un día ANTERIOR al último registro ya está en el visor: la base realinea y el saldo no sube
+      const dia = diaLocal(String(op.datos.fecha_hora ?? ''))
+      const ultimo = estado.registros.reduce((u, r) => (r.tanque_id === tanqueId && !r.anulado_at && r.fecha > u ? r.fecha : u), '')
+      if (!(ultimo && dia < ultimo)) saldo += num(op.datos.galones)
+    }
     // sql/155: lo devuelto a bodega sale del tanque
     if (op.tipo === 'diesel_devolver' && op.datos.tanque_id === tanqueId) saldo -= num(op.datos.galones)
   }

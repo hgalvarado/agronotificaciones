@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Modal } from '@/components/ui/Modal'
 import { Alerta, AreaTexto, Boton, Campo } from '@/components/ui/Primitivos'
-import { armarCorreccion, validarMotivo } from '@/lib/fertirriego/corregir'
+import { armarCorreccion, MOTIVO_MINIMO_ADMIN, validarMotivo } from '@/lib/fertirriego/corregir'
 import { useCorreccion, type ContextoCorreccion } from './Correccion'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { obtenerUbicacion, type ResultadoUbicacion } from '@/lib/fertirriego/ubicacion'
@@ -136,7 +136,7 @@ export function MarcoRegistro({
     : permisoHistorico
     ? { si: true, porOtro: false, motivo: null }
     : sinCustodia
-    ? estacion.permisos[permiso]
+    ? (modoAcceso.permisos?.[permiso] ?? estacion.permisos[permiso])
       ? { si: true, porOtro: false, motivo: null }
       : { si: false, porOtro: false, motivo: `Tu rol no tiene «${NOMBRE_PERMISO[permiso]}» en esta estación.` }
     : puedeRegistrar(estacion, yo, modoAcceso)
@@ -219,7 +219,7 @@ export function MarcoRegistro({
   /** sql/170: arma el registro corregido y lo manda EN LÍNEA (una sola transacción en la base). */
   async function corregir(c: ContextoCorreccion) {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return setError('Necesitas señal para corregir.')
-    const sinMotivo = c.motivoOpcional && !motivoCorreccion.trim() ? null : validarMotivo(motivoCorreccion)
+    const sinMotivo = c.motivoOpcional ? (motivoCorreccion.trim() ? validarMotivo(motivoCorreccion, MOTIVO_MINIMO_ADMIN) : null) : validarMotivo(motivoCorreccion)
     if (sinMotivo) return setError(sinMotivo)
     setGuardando(true)
     try {
@@ -262,7 +262,7 @@ export function MarcoRegistro({
     <Modal
       abierto
       onCerrar={onCerrar}
-      titulo={`${correccion ? 'Corregir · ' : ''}${titulo} · ${estacion.nombre}`}
+      titulo={`${correccion ? 'Corregir · ' : ''}${titulo}${titulo.includes(estacion.nombre) ? '' : ` · ${estacion.nombre}`}`}
       pie={
         soloLectura ? (
           <Boton className="w-full" onClick={onCerrar} data-listo-detalle>
@@ -307,7 +307,7 @@ export function MarcoRegistro({
         {correccion && (
           <div className="flex flex-col gap-2" data-correccion>
             <Alerta tono="azul">Se anula el original y se guarda este. Necesita señal.</Alerta>
-            <Campo etiqueta="Motivo de la corrección" requerido>
+            <Campo etiqueta={correccion?.motivoOpcional ? "Motivo de la corrección (opcional)" : "Motivo de la corrección"} requerido={!correccion?.motivoOpcional}>
               <AreaTexto
                 value={motivoCorreccion}
                 onChange={(e) => setMotivoCorreccion(e.target.value)}

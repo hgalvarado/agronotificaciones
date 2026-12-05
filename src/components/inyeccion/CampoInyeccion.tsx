@@ -9,6 +9,7 @@
  * El estado de la conexión y los envíos están en el encabezado de toda la app.
  */
 
+import { AvisoRechazos } from '@/components/campo/AvisoRechazos'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
 import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
@@ -220,6 +221,7 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
           {aviso}
         </div>
       )}
+      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} />
       {fallo && (
         <div role="alert" data-guardado-fallido className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-100">
           <p className="font-bold">No se pudo guardar «{fallo.formulario}» ({fallo.estacion}, {fallo.hora}).</p>

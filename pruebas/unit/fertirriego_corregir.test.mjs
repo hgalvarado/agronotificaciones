@@ -65,7 +65,9 @@ test('antes → después con nombres; sin estacion_id; solo lo que cambió', () 
 test('motivo: obligatorio y con tope', () => {
   assert.ok(c.validarMotivo('  '))
   assert.ok(c.validarMotivo('ab'))
-  assert.equal(c.validarMotivo('Dosis mal'), null)
+  assert.ok(c.validarMotivo('Dosis mal'))   // menos de 10 letras
+  assert.equal(c.validarMotivo('Dosis mal escrita'), null)
+  assert.equal(c.validarMotivo('Dosis', 3), null)   // el administrador puede escribir uno corto
   assert.ok(c.validarMotivo('x'.repeat(501)))
 })
 
@@ -99,13 +101,13 @@ test('lo que el formulario no tiene se conserva (fijos)', () => {
 
 test('la llamada: toma la operación del tipo, pone fijos y ubicación; rechaza extras', () => {
   const op = { id: 'NUEVO', tipo: 'aplicacion', datos: { fecha: 'F', comentario: 'del form' }, ubicacion: { lat: 1, lon: 2 } }
-  const l = c.armarCorreccion([op], { tipo: 'aplicacion', documentoId: 'ORIG', motivo: ' Dosis ', fijos: { comentario: 'original' } })
-  assert.deepEqual(l, { p_tipo: 'aplicacion', p_documento: 'ORIG', p_datos: { fecha: 'F', comentario: 'original', _ubicacion: { lat: 1, lon: 2 } }, p_motivo: 'Dosis', p_id: 'NUEVO' })
+  const l = c.armarCorreccion([op], { tipo: 'aplicacion', documentoId: 'ORIG', motivo: ' Dosis mal escrita ', fijos: { comentario: 'original' } })
+  assert.deepEqual(l, { p_tipo: 'aplicacion', p_documento: 'ORIG', p_datos: { fecha: 'F', comentario: 'original', _ubicacion: { lat: 1, lon: 2 } }, p_motivo: 'Dosis mal escrita', p_id: 'NUEVO' })
   assert.equal(typeof c.armarCorreccion([op], { tipo: 'aplicacion', documentoId: 'ORIG', motivo: '' }), 'string')
-  assert.equal(typeof c.armarCorreccion([op, { id: 'P', tipo: 'producto', datos: {} }], { tipo: 'aplicacion', documentoId: 'ORIG', motivo: 'Dosis' }), 'string')
-  assert.equal(typeof c.armarCorreccion([], { tipo: 'conteo', documentoId: 'ORIG', motivo: 'Dosis' }), 'string')
+  assert.equal(typeof c.armarCorreccion([op, { id: 'P', tipo: 'producto', datos: {} }], { tipo: 'aplicacion', documentoId: 'ORIG', motivo: 'Dosis mal escrita' }), 'string')
+  assert.equal(typeof c.armarCorreccion([], { tipo: 'conteo', documentoId: 'ORIG', motivo: 'Dosis mal escrita' }), 'string')
   const h = c.armarCorreccion([{ id: 'B', tipo: 'bitacora', datos: { fecha: 'F' }, ubicacion: null }],
-    { tipo: 'bitacora', documentoId: null, motivo: 'Día', extra: { original_turno_ciclo_id: 'T', original_fecha: 'G' } })
+    { tipo: 'bitacora', documentoId: null, motivo: 'Día mal puesto', extra: { original_turno_ciclo_id: 'T', original_fecha: 'G' } })
   assert.deepEqual(h.p_datos, { fecha: 'F', original_turno_ciclo_id: 'T', original_fecha: 'G' })
 })
 

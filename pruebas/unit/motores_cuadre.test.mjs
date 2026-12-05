@@ -21,11 +21,13 @@ test('fecha anterior al último registro → aviso FECHA_ANTERIOR_AL_VISOR (caso
   const r = resumenRecepcion({ ...base, fecha: '2026-08-17' })
   assert.deepEqual(r.avisos.map((x) => x.codigo), ['FECHA_ANTERIOR_AL_VISOR'])
   assert.match(r.avisos[0].texto, /seguir en 43/)
+  assert.ok(r.avisos[0].texto.includes('09/09/2026'))
   assert.equal(r.despues, 43)   // no se contradice con el aviso: la base realinea y el saldo no sube
 })
 
-test('el mismo día del último registro también avisa', () => {
-  assert.equal(resumenRecepcion({ ...base, fecha: '2026-09-09' }).avisos[0].codigo, 'FECHA_ANTERIOR_AL_VISOR')
+test('el mismo día del último registro SÍ suma (sql/186); un día anterior avisa', () => {
+  assert.equal(resumenRecepcion({ ...base, fecha: '2026-09-09' }).despues, 143)
+  assert.equal(resumenRecepcion({ ...base, fecha: '2026-09-08' }).avisos[0].codigo, 'FECHA_ANTERIOR_AL_VISOR')
 })
 
 test('supera la capacidad del tanque', () => {

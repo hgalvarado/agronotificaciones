@@ -122,7 +122,7 @@ export function EditorLineas({
                 type="button"
                 aria-label="Quitar producto"
                 onClick={() => onCambiar(lineas.filter((x) => x.clave !== l.clave))}
-                className="mt-1 rounded-lg p-2 text-slate-400 hover:bg-slate-50 hover:text-red-600"
+                className="mt-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-50 hover:text-red-600"
               >
                 <IconTrash className="h-4 w-4" />
               </button>
@@ -162,7 +162,7 @@ export function EditorLineas({
         type="button"
         data-agregar-linea
         onClick={() => onCambiar([...lineas, { clave: nuevoId(), material_id: '', cantidad: '' }])}
-        className="inline-flex w-fit items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50"
+        className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50"
       >
         <IconPlus className="h-4 w-4" />
         Agregar producto

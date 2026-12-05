@@ -29,6 +29,8 @@ export type ResultadoSincronizacion = {
   estado: EstadoCampo | null
   sinRed: boolean
   error: string | null
+  /** Los que la base rechazó en ESTA sincronización (la persona debe verlo, no solo «1 con error»). */
+  nuevosRechazos: { id: string; resumen: string; mensaje: string }[]
 }
 
 type Respuesta = { id: string; estado: string; mensaje: string | null; observaciones: string[] | null }
@@ -69,7 +71,7 @@ async function sincronizarUnaVez(
   alEstado?: (e: EstadoCampo) => void | Promise<void>,
   modulo?: ModuloLiviano
 ): Promise<ResultadoSincronizacion> {
-  const r: ResultadoSincronizacion = { enviados: 0, rechazados: 0, estado: null, sinRed: false, error: null }
+  const r: ResultadoSincronizacion = { enviados: 0, rechazados: 0, estado: null, sinRed: false, error: null, nuevosRechazos: [] }
   // 165: se baja lo liviano solo si todo lo enviado es de lo que el liviano deja al día
   let liviano = Boolean(modulo)
 
@@ -108,8 +110,10 @@ async function sincronizarUnaVez(
         mensaje: mensajeComprensible(o, x.mensaje),
         observaciones,
       })
-      if (rechazado) r.rechazados++
-      else r.enviados++
+      if (rechazado) {
+        r.rechazados++
+        if (o.estado_local !== 'RECHAZADO') r.nuevosRechazos.push({ id: o.id, resumen: o.resumen, mensaje: mensajeComprensible(o, x.mensaje) ?? 'La base no aceptó este registro.' })
+      } else r.enviados++
     }
   }
 
@@ -206,7 +210,7 @@ export function sincronizar(
       .catch((e: unknown) => {
         const mensaje = e instanceof Error ? e.message : String(e)
         if (!esFallaDeRed(mensaje)) registrarFallaSync(e, { fase: 'inesperado' })
-        return { enviados: 0, rechazados: 0, estado: null, sinRed: esFallaDeRed(mensaje), error: esFallaDeRed(mensaje) ? null : mensaje }
+        return { enviados: 0, rechazados: 0, estado: null, sinRed: esFallaDeRed(mensaje), error: esFallaDeRed(mensaje) ? null : mensaje, nuevosRechazos: [] }
       })
       .finally(() => {
         enCurso = null
