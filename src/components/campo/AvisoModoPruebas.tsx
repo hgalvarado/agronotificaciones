@@ -2,10 +2,15 @@
 
 /**
  * Aviso «MODO PRUEBA» de las pantallas de Campo (Fertirriego, Inyección y Motores; migraciones 98 y 145).
- * Las estaciones de prueba las crea el modo de pruebas con el prefijo «PRUEBA · »; una sola regla para las tres pantallas.
+ * Una estación es de prueba por la columna `prueba_de` (sql/98), que llega como `es_prueba` (sql/191): la MISMA fuente que usa la base.
+ * Solo si el dato guardado en el teléfono es anterior a la 191 (no trae `es_prueba`) se mira el prefijo «PRUEBA · » del nombre.
  */
-export function AvisoModoPruebas({ estacionNombre }: { estacionNombre: string }) {
-  if (!estacionNombre.startsWith('PRUEBA · ')) return null
+export function esEstacionPrueba(e: { nombre: string; es_prueba?: boolean }): boolean {
+  return e.es_prueba ?? e.nombre.startsWith('PRUEBA · ')
+}
+
+export function AvisoModoPruebas({ estacion }: { estacion: { nombre: string; es_prueba?: boolean } | null | undefined }) {
+  if (!estacion || !esEstacionPrueba(estacion)) return null
   return (
     <div
       className="rounded-xl bg-amber-100 px-3 py-2 text-sm font-bold text-amber-900 ring-1 ring-inset ring-amber-300"

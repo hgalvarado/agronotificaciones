@@ -325,7 +325,7 @@ export function AppShell({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Encabezado móvil */}
         <header ref={medirEncabezado} className="no-imprimir sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/85 px-4 py-3 backdrop-blur-md lg:hidden">
-          <Link href="/" className="flex min-w-0 items-center gap-2.5" aria-label="Ir al inicio">
+          <Link href="/" className="flex min-h-11 min-w-0 items-center gap-2.5" aria-label="Ir al inicio">
             <Logo tamano={32} className="rounded-lg" />
             <div className="min-w-0">
               <p className="break-words text-sm font-bold leading-tight text-slate-900">{nombre}</p>

@@ -9,15 +9,21 @@
  *   useResaltarDestino(alerta, { listo, ids })        // desplaza y resalta el elemento [data-destino~="<id>"]
  *   <AvisoDestinoPerdido alerta={alerta} />           // «Ese registro ya no existe» + botón al listado
  *
+ * El destino se lee de la URL VIVA (useSearchParams): si ya estás en la pantalla y llega otro enlace, se aplica de nuevo
+ * (cada enlace distinto = un destino nuevo; `clave` lo identifica).
+ *
  * Con freno: reintenta hasta 12 veces cada 300 ms (esperando a que pinte la lista) y termina. Al aplicarse limpia
  * los parámetros de la barra de direcciones para que recargar no repita el salto.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { hayDestino, leerDestino, type DestinoLeido } from './destinos'
 
 export type EstadoDestino = {
   destino: DestinoLeido
+  /** Identifica el enlace actual (cambia con cada enlace distinto). */
+  clave: string
   activo: boolean
   perdido: boolean
   /** Marca el enlace como atendido (limpia la URL). */
@@ -26,21 +32,25 @@ export type EstadoDestino = {
 }
 
 export function useDestinoAlerta(): EstadoDestino {
-  const [destino] = useState<DestinoLeido>(() => (typeof window === 'undefined' ? {} : leerDestino(window.location.search)))
-  const [activo, setActivo] = useState(() => hayDestino(destino))
+  const params = useSearchParams()
+  const clave = params.toString()
+  const destino = useMemo<DestinoLeido>(() => leerDestino(clave), [clave])
+  const activo = hayDestino(destino)
   const [perdido, setPerdido] = useState(false)
 
-  const terminar = useCallback((noEncontrado = false) => {
-    setActivo(false)
-    if (noEncontrado) setPerdido(true)
-    try {
-      window.history.replaceState(null, '', window.location.pathname)
-    } catch {
-      /* sin historial: no pasa nada */
-    }
-  }, [])
+  const terminar = useCallback(
+    (noEncontrado = false) => {
+      try {
+        window.history.replaceState(null, '', window.location.pathname)
+      } catch {
+        /* sin historial: no pasa nada */
+      }
+      if (noEncontrado) setPerdido(true)
+    },
+    []
+  )
   const descartar = useCallback(() => setPerdido(false), [])
-  return { destino, activo, perdido, terminar, descartar }
+  return { destino, clave, activo, perdido, terminar, descartar }
 }
 
 const INTENTOS = 12
@@ -51,16 +61,20 @@ const ESPERA_MS = 300
  * `ids` (en orden de prioridad), lo desplaza al centro y lo resalta ~3 s. Si no aparece, marca «perdido».
  */
 export function useResaltarDestino(alerta: EstadoDestino, opciones: { listo: boolean; ids: (string | undefined)[]; permitirPerdido?: boolean }) {
-  const { activo, terminar } = alerta
+  const { activo, terminar, clave: claveEnlace } = alerta
   const { listo, ids, permitirPerdido = true } = opciones
   const clave = ids.filter(Boolean).join('|')
-  const hecho = useRef(false)
+  const hecho = useRef<string | null>(null) // clave del enlace ya resuelto
 
   useEffect(() => {
-    if (!activo || !listo || hecho.current) return
+    if (!activo) {
+      hecho.current = null
+      return
+    }
+    if (!listo || hecho.current === claveEnlace) return
     const lista = clave ? clave.split('|') : []
     if (lista.length === 0) {
-      hecho.current = true
+      hecho.current = claveEnlace
       const t = setTimeout(() => terminar(false), 0) // solo era abrir la pestaña/estación: ya está
       return () => clearTimeout(t)
     }
@@ -70,7 +84,7 @@ export function useResaltarDestino(alerta: EstadoDestino, opciones: { listo: boo
       for (const valor of lista) {
         const el = document.querySelector<HTMLElement>(`[data-destino~="${CSS.escape(valor)}"]`)
         if (el) {
-          hecho.current = true
+          hecho.current = claveEnlace
           el.scrollIntoView({ block: 'center', behavior: 'smooth' })
           el.classList.add('destino-resaltado')
           setTimeout(() => el.classList.remove('destino-resaltado'), 3500)
@@ -79,7 +93,7 @@ export function useResaltarDestino(alerta: EstadoDestino, opciones: { listo: boo
         }
       }
       if (++intento >= INTENTOS) {
-        hecho.current = true
+        hecho.current = claveEnlace
         terminar(permitirPerdido)
         return
       }
@@ -87,7 +101,7 @@ export function useResaltarDestino(alerta: EstadoDestino, opciones: { listo: boo
     }
     id = setTimeout(probar, 50)
     return () => clearTimeout(id)
-  }, [activo, listo, clave, terminar, permitirPerdido])
+  }, [activo, listo, clave, claveEnlace, terminar, permitirPerdido])
 }
 
 /** Aviso corto cuando el registro de la alerta ya no está (se eliminó, se archivó o es de otra estación). */
@@ -127,20 +141,25 @@ export function useAplicarDestino(o: {
   alListo: () => void
 }) {
   const { alerta, hayEstado, estaciones, pestanasValidas, pestanaPorDefecto, setEstacionId, setPestana, alListo } = o
-  const { activo, terminar, destino } = alerta
-  const aplicada = useRef(false)
+  const { activo, terminar, destino, clave: claveEnlace, descartar } = alerta
+  const aplicada = useRef<string | null>(null)
   const hayEstacion = Boolean(destino.estacion && estaciones.some((e) => e.id === destino.estacion))
   const validas = pestanasValidas.join('|')
   // bucle-ok: corre una sola vez (aplicada); los setters son de useState
   useEffect(() => {
-    if (!activo || aplicada.current || !hayEstado) return
-    aplicada.current = true
+    if (!activo) {
+      aplicada.current = null
+      return
+    }
+    if (aplicada.current === claveEnlace || !hayEstado) return
+    aplicada.current = claveEnlace
     setTimeout(() => {
+      descartar()
       if (destino.estacion && !hayEstacion) return terminar(true)
       if (destino.estacion) setEstacionId(destino.estacion)
       const p = validas.split('|').find((v) => v === destino.pestana) ?? pestanaPorDefecto(destino)
       if (p) setPestana(p)
       alListo()
     }, 0)
-  }, [activo, hayEstado, hayEstacion, destino, validas, terminar, pestanaPorDefecto, setEstacionId, setPestana, alListo])
+  }, [activo, hayEstado, hayEstacion, destino, claveEnlace, descartar, validas, terminar, pestanaPorDefecto, setEstacionId, setPestana, alListo])
 }

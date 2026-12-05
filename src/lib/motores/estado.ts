@@ -124,6 +124,21 @@ export type DevolucionMotor = {
   lon: number | null
 }
 
+/**
+ * sql/191: ajuste del tanque contra el visor (asiento AJUSTE_VISOR vigente). `quien` ausente = lo hizo el sistema solo.
+ * `cantidad` con signo: negativo = el tanque bajó para igualar al visor.
+ */
+export type AjusteTanque = {
+  id: number
+  tanque_id: string
+  estacion_id: string
+  cantidad: number
+  fecha_hora: string
+  origen: 'MANUAL' | 'AUTO' | 'REGISTRO' | 'CAMBIO_TANQUE' | 'OTRO'
+  quien: string | null
+  registrado_por: string | null
+}
+
 export type MantenimientoMotor = {
   id: string
   equipo_id: string
@@ -220,6 +235,8 @@ export type EstadoMotores = {
   asignaciones: AsignacionMotor[]
   /** sql/155 (opcional: sin la 155 o con datos viejos no viene). */
   devoluciones?: DevolucionMotor[]
+  /** sql/191 (opcional: sin la 191 no viene). */
+  ajustes?: AjusteTanque[]
   /** sql/147 (todo opcional: un teléfono con datos viejos no los trae). */
   ayuda?: AyudaMotor[]
   senales?: SenalRegistro[]
@@ -400,6 +417,7 @@ export function normalizarEstado(e: EstadoMotores): EstadoMotores {
     devoluciones: (e.devoluciones ?? []).map((x) =>
       conNulos(x, ['chofer_id', 'vehiculo_id', 'chofer', 'vehiculo', 'vehiculo_tipo', 'saldo_antes', 'saldo_despues', 'registrado_por', 'registrado_por_nombre', 'anulado_at', 'anulado_por_nombre', 'motivo_anulacion', 'lat', 'lon'])
     ),
+    ajustes: (e.ajustes ?? []).map((x) => conNulos(x, ['quien', 'registrado_por'])),
     ayuda: e.ayuda ?? [],
     senales: e.senales ?? [],
     tanques: (e.tanques ?? []).map((t) => conNulos(t, ['zona_id', 'estacion_id', 'capacidad_gal', 'motor_equipo_id'])),
@@ -442,6 +460,27 @@ export function tanquesDeEstacion(estado: EstadoMotores, estacionId: string): Ta
 /** Tanques de la estación libres (sin motor, o ya conectados a ESTE motor): los que se pueden elegir al recibir o mover un motor. */
 export function tanquesLibres(estado: EstadoMotores, estacionId: string, equipoId: string): TanqueFijo[] {
   return tanquesDeEstacion(estado, estacionId).filter((t) => !t.motor_equipo_id || t.motor_equipo_id === equipoId)
+}
+
+/** Qué decir de un ajuste del tanque, en palabras simples (sin «visor/saldo» sueltos). */
+export function textoAjuste(a: Pick<AjusteTanque, 'origen' | 'cantidad'>): string {
+  switch (a.origen) {
+    case 'MANUAL':
+      return 'Se alineó el tanque con el visor.'
+    case 'AUTO':
+      return 'El tanque se igualó al visor.'
+    case 'REGISTRO':
+      return 'Ajuste por el visor del registro del día.'
+    case 'CAMBIO_TANQUE':
+      return 'Ajuste al cambiar el tanque de motor.'
+    default:
+      return 'Ajuste del tanque.'
+  }
+}
+
+/** Nombre de quien hizo el ajuste: la persona o «Sistema». */
+export function quienAjuste(a: Pick<AjusteTanque, 'quien'>): string {
+  return a.quien?.trim() || 'Sistema'
 }
 
 /** Nombre de quien registró (los nombres bajan una sola vez en `personas`). */

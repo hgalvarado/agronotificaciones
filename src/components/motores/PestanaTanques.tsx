@@ -8,9 +8,9 @@
 
 import { Boton } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
-import { formatearFechaHora } from '@/lib/estados'
+import { formatearFechaHoraCorta } from '@/lib/estados'
 import { cantidad } from '@/lib/fertirriego/calculos'
-import { nombreQuien, type EstadoMotores, type TanqueFijo } from '@/lib/motores/estado'
+import { nombreQuien, quienAjuste, textoAjuste, type EstadoMotores, type TanqueFijo } from '@/lib/motores/estado'
 import { semaforoTanque } from '@/lib/motores/senales'
 import { FilaToque } from './ElementosMotor'
 import { MedidorTanque } from './MedidorTanque'
@@ -111,7 +111,17 @@ export function DetalleTanque({
   onCerrar: () => void
 }) {
   const sem = semaforoTanque(saldo, tanque.capacidad_gal)
-  const recientes = estado.recepciones.filter((r) => r.tanque_id === tanque.id && !r.anulado_at).slice(0, 5)
+  // Últimas entradas: recepciones y ajustes contra el visor, lo más nuevo primero (dd/mm/aaaa hh:mm, Honduras)
+  const recientes = [
+    ...estado.recepciones
+      .filter((r) => r.tanque_id === tanque.id && !r.anulado_at)
+      .map((r) => ({ id: `r${r.id}`, ts: r.fecha_hora, linea: `+${cantidad(r.galones)} gal`, quien: nombreQuien(estado, r.registrado_por) ?? 'Sistema', nota: null as string | null })),
+    ...(estado.ajustes ?? [])
+      .filter((a) => a.tanque_id === tanque.id)
+      .map((a) => ({ id: `j${a.id}`, ts: a.fecha_hora, linea: `${a.cantidad > 0 ? '+' : '−'}${cantidad(Math.abs(a.cantidad))} gal`, quien: quienAjuste(a), nota: textoAjuste(a) as string | null })),
+  ]
+    .sort((x, y) => y.ts.localeCompare(x.ts))
+    .slice(0, 6)
   return (
     <Modal abierto titulo={`Tanque ${tanque.nombre}`} onCerrar={onCerrar}>
       <div className="flex flex-col gap-2" data-detalle-tanque={tanque.nombre}>
@@ -119,9 +129,9 @@ export function DetalleTanque({
         <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Últimas entradas</p>
         {recientes.length === 0 && <p className="text-sm text-slate-500">Sin entradas en 45 días.</p>}
         {recientes.map((r) => (
-          <p key={r.id} className="text-sm text-slate-700">
-            <strong className="tabular-nums text-slate-900">{cantidad(r.galones)} gal</strong> · {formatearFechaHora(r.fecha_hora)}
-            {nombreQuien(estado, r.registrado_por) ? ` · ${nombreQuien(estado, r.registrado_por)}` : ''}
+          <p key={r.id} className="text-sm text-slate-700" data-entrada-tanque={r.id}>
+            <strong className="tabular-nums text-slate-900">{r.linea}</strong> · {formatearFechaHoraCorta(r.ts)} · {r.quien}
+            {r.nota ? <span className="block text-xs text-slate-500">{r.nota}</span> : null}
           </p>
         ))}
         {puedeRecibir && (

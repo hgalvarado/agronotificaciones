@@ -52,6 +52,7 @@ function CajaNumero({ valor, onCambiar, dato, etiqueta, deshabilitado = false }:
   return (
     <input
       inputMode="decimal"
+      onFocus={(e) => e.currentTarget.select()}
       aria-label={etiqueta}
       value={valor}
       disabled={deshabilitado}
@@ -233,7 +234,7 @@ export function FormRegistroMotor({
       rapido
       avisoPie={avisoPie}
       permisoHistorico={esHistorico}
-      construir={async ({ ubicacion, enNombreDe }) => {
+      construir={async ({ ubicacion, enNombreDe, pausa }) => {
         if (!fecha) return 'Falta la fecha.'
         if (corregir && !motivoOpcional && contarLetras(motivo) < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
         if (esHistorico && fecha >= hoy) return 'Histórico: elige un día anterior a hoy.'
@@ -273,7 +274,7 @@ export function FormRegistroMotor({
               { texto: 'Gastado', valor: textoGalones(calc.gastado ?? r.gastado) },
             ],
             avisos: r.avisos,
-          })
+          }, pausa)
           if (!ok) return 'Revisa los datos y guarda cuando estén bien.'
         }
         // Corregir: el registro corregido se asienta a nombre de quien lo hizo originalmente (así no exige tener la estación a cargo)

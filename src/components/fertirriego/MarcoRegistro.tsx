@@ -40,7 +40,8 @@ const NOMBRE_PERMISO: Record<string, string> = {
   autorizar_traslado: 'Autorizar traslado',
 }
 
-export type ContextoRegistro = { ubicacion: Ubicacion | null; enNombreDe: string | null; ejecutor: string }
+/** `pausa(true)`: el formulario espera una respuesta de la persona (ventana «Revisa antes de guardar»): el botón no dice «Guardando…». */
+export type ContextoRegistro = { ubicacion: Ubicacion | null; enNombreDe: string | null; ejecutor: string; pausa?: (enPausa: boolean) => void }
 
 export function puedeRegistrar(
   estacion: Estacion,
@@ -183,7 +184,7 @@ export function MarcoRegistro({
       // Sin la estación a cargo, el registro va SIEMPRE «por otro» (aunque elija su propio nombre): así la base
       // aplica la regla de «Registrar por otro» y no la de custodia
       const enNombreDe = regla.porOtro ? porQuien : null
-      const contexto = { enNombreDe, ejecutor: enNombreDe ?? yo.id }
+      const contexto = { enNombreDe, ejecutor: enNombreDe ?? yo.id, pausa: (v: boolean) => setGuardando(!v) }
 
       if (!rapido) {
         const u = await ubicacionAhora()

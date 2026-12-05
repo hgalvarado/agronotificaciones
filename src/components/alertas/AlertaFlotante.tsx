@@ -12,6 +12,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { Alerta, AreaTexto, Boton } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
+import { AvisoFlotante, useAvisoFlotante } from '@/components/ui/AvisoFlotante'
 import { AlinearVisor } from '@/components/motores/AlinearVisor'
 import { useAvisosCambios } from '@/lib/datos/useAvisosCambios'
 import { haceCuanto, urlDeAlerta, type DestinoAlerta } from '@/lib/alertas/destinos'
@@ -38,6 +39,7 @@ export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; 
   const [error, setError] = useState<string | null>(null)
   const [alinear, setAlinear] = useState<string | null>(null)
   const [activo, setActivo] = useState(puedeVer)
+  const { aviso, mostrar } = useAvisoFlotante()
   const vistas = useRef<Set<string>>(new Set())
   const ultima = useRef(0)
 
@@ -67,7 +69,8 @@ export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; 
   useAvisosCambios({ tablas: ['alertas'], alCambiar: cargar, habilitado: activo, ultima: () => ultima.current })
 
   const actual = alertas[0] ?? null
-  if (!activo || !actual) return null
+  if (!activo) return null
+  if (!actual) return <AvisoFlotante aviso={aviso} />   // la alerta ya se atendió: queda solo el aviso «Listo»
   const tanqueId = actual.destino?.tanque_id ?? null
 
   async function atender() {
@@ -105,7 +108,7 @@ export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; 
       <Modal abierto={!minimizada && !alinear} titulo="Revisar urgente" onCerrar={() => setMinimizada(true)}>
         <div className="flex flex-col gap-3" data-alerta-flotante={actual.id}>
           <div className="rounded-xl bg-red-50 p-3 ring-1 ring-inset ring-red-600/20" role="alert">
-            <p className="text-base font-semibold text-red-900">{actual.titulo}</p>
+            <p className="text-base font-semibold text-red-900">{actual.titulo.replace(/^Revisar urgente:\s*/i, '')}</p>
             <p className="mt-1 text-sm text-red-900">{actual.cuerpo}</p>
             <p className="mt-1 text-xs text-red-800">
               {haceCuanto(actual.creada_at)}
@@ -154,7 +157,17 @@ export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; 
           )}
         </div>
       </Modal>
-      {alinear && <AlinearVisor tanqueId={alinear} onCerrar={() => setAlinear(null)} onAlineado={() => void cargar()} />}
+      {alinear && (
+        <AlinearVisor
+          tanqueId={alinear}
+          onCerrar={() => setAlinear(null)}
+          onAlineado={(a) => {
+            mostrar(a === 0 ? 'Ya cuadraba: no hubo nada que alinear.' : 'Listo: el tanque quedó igual al visor.')
+            void cargar()
+          }}
+        />
+      )}
+      <AvisoFlotante aviso={aviso} />
     </>
   )
 }

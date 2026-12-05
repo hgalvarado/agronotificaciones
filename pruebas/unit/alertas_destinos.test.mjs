@@ -65,3 +65,15 @@ test('armarPayload recorta y deja la clave como tag', () => {
   assert.equal(p.url, '/campo')
   assert.equal(p.tag, 'saldo|e|op')
 })
+
+// 2026-12-04 (falla 1 del QA): el destino se lee de la URL viva; cada enlace distinto debe dar un destino distinto
+test('el enlace de una alerta de descuadre se lee completo (estación, pestaña, tanque) y otro enlace da otro destino', () => {
+  const url1 = urlDeAlerta({ destino: { pantalla: 'motores', pestana: 'tanques', estacion_id: E, tanque_id: 'T1' } })
+  const url2 = urlDeAlerta({ destino: { pantalla: 'motores', pestana: 'tanques', estacion_id: 'otra', tanque_id: 'T2' } })
+  const d1 = leerDestino(url1.split('?')[1])
+  const d2 = leerDestino(url2.split('?')[1])
+  assert.deepEqual(d1, { pestana: 'tanques', estacion: E, tanque: 'T1', motor: undefined, registro: undefined, fecha: undefined })
+  assert.equal(d2.estacion, 'otra')
+  assert.notEqual(JSON.stringify(d1), JSON.stringify(d2))
+  assert.equal(hayDestino(leerDestino('')), false)   // al limpiar la URL el destino queda inactivo y un enlace igual puede volver a aplicarse
+})

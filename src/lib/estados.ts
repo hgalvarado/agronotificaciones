@@ -75,6 +75,18 @@ export function formatearFechaHora(iso: string) {
   })
 }
 
+/** dd/mm/aaaa hh:mm en hora de Honduras (UTC-6), 24 horas. */
+export function formatearFechaHoraCorta(iso: string): string {
+  const t = Date.parse(iso)
+  if (!Number.isFinite(t)) return iso
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('es-HN', { timeZone: ZONA, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(t))
+      .map((x) => [x.type, x.value])
+  )
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`
+}
+
 /** Ciclos de cultivo válidos. Lista cerrada: la base también la valida. */
 /**
  * Los dos estados del ticket, para los selectores.

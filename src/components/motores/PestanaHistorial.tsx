@@ -10,12 +10,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Boton, Insignia } from '@/components/ui/Primitivos'
 import { EliminarPorCompleto } from '@/components/fertirriego/EliminarPorCompleto'
-import { formatearFechaHora } from '@/lib/estados'
+import { formatearFechaHora, formatearFechaHoraCorta } from '@/lib/estados'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import { DESTINOS_DEVOLUCION } from '@/lib/fertirriego/devolucionBodega'
 import type { TipoEliminable } from '@/lib/fertirriego/eliminar'
 import type { Chofer, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
-import { diaLocal, nombreQuien, type EstadoMotores, type MotorEstacion, type RecepcionMotor, type RegistroMotor } from '@/lib/motores/estado'
+import { diaLocal, nombreQuien, quienAjuste, textoAjuste, type EstadoMotores, type MotorEstacion, type RecepcionMotor, type RegistroMotor } from '@/lib/motores/estado'
 import { filasDeHoja } from '@/lib/motores/hoja'
 import { resumirRegistros } from '@/lib/motores/resumenTemporada'
 import { descargarHoja } from '@/lib/motores/hojaArchivo'
@@ -262,6 +262,41 @@ export function PestanaHistorial({
                   </Boton>
                 </div>
               )}
+            </div>
+          </FilaToque>
+        ),
+      })
+    }
+    // sql/191: ajustes del tanque contra el visor (dinero: cada ajuste se ve, con quién y por qué)
+    for (const x of estado.ajustes ?? []) {
+      if (x.estacion_id !== estacion.id) continue
+      const clave = `j${x.id}`
+      const signo = `${x.cantidad > 0 ? '+' : '−'}${cantidad(Math.abs(x.cantidad))} gal`
+      lista.push({
+        clave,
+        dia: diaLocal(x.fecha_hora),
+        ts: x.fecha_hora,
+        motorId: null,
+        tanqueId: x.tanque_id,
+        conAlerta: false,
+        fila: (
+          <FilaToque
+            key={clave}
+            atributos={{ 'data-ajuste-tanque': String(x.id), 'data-destino': clave }}
+            nivel="info"
+            titulo={`Ajuste del tanque ${tanqueNombre.get(x.tanque_id) ?? ''} · ${signo}`.replace('  ', ' ')}
+            linea2={`${textoAjuste(x)} · ${quienAjuste(x)}`}
+            onToque={() => alternar(clave)}
+            abierta={abierta === clave}
+          >
+            <div className="mx-3 mb-2 mt-1 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200" data-detalle-ajuste-tanque>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
+                <DatoHoja etiqueta="Cantidad" valor={signo} />
+                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHoraCorta(x.fecha_hora)} />
+                <DatoHoja etiqueta="Tanque" valor={tanqueNombre.get(x.tanque_id) ?? null} />
+                <DatoHoja etiqueta="Quién" valor={quienAjuste(x)} />
+                <DatoHoja etiqueta="Qué pasó" valor={textoAjuste(x)} ancho />
+              </dl>
             </div>
           </FilaToque>
         ),

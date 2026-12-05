@@ -8,7 +8,7 @@
  * TANQUES, no a la bodega. El consumo, el rendimiento y los reportes largos son de AGL.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
@@ -16,14 +16,15 @@ import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
 import { FiltroEstaciones } from '@/components/campo/FiltroEstaciones'
 import { useEstacionElegida } from '@/lib/campo/estacionElegida'
 import { RegistroServiceWorker } from '@/components/fertirriego/RegistroServiceWorker'
-import { cantidad, conCustodiaLocal } from '@/lib/fertirriego/calculos'
+import { conCustodiaLocal } from '@/lib/fertirriego/calculos'
 import { AvisoRechazos } from '@/components/campo/AvisoRechazos'
 import { EVENTO_GUARDADO_FALLIDO, type GuardadoFallido } from '@/lib/fertirriego/guardadoFondo'
 import { useCampo } from '@/lib/fertirriego/useCampo'
 import { EncabezadoEnvios } from '@/components/fertirriego/EncabezadoEnvios'
 import type { Operacion } from '@/lib/fertirriego/tipos'
 import { hoyIso } from '@/lib/fechas/zona'
-import { AvisoDestinoPerdido, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
+import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
+import type { DestinoLeido } from '@/lib/alertas/destinos'
 import { motoresDeEstacion, motoresParaRecibir, reemplazosDeEstacion, saldoTanqueLocal, tanquesDeEstacion, type MotorEstacion } from '@/lib/motores/estado'
 import { queTocaAhora } from '@/lib/motores/senales'
 import { useMotores } from '@/lib/motores/useMotores'
@@ -80,7 +81,6 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
   // Enlace profundo de una alerta (?pestana=&estacion=&tanque=&motor=&registro=&fecha=): manda sobre la preferencia
   const alerta = useDestinoAlerta()
   const dest = alerta.destino
-  const destinoEstacion = dest.estacion
 
 
   const estaciones = estado?.estaciones ?? []
@@ -190,24 +190,15 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
     guardado(tipo && (equipoId || tipo === 'recibir' || tipo === 'devolver') ? 'Corrige y guarda. Luego quita el rechazado en «Envíos».' : 'Haz el registro de nuevo. Luego quita el rechazado en «Envíos».')
   }
 
-  // Aplica el enlace profundo una sola vez cuando ya hay datos: estación, pestaña y (en useResaltarDestino) el elemento.
-  const alertaAplicada = useRef(false)
-  const { activo: alertaActiva, terminar: terminarAlerta } = alerta
-  const hayEstado = Boolean(estado)
-  const hayEstacionDestino = Boolean(destinoEstacion && estaciones.some((e) => e.id === destinoEstacion))
-  useEffect(() => {
-    if (!alertaActiva || alertaAplicada.current || !hayEstado) return
-    alertaAplicada.current = true
-    setTimeout(() => {
-      if (destinoEstacion && !hayEstacionDestino) return terminarAlerta(true) // esa estación ya no es suya o no existe
-      if (destinoEstacion) setEstacionId(destinoEstacion)
-      const valida: Pestana[] = ['hoy', 'motores', 'historial', 'tanques', ...(puedeGeneral ? (['general'] as Pestana[]) : [])]
-      const pedida = valida.find((v) => v === dest.pestana)
-      const p = pedida ?? (dest.tanque ? 'tanques' : dest.motor ? 'motores' : dest.registro || dest.fecha ? 'historial' : null)
-      if (p) setPestana(p)
-      setPreparado(true)
-    }, 0) // fuera del cuerpo del efecto (regla set-state-in-effect); no se cancela: solo corre una vez
-  }, [alertaActiva, hayEstado, hayEstacionDestino, destinoEstacion, puedeGeneral, dest.pestana, dest.tanque, dest.motor, dest.registro, dest.fecha, terminarAlerta])
+  // Aplica cada enlace profundo (aunque la pantalla ya esté abierta): estación, pestaña y (en useResaltarDestino) el elemento.
+  const alListo = useCallback(() => setPreparado(true), [])
+  const ponerPestana = useCallback((p: string) => setPestana(p as Pestana), [])
+  const pestanaPorDefectoMot = useCallback(
+    (d: DestinoLeido) => (d.tanque ? 'tanques' : d.motor ? 'motores' : d.registro || d.fecha ? 'historial' : null),
+    []
+  )
+  const pestanasValidasMot = useMemo(() => ['hoy', 'motores', 'historial', 'tanques', ...(puedeGeneral ? ['general'] : [])], [puedeGeneral])
+  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones, pestanasValidas: pestanasValidasMot, pestanaPorDefecto: pestanaPorDefectoMot, setEstacionId, setPestana: ponerPestana, alListo })
   useResaltarDestino(alerta, { listo: preparado, ids: [dest.registro, dest.tanque, dest.motor, dest.fecha] })
 
   if (campo.cargando && !estado) return <ListaEsqueleto filas={4} />
@@ -258,7 +249,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
         <>
           <FiltroEstaciones estaciones={estaciones} valor={estacion.id} onCambiar={setEstacionId} zona={zona} onZona={elegirZona} />
           <AvisoDestinoPerdido alerta={alerta} />
-          <AvisoModoPruebas estacionNombre={estacion.nombre} />
+          <AvisoModoPruebas estacion={estacion} />
           <span hidden data-estacion={estacion.nombre} />
 
           <div role="tablist" aria-label="Motores" className={`grid gap-1 rounded-xl bg-slate-100 p-1 ${COLUMNAS[pestanas.length] ?? 'grid-cols-5'}`} data-pestanas-motores>
@@ -374,7 +365,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               tanqueId={alinearTanque}
               onCerrar={() => setAlinearTanque(null)}
               onAlineado={(a) => {
-                guardado(a === 0 ? 'Ya cuadraba.' : `Tanque alineado (${a > 0 ? '+' : ''}${cantidad(a)} gal).`)
+                guardado(a === 0 ? 'Ya cuadraba: no hubo nada que alinear.' : 'Listo: el tanque quedó igual al visor.')
                 mot.actualizar()
               }}
             />

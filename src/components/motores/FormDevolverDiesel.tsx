@@ -93,7 +93,7 @@ export function FormDevolverDiesel({
       onGuardado={onGuardado}
       borrador={borrador}
       rapido
-      construir={async ({ ubicacion, enNombreDe }) => {
+      construir={async ({ ubicacion, enNombreDe, pausa }) => {
         const fh = deEntradaLocal(fechaHora)
         if (!fh) return 'Indica la fecha y hora de la devolución.'
         if (Date.parse(fh) > Date.now() + 5 * 60_000) return 'La devolución no puede ser en el futuro.'
@@ -116,7 +116,7 @@ export function FormDevolverDiesel({
             titulo: `Devuelves ${textoGalones(g)} y tenías ${textoGalones(r.antes)}`,
             lineas: [{ texto: 'Tenías', valor: textoGalones(r.antes) }, { texto: 'Devuelves', valor: `− ${textoGalones(g)}` }, { texto: 'Quedarán', valor: textoGalones(r.despues) }],
             avisos: r.avisos,
-          })
+          }, pausa)
           if (!ok) return 'Revisa los datos y guarda cuando estén bien.'
         }
         const destinoNombre = DESTINOS_DEVOLUCION.find((d) => d.id === destino)?.nombre ?? destino
@@ -174,6 +174,7 @@ export function FormDevolverDiesel({
         <div className="flex items-center gap-2">
           <input
             inputMode="decimal"
+            onFocus={(e) => e.currentTarget.select()}
             value={galones}
             onChange={(e) => setGalones(e.target.value.replace(/[^\d.,]/g, ''))}
             placeholder="0"

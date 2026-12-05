@@ -31,7 +31,7 @@ import { useInyeccion } from '@/lib/inyeccion/useInyeccion'
 import { estacionPorDefecto, estacionesDeZona, marcoDeZona, planDeZona, zonaInicial, zonasDisponibles, type EstacionInyeccion } from '@/lib/inyeccion/zona'
 import { useZonaInyeccion } from '@/lib/inyeccion/zonaElegida'
 import { permisoHistoricoDe, useCampoExtras } from '@/lib/campo/useCampoExtras'
-import { AvisoModoPruebas } from '@/components/campo/AvisoModoPruebas'
+import { AvisoModoPruebas, esEstacionPrueba } from '@/components/campo/AvisoModoPruebas'
 import { FichaProducto } from './FichaProducto'
 import { FormAplicacionLote } from './FormAplicacionLote'
 import { VistaHistorialInyeccion } from './VistaHistorialInyeccion'
@@ -205,7 +205,7 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
   // Registro histórico: el permiso temporal de alguna estación de la zona (se registra con esa estación)
   const historico = estacionesZona.map((e) => permisoHistoricoDe(extras, e.id)).find((p) => p !== null) ?? null
   const bodega = estacionesZona.find((e) => e.id === bodegaElegida)?.id || estacionPorDefecto(estacionesZona, estacionId) || estacionesZona[0]?.id || ''
-  const estacionPrueba = estacionesZona.find((e) => e.nombre.startsWith('PRUEBA · '))?.nombre ?? ''
+  const estacionPrueba = estacionesZona.find((e) => esEstacionPrueba(e)) ?? null
 
   return (
     <div className="campo-legible flex flex-col gap-3 pb-6">
@@ -252,7 +252,7 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
             </div>
           )}
           <AvisoDestinoPerdido alerta={alerta} />
-          <AvisoModoPruebas estacionNombre={estacionPrueba} />
+          <AvisoModoPruebas estacion={estacionPrueba} />
           <span hidden data-zona={zona.nombre} />
 
           {puedeRegistrar && !registraAqui ? (

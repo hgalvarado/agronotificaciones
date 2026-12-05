@@ -33,6 +33,8 @@ export type Estacion = {
   custodio: string | null
   custodia_estado: 'ACTIVA' | 'EN_ENTREGA' | null
   custodia_desde: string | null
+  /** sql/191: estación de práctica (columna prueba_de, la misma fuente que la base). Ausente en datos viejos guardados en el teléfono. */
+  es_prueba?: boolean
   permisos: PermisosEstacion
   personas: Persona[]
   /** Quiénes pueden autorizar traslados desde esta estación (sql/96). */

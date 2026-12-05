@@ -391,7 +391,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
               zona={zona}
               onZona={elegirZona}
             />}
-            <AvisoModoPruebas estacionNombre={estacion.nombre} />
+            <AvisoModoPruebas estacion={estacion} />
             <span hidden data-estacion={estacion.nombre} />
 
             <AvisoDestinoPerdido alerta={alerta} />

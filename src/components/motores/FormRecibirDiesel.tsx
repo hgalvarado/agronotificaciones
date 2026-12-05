@@ -15,7 +15,7 @@ import { crearOperacion } from '@/lib/fertirriego/operaciones'
 import { contarLetras } from '@/lib/fertirriego/corregir'
 import type { Chofer, EstadoCampo, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
 import type { EstadoMotores, RecepcionMotor, TanqueFijo } from '@/lib/motores/estado'
-import { exentoDeAlertasCuadre, recepcionesRecientes, resumenRecepcion, textoGalones, ultimoRegistroTanque } from '@/lib/motores/cuadre'
+import { esperadoTanque, exentoDeAlertasCuadre, recepcionesRecientes, resumenRecepcion, ultimoRegistroTanque } from '@/lib/motores/cuadre'
 import { useConfirmarSuma } from './ConfirmarSuma'
 import { armarRecepcionDiesel } from '@/lib/motores/registroDiario'
 import { SelectorChofer, SelectorVehiculo } from '@/components/fertirriego/ChoferVehiculo'
@@ -90,7 +90,7 @@ export function FormRecibirDiesel({
       onGuardado={onGuardado}
       borrador={borrador}
       rapido
-      construir={async ({ ubicacion, enNombreDe }) => {
+      construir={async ({ ubicacion, enNombreDe, pausa }) => {
         if (tanques.length === 0) return 'Sin tanques. Pide uno a Torre de Control.'
         if (corregir && !motivoOpcional && contarLetras(motivo) < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
         const fh = deEntradaLocal(fechaHora)
@@ -109,12 +109,8 @@ export function FormRecibirDiesel({
         // diseño 2026-12-04: la suma antes de guardar (no para el administrador ni para quien tenga «Registrar sin alertas de cuadre»)
         if (!corregir && motores && !exentoDeAlertasCuadre(motores)) {
           const t = tanques.find((x) => x.id === tanque)
-          const r = resumenRecepcion({ saldoAntes: saldoDe(tanque), galones: g, fecha: fh.slice(0, 10), ultimoRegistroFecha: ultimoRegistroTanque(motores, tanque), capacidad: t?.capacidad_gal ?? null, recientes: recepcionesRecientes(motores, tanque) })
-          const ok = await pedir({
-            titulo: `Recibes ${textoGalones(g)} y tenías ${textoGalones(r.antes)}`,
-            lineas: [{ texto: 'Tenías', valor: textoGalones(r.antes) }, { texto: 'Recibes', valor: `+ ${textoGalones(g)}` }, { texto: 'Quedarán', valor: textoGalones(r.despues) }],
-            avisos: r.avisos,
-          })
+          const r = resumenRecepcion({ saldoAntes: saldoDe(tanque), galones: g, fecha: fh.slice(0, 10), ultimoRegistroFecha: ultimoRegistroTanque(motores, tanque), capacidad: t?.capacidad_gal ?? null, recientes: recepcionesRecientes(motores, tanque), esperadoAntes: esperadoTanque(motores, tanque) })
+          const ok = await pedir({ titulo: r.titulo, lineas: r.lineas, avisos: r.avisos }, pausa)
           if (!ok) return 'Revisa los datos y guarda cuando estén bien.'
         }
         // sql/150: corregir = UNA sola operación que anula la vieja y guarda la nueva en la misma transacción (todo o nada)
@@ -147,6 +143,7 @@ export function FormRecibirDiesel({
       <Campo etiqueta="Galones recibidos" requerido>
         <input
           inputMode="decimal"
+          onFocus={(e) => e.currentTarget.select()}
           value={galones}
           onChange={(e) => setGalones(e.target.value.replace(/[^\d.,]/g, ''))}
           placeholder="0"

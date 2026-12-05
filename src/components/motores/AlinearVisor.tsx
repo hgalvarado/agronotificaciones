@@ -67,21 +67,24 @@ export function AlinearVisor({
         {cuadre && cuadre.hay_visor && (
           <dl className="flex flex-col gap-1 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200">
             <div className="flex items-baseline justify-between gap-3 text-sm text-slate-700">
-              <dt>Saldo del sistema</dt>
+              <dt>El sistema dice que hay</dt>
               <dd className="tabular-nums">{cantidad(cuadre.saldo)} gal</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3 text-sm text-slate-700">
-              <dt>Según el visor</dt>
+              <dt>El visor del motor marca</dt>
               <dd className="tabular-nums">{cantidad(cuadre.esperado ?? 0)} gal</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3 border-t border-slate-200 pt-2 text-lg font-semibold text-slate-900">
-              <dt>Diferencia</dt>
+              <dt>Diferencia (sistema − visor)</dt>
               <dd className="tabular-nums" data-alinear-diferencia>
                 {cuadre.diferencia > 0 ? '+' : ''}
                 {cantidad(cuadre.diferencia)} gal
               </dd>
             </div>
           </dl>
+        )}
+        {cuadre && cuadre.hay_visor && !sinDiferencia && (
+          <p className="text-sm text-slate-600">Al alinear, el tanque queda igual a lo que marca el visor. Queda anotado el ajuste.</p>
         )}
         {sinDiferencia && <p className="text-sm text-slate-600">Ya cuadra. No hay nada que alinear.</p>}
         {cuadre && cuadre.hay_visor && !sinDiferencia && (

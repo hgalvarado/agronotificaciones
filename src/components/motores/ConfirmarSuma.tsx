@@ -22,9 +22,14 @@ export function useConfirmarSuma() {
   const [pedido, setPedido] = useState<PedidoSuma | null>(null)
   const resolver = useRef<((v: boolean) => void) | null>(null)
 
-  const pedir = useCallback((p: PedidoSuma) => {
+  /** `pausa` (del formulario): mientras la ventana está abierta el botón de guardar NO dice «Guardando…». */
+  const pedir = useCallback((p: PedidoSuma, pausa?: (enPausa: boolean) => void) => {
     return new Promise<boolean>((res) => {
-      resolver.current = res
+      pausa?.(true)
+      resolver.current = (v) => {
+        pausa?.(false)
+        res(v)
+      }
       setPedido(p)
     })
   }, [])
