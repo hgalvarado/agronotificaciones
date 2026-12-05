@@ -1,3 +1,4 @@
+-- NOTA: depende de datos DEMO de desarrollo (puede quedar obsoleta si esos datos cambian).
 -- 184 · prueba (rollback, solo desarrollo): un registro diario que pasa a ser el último del motor NO borra lo recibido después de su día.
 -- Usa el «DEMO Tanque C» (registro 03-dic + recepciones del 04-dic). Esperado: «OK».
 begin;

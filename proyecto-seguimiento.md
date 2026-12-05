@@ -4,7 +4,9 @@
 > **Orden de lectura en una conversación nueva:** (1) este archivo; (2) `docs/campo-estado-y-traspaso.md` (mapa de «Campo»); (3) `MEMORIA_CLAUDE.md`. Responder siempre en español, claro y sin jerga, textos cortos.
 > (Copia del seguimiento largo anterior, solo por si hiciera falta consultarlo: carpeta temporal de la sesión; no depender de ella.)
 
-## 0. LO PRIMERO (sesión nueva, 2026-12-01) · dónde quedamos
+## 0. LO PRIMERO (sesión nueva, 2026-12-01) · dónde quedamos
+**⭐ 2026-12-04 (madrugada) · DECISIONES DEL USUARIO Y LO HECHO (en `desarrollo`, SIN publicar; sql/185, 186 y 187 corridas en DESARROLLO ×2, faltan en producción):** (1) una recepción del MISMO día del registro diario SÍ suma al tanque → sql/186 (`_mot_op_diesel_recibir` realinea solo si hay registro de día POSTERIOR; `_mot_realinear_tanque` cuenta recepciones/suministros del mismo día guardados DESPUÉS del registro). (2) Motores depende de SUS permisos → sql/187 (`_mot_autorizar` ya no llama `_fert_autorizar` con «aplicar»; `fn_fert_estado_campo_liviano('motores')` y `fn_mot_estado_campo` aceptan permiso/alcance de Motores) + front: «Anular» usa `motores · anular` (`modoAcceso.permisos`), «Corregir» ya no exige «Eliminar por completo». Probado con rollback (rol solo con motores ver/registrar abre el estado). (3) punto 3: aviso rojo `AvisoRechazos` en Motores/Inyección/Fertirriego cuando la base rechaza al sincronizar (qué fue y por qué). Fecha del cambio de tanque en «Anular» ahora dd/mm/aaaa hora Honduras. tsc limpio, unitarias 444/444. **Pendiente:** saldo sin señal vs ventana (61 vs 51: el saldo local no aplica el realineo), pruebas con agente NUEVO (sql/186/187, corregir no admin, Fertirriego 185, sin señal, claro), luego «pasa a producción» (código → Vercel → SQL 185, 186, 187 ×2). Próximo SQL libre: 188.
+
 
 **⭐ 2026-12-04 (noche) · ESTADO PARA RETOMAR EN SESIÓN NUEVA (leer esto primero). Cierre por falta de créditos.**
 

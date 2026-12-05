@@ -136,7 +136,7 @@ export function MarcoRegistro({
     : permisoHistorico
     ? { si: true, porOtro: false, motivo: null }
     : sinCustodia
-    ? estacion.permisos[permiso]
+    ? (modoAcceso.permisos?.[permiso] ?? estacion.permisos[permiso])
       ? { si: true, porOtro: false, motivo: null }
       : { si: false, porOtro: false, motivo: `Tu rol no tiene «${NOMBRE_PERMISO[permiso]}» en esta estación.` }
     : puedeRegistrar(estacion, yo, modoAcceso)

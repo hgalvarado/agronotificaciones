@@ -21,6 +21,7 @@ import { resumirRegistros } from '@/lib/motores/resumenTemporada'
 import { descargarHoja } from '@/lib/motores/hojaArchivo'
 import { peorNivel, senalesPorRegistro } from '@/lib/motores/senales'
 import { DatoHoja, etiquetaMotor, FilaToque, ChipsSenales } from './ElementosMotor'
+import { isoDe } from '@/lib/fechas/zona'
 import { DetalleRegistroMotor, fechaCorta } from './DetalleRegistroMotor'
 import { FormAnularMotor, type AnulableMotor } from './FormAnularMotor'
 import { BarraVistaHistorial, HojaMotor, type VistaHistorial } from './HojaMotor'
@@ -99,12 +100,12 @@ export function PestanaHistorial({
 
   const acciones = (tipo: AnulableMotor['tipo'], elim: TipoEliminable, id: string, texto: string, anulado: boolean, reg?: RegistroMotor, rec?: RecepcionMotor) => (
     <>
-      {rec && onCorregirRecepcion && puede && puedeEliminar && !anulado && (
+      {rec && onCorregirRecepcion && puede && !anulado && (
         <Boton tamano="md" className="min-h-11" onClick={() => onCorregirRecepcion(rec)} data-corregir-recepcion-motor>
           Corregir
         </Boton>
       )}
-      {reg && onCorregir && puede && puedeEliminar && !anulado && (
+      {reg && onCorregir && puede && !anulado && (
         <Boton tamano="md" className="min-h-11" onClick={() => onCorregir(reg)} data-corregir-registro-motor>
           Corregir
         </Boton>
@@ -290,7 +291,7 @@ export function PestanaHistorial({
                 <DatoHoja etiqueta="Motivo" valor={a.motivo} ancho />
               </dl>
               {(puede || puedeEliminar) && (
-                <div className="mt-3 flex flex-wrap gap-2">{acciones('motor_asignacion', 'mot_asignacion', a.id, `${NOMBRE_MOV[a.tipo] ?? a.tipo} del ${a.fecha_hora.slice(0, 10)}`, Boolean(a.anulado_at))}</div>
+                <div className="mt-3 flex flex-wrap gap-2">{acciones('motor_asignacion', 'mot_asignacion', a.id, `${NOMBRE_MOV[a.tipo] ?? a.tipo} del ${fechaCorta(isoDe(new Date(a.fecha_hora)))}`, Boolean(a.anulado_at))}</div>
               )}
             </div>
           </FilaToque>

@@ -9,7 +9,8 @@
 
 import { createContext, useContext, type ReactNode } from 'react'
 
-export type ModoRegistro = { porZona: boolean; permitido?: boolean }
+/** `permisos`: los permisos PROPIOS del módulo que mandan sobre los de la estación de Fertirriego (Motores: «anular»). */
+export type ModoRegistro = { porZona: boolean; permitido?: boolean; permisos?: Partial<Record<'aplicar' | 'anular' | 'relevo' | 'trasladar' | 'autorizar_traslado', boolean>> }
 
 const ModoAccesoContexto = createContext<ModoRegistro>({ porZona: false })
 
