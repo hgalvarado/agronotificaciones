@@ -25,7 +25,7 @@ import type { Operacion } from '@/lib/fertirriego/tipos'
 import { hoyIso } from '@/lib/fechas/zona'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
 import type { DestinoLeido } from '@/lib/alertas/destinos'
-import { motoresDeEstacion, motoresParaRecibir, reemplazosDeEstacion, tanquesDeEstacion, type MotorEstacion } from '@/lib/motores/estado'
+import { motoresDeEstacion, motoresParaRecibir, motorSoloHistorial, reemplazosDeEstacion, tanquesDeEstacion, type MotorEstacion } from '@/lib/motores/estado'
 import { libroConCola, saldoLibro } from '@/lib/motores/cuadre'
 import { queTocaAhora } from '@/lib/motores/senales'
 import { useMotores } from '@/lib/motores/useMotores'
@@ -40,6 +40,9 @@ import { FormDevolverDiesel } from './FormDevolverDiesel'
 import { AvisoModoPruebas } from '@/components/campo/AvisoModoPruebas'
 import { FormRegistroMotor } from './FormRegistroMotor'
 import { PestanaHistorial } from './PestanaHistorial'
+import { AvisosAjuste } from './AvisosAjuste'
+import { avisosAjusteVisibles } from '@/lib/motores/movimientos'
+import { useDescartesAviso } from '@/lib/motores/useDescartesAviso'
 import { PestanaHoy, type AccionHoy } from './PestanaHoy'
 import { DetalleMotor, PestanaMotores, type AccionMotor } from './PestanaMotores'
 import { DetalleTanque, PestanaTanques } from './PestanaTanques'
@@ -131,6 +134,12 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
 
   const tanques = useMemo(() => (me && estacion ? tanquesDeEstacion(me, estacion.id) : []), [me, estacion])
   // Historial: los motores de hoy y también los que pasaron por la estación (un sustituto que ya se fue, uno en reparación)
+  // sql/198: avisos de ajuste descartables (por persona, en el servidor; sin señal se encolan)
+  const descartes = useDescartesAviso(estado?.yo.id)
+  const codigoHist = useCallback(
+    (id: string) => [...(me?.motores_hist ?? []), ...(me?.motores ?? [])].find((m) => m.equipo_id === id)?.codigo ?? 'Motor',
+    [me]
+  )
   const motoresHistorial = useMemo(() => {
     if (!me || !estacion) return motores
     const ids = new Set(motores.map((m) => m.equipo_id))
@@ -141,7 +150,12 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
       if (a.estacion_origen === estacion.id || a.estacion_destino === estacion.id) ids.add(a.equipo_id)
     }
     for (const r of me.registros) if (r.estacion_id === estacion.id) ids.add(r.equipo_id)
-    const extra = me.motores.filter((m) => ids.has(m.equipo_id) && !motores.some((x) => x.equipo_id === m.equipo_id))
+    // sql/198: también los que hoy están en otra estación o retirados (la base manda su código en `motores_hist`)
+    for (const r of me.recepciones) if (r.estacion_id === estacion.id && r.motor_equipo_id) ids.add(r.motor_equipo_id)
+    for (const d of me.devoluciones ?? []) if (d.estacion_id === estacion.id && d.motor_equipo_id) ids.add(d.motor_equipo_id)
+    const conocidos = new Map<string, MotorEstacion>(me.motores.map((m) => [m.equipo_id, m]))
+    for (const h of me.motores_hist ?? []) if (!conocidos.has(h.equipo_id)) conocidos.set(h.equipo_id, motorSoloHistorial(h))
+    const extra = [...conocidos.values()].filter((m) => ids.has(m.equipo_id) && !motores.some((x) => x.equipo_id === m.equipo_id))
     return [...motores, ...extra.sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }))]
   }, [me, estacion, motores])
   const enReparacion = useMemo(() => (me && estacion ? reemplazosDeEstacion(me, estacion.id) : []), [me, estacion])
@@ -277,6 +291,9 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
 
           {!puedeRegistrar && <Alerta tono="ambar">Solo puedes ver. No puedes registrar.</Alerta>}
 
+          {pestana === 'hoy' && (
+            <AvisosAjuste avisos={avisosAjusteVisibles(me.avisos_ajuste, { estacionId: estacion.id }, descartes.descartados)} onDescartar={descartes.descartar} />
+          )}
           {pestana === 'hoy' && <PestanaHoy vistas={vistas} estacionNombre={estacion.nombre} puedeRegistrar={puedeRegistrar} puedeMantenimiento={puedeMantenimiento} onAccion={alAccionHoy} />}
           {pestana === 'motores' && (
             <PestanaMotores
@@ -362,6 +379,9 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
                 onRecibir={() => setVentana({ tipo: 'recibir', equipoId: '', tanqueId: t.id })}
                 onDevolver={() => setVentana({ tipo: 'devolver', equipoId: '', tanqueId: t.id })}
                 onCerrar={() => setVentana(null)}
+                avisos={avisosAjusteVisibles(me.avisos_ajuste, { tanqueId: t.id }, descartes.descartados)}
+                onDescartarAviso={descartes.descartar}
+                codigoDe={codigoHist}
               />
             )
           })()}

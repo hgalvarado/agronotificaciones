@@ -1,0 +1,81 @@
+{
+    "a06": "ec8c8c18-e256-442d-bc68-cd11d3f4635f",
+    "a80": "9d1a1341-b7c3-4a44-b166-f6145d336820",
+    "a84": "68dc462b-68a9-4019-bf18-665c95b6331c",
+    "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+    "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
+    "recepciones": [
+        {
+            "id": "d5128357-0bbe-42bc-a7fd-8efda0da5e01",
+            "galones": 100.00,
+            "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+            "anulado_at": null,
+            "fecha_hora": "2026-08-17T20:20:00+00:00",
+            "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
+            "registrado_por": null,
+            "motor_equipo_id": "9d1a1341-b7c3-4a44-b166-f6145d336820"
+        },
+        {
+            "id": "eaa7f2a7-fb1f-4288-b091-a8ef88612925",
+            "galones": 50.00,
+            "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+            "anulado_at": null,
+            "fecha_hora": "2026-09-07T20:02:00+00:00",
+            "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
+            "registrado_por": null,
+            "motor_equipo_id": "9d1a1341-b7c3-4a44-b166-f6145d336820"
+        },
+        {
+            "id": "6b0a2e07-e88b-42f1-b8bc-455241b684ae",
+            "galones": 5.00,
+            "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+            "anulado_at": null,
+            "fecha_hora": "2026-09-10T21:38:00+00:00",
+            "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
+            "registrado_por": null,
+            "motor_equipo_id": null
+        },
+        {
+            "id": "e16612af-9cc5-43c5-8641-23b92aea5835",
+            "galones": 300.00,
+            "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+            "anulado_at": null,
+            "fecha_hora": "2026-10-30T16:35:00+00:00",
+            "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
+            "registrado_por": null,
+            "motor_equipo_id": "68dc462b-68a9-4019-bf18-665c95b6331c"
+        },
+        {
+            "id": "44e83b8d-4b45-41f8-b8dd-21fb6bce1c07",
+            "galones": 10.00,
+            "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+            "anulado_at": null,
+            "fecha_hora": "2026-11-28T17:34:00+00:00",
+            "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
+            "registrado_por": null,
+            "motor_equipo_id": null
+        },
+        {
+            "id": "64cb9035-2f9b-408a-bf57-805ac3ed5e4c",
+            "galones": 20.00,
+            "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+            "anulado_at": null,
+            "fecha_hora": "2026-11-28T17:35:00+00:00",
+            "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
+            "registrado_por": null,
+            "motor_equipo_id": "ec8c8c18-e256-442d-bc68-cd11d3f4635f"
+        }
+    ],
+    "devoluciones": [
+        {
+            "id": "15a93e64-771c-4f6c-9b32-ee171c889fa9",
+            "destino": "SUMINISTROS",
+            "galones": 43.00,
+            "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+            "anulado_at": null,
+            "fecha_hora": "2026-09-10T21:14:00+00:00",
+            "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
+            "motor_equipo_id": "9d1a1341-b7c3-4a44-b166-f6145d336820"
+        }
+    ]
+}

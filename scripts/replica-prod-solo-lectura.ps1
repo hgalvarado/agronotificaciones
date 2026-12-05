@@ -26,7 +26,8 @@ $env:Path = "$bin;$env:Path"; $env:PGCLIENTENCODING = 'UTF8'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $local = @('-h', 'localhost', '-p', "$Puerto", '-U', 'postgres', '-X')
 
-function Ejecutar($exe, [string[]]$a) { & $exe @a; if ($LASTEXITCODE -ne 0) { throw "$exe terminó con código $LASTEXITCODE" } }
+# Los avisos (WARNING/NOTICE) que psql escribe en stderr NO son errores: solo cuenta el código de salida.
+function Ejecutar($exe, [string[]]$a) { $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; try { & $exe @a 2>&1 | ForEach-Object { "$_" } } finally { $ErrorActionPreference = $prev }; if ($LASTEXITCODE -ne 0) { throw "$exe terminó con código $LASTEXITCODE" } }
 
 # --- Origen: validar ref de producción y solo lectura (se omite con -SoloSql) -------------
 $url = $env:SUPABASE_DB_URL_PRODUCCION

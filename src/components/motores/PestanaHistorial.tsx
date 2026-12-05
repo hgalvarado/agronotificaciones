@@ -7,7 +7,7 @@
  * filas y «Ver más». Las señales se calculan aquí con las reglas de la base, así que funcionan sin señal.
  */
 
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Boton, Insignia } from '@/components/ui/Primitivos'
 import { EliminarPorCompleto } from '@/components/fertirriego/EliminarPorCompleto'
 import { formatearFechaHoraCorta } from '@/lib/estados'
@@ -15,12 +15,13 @@ import { cantidad } from '@/lib/fertirriego/calculos'
 import { DESTINOS_DEVOLUCION } from '@/lib/fertirriego/devolucionBodega'
 import type { TipoEliminable } from '@/lib/fertirriego/eliminar'
 import type { Chofer, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
-import { diaLocal, nombreQuien, quienAjuste, textoAjuste, type EstadoMotores, type MotorEstacion, type RecepcionMotor, type RegistroMotor } from '@/lib/motores/estado'
+import { diaLocal, nombreQuien, type EstadoMotores, type MotorEstacion, type RecepcionMotor, type RegistroMotor } from '@/lib/motores/estado'
 import { filasDeHoja } from '@/lib/motores/hoja'
 import { resumirRegistros } from '@/lib/motores/resumenTemporada'
 import { descargarHoja } from '@/lib/motores/hojaArchivo'
 import { peorNivel, senalesPorRegistro } from '@/lib/motores/senales'
 import { libroConCola, visorIniEsperado } from '@/lib/motores/cuadre'
+import { eventosEstacion, filtrarEventos, type EventoBase, type TipoEvento } from '@/lib/motores/movimientos'
 import { DatoHoja, etiquetaMotor, FilaToque, ChipsSenales } from './ElementosMotor'
 import { useModoAcceso } from '@/lib/campo/modoAcceso'
 import { isoDe } from '@/lib/fechas/zona'
@@ -38,7 +39,9 @@ const nombreMovimiento = (a: { tipo: string; motivo_codigo: string | null }) =>
   : (NOMBRE_MOV[a.tipo] ?? a.tipo)
 const TIPOS_PENDIENTES = ['motor_registro_diario', 'diesel_recibir', 'diesel_devolver', 'motor_mantenimiento', 'motor_asignar', 'motor_retiro']
 
-type Evento = { clave: string; dia: string; ts: string; motorId: string | null; tanqueId: string | null; conAlerta: boolean; fila: React.ReactNode }
+type Evento = { clave: string; tipo: TipoEvento; dia: string; ts: string; motorId: string | null; tanqueId: string | null; conAlerta: boolean; fila: React.ReactNode }
+
+const base = (ev: EventoBase) => ({ clave: ev.clave, dia: ev.dia, ts: ev.ts, motorId: ev.motorId, tanqueId: ev.tanqueId, tipo: ev.tipo })
 
 export function PestanaHistorial({
   estado,
@@ -97,7 +100,11 @@ export function PestanaHistorial({
 
   const modoAcceso = useModoAcceso()
   const puede = puedeAnular && (modoAcceso.permisos?.anular ?? estacion.permisos.anular)
-  const codigoDe = useMemo(() => new Map(estado.motores.map((m) => [m.equipo_id, etiquetaMotor(m.codigo, m.nombre)])), [estado.motores])
+  // sql/198: también los motores que ya no están aquí (retirados o en otra estación) para nombrar su historial
+  const codigoDe = useMemo(
+    () => new Map([...(estado.motores_hist ?? []), ...estado.motores].map((m) => [m.equipo_id, etiquetaMotor(m.codigo, m.nombre)])),
+    [estado.motores, estado.motores_hist]
+  )
   const tanqueNombre = useMemo(() => new Map((estado.tanques ?? []).map((t) => [t.id, t.nombre])), [estado.tanques])
   // sql/194: el visor inicial esperado de cada registro sale de la regla única (orden guardado por la base + lo que está en cola)
   const libroVisor = useMemo(() => libroConCola(estado, cola).estado, [estado, cola])
@@ -105,7 +112,7 @@ export function PestanaHistorial({
     () => senalesPorRegistro(estado.registros, estado.recepciones, estado.devoluciones ?? [], (id) => estado.motores.find((m) => m.equipo_id === id)?.codigo ?? null, (r) => visorIniEsperado(libroVisor, r as RegistroMotor)),
     [estado.registros, estado.recepciones, estado.devoluciones, estado.motores, libroVisor]
   )
-  const tanquesDeMotores = useMemo(() => new Map(estado.motores.map((m) => [m.equipo_id, m.tanque?.id ?? null])), [estado.motores])
+  const motorTxt = useCallback((id: string | null) => (id ? (codigoDe.get(id) ?? 'Motor') : 'Solo tanque'), [codigoDe])
 
   const acciones = (tipo: AnulableMotor['tipo'], elim: TipoEliminable, id: string, texto: string, anulado: boolean, reg?: RegistroMotor, rec?: RecepcionMotor) => (
     <>
@@ -135,17 +142,15 @@ export function PestanaHistorial({
   const eventos = useMemo<Evento[]>(() => {
     const lista: Evento[] = []
     const alternar = (clave: string) => setAbierta((a) => (a === clave ? null : clave))
-    for (const r of estado.registros) {
-      if (r.estacion_id !== estacion.id) continue
+    // sql/198: UNA sola forma de armar los eventos (lib/motores/movimientos.ts); aquí solo se dibuja cada uno
+    for (const ev of eventosEstacion(estado, estacion.id)) {
+      if (ev.tipo === 'registro') {
+      const r = ev.ref
       const s = senales.get(r.id) ?? []
       const nivel = r.anulado_at ? 'gris' : peorNivel(s.map((x) => x.nivel).filter((x) => x !== 'info'))
       const clave = `r${r.id}`
       lista.push({
-        clave,
-        dia: r.fecha,
-        ts: r.fecha_hora,
-        motorId: r.equipo_id,
-        tanqueId: r.tanque_id,
+        ...base(ev),
         conAlerta: !r.anulado_at && s.some((x) => x.nivel !== 'info'),
         fila: (
           <FilaToque
@@ -179,18 +184,13 @@ export function PestanaHistorial({
           </FilaToque>
         ),
       })
-    }
-    for (const x of estado.recepciones) {
-      if (x.estacion_id !== estacion.id) continue
-      const clave = `d${x.id}`
+      } else if (ev.tipo === 'recepcion') {
+      const x = ev.ref
+      const clave = ev.clave
       const chofer = choferes.find((c) => c.id === x.chofer_id)?.nombre ?? null
       const placa = vehiculos.find((v) => v.id === x.vehiculo_id)?.placa ?? null
       lista.push({
-        clave,
-        dia: diaLocal(x.fecha_hora),
-        ts: x.fecha_hora,
-        motorId: null,
-        tanqueId: x.tanque_id,
+        ...base(ev),
         conAlerta: false,
         fila: (
           <FilaToque
@@ -198,7 +198,7 @@ export function PestanaHistorial({
             atributos={{ 'data-recepcion-motor': x.id, 'data-destino': x.id }}
             nivel={x.anulado_at ? 'gris' : 'verde'}
             titulo={<span className={x.anulado_at ? 'line-through opacity-60' : ''}>Combustible recibido · {cantidad(x.galones)} gal</span>}
-            linea2={x.tanque_id ? `Tanque ${tanqueNombre.get(x.tanque_id) ?? '—'}` : 'Antes del tanque fijo'}
+            linea2={`${x.tanque_id ? `Tanque ${tanqueNombre.get(x.tanque_id) ?? '—'}` : 'Antes del tanque fijo'} · ${motorTxt(ev.motorId)}`}
             linea3={!x.anulado_at && x.corregida ? <span data-insignia-corregido><Insignia tono="violeta">Corregido</Insignia></span> : undefined}
             onToque={() => alternar(clave)}
             abierta={abierta === clave}
@@ -208,6 +208,7 @@ export function PestanaHistorial({
                 <DatoHoja etiqueta="Galones" valor={cantidad(x.galones)} />
                 <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHoraCorta(x.fecha_hora)} />
                 <DatoHoja etiqueta="Tanque" valor={x.tanque_id ? (tanqueNombre.get(x.tanque_id) ?? '—') : null} />
+                <DatoHoja etiqueta="Motor" valor={motorTxt(ev.motorId)} />
                 <DatoHoja etiqueta="Entregó (chofer)" valor={chofer} />
                 <DatoHoja etiqueta="Vehículo" valor={placa} />
                 <DatoHoja etiqueta="Registró" valor={nombreQuien(estado, x.registrado_por)} />
@@ -219,19 +220,14 @@ export function PestanaHistorial({
           </FilaToque>
         ),
       })
-    }
-    // sql/155: diésel devuelto a bodega (mismo detalle que la devolución de Fertirriego)
-    for (const x of estado.devoluciones ?? []) {
-      if (x.estacion_id !== estacion.id) continue
-      const clave = `v${x.id}`
+      } else if (ev.tipo === 'devolucion') {
+      // sql/155: diésel devuelto a bodega (mismo detalle que la devolución de Fertirriego)
+      const x = ev.ref
+      const clave = ev.clave
       const destino = DESTINOS_DEVOLUCION.find((d) => d.id === x.destino)?.nombre ?? x.destino
       const vehiculo = [x.vehiculo_tipo?.toLowerCase(), x.vehiculo].filter(Boolean).join(' ') || null
       lista.push({
-        clave,
-        dia: diaLocal(x.fecha_hora),
-        ts: x.fecha_hora,
-        motorId: null,
-        tanqueId: x.tanque_id,
+        ...base(ev),
         conAlerta: false,
         fila: (
           <FilaToque
@@ -239,7 +235,7 @@ export function PestanaHistorial({
             atributos={{ 'data-devolucion-motor': x.id, 'data-destino': x.id }}
             nivel={x.anulado_at ? 'gris' : 'info'}
             titulo={<span className={x.anulado_at ? 'line-through opacity-60' : ''}>Devuelto a {destino.toUpperCase()} · {cantidad(x.galones)} gal</span>}
-            linea2={`Tanque ${tanqueNombre.get(x.tanque_id) ?? '—'} · retiró ${x.chofer ?? '—'}`}
+            linea2={`Tanque ${tanqueNombre.get(x.tanque_id) ?? '—'} · ${motorTxt(ev.motorId)} · retiró ${x.chofer ?? '—'}`}
             onToque={() => alternar(clave)}
             abierta={abierta === clave}
           >
@@ -249,6 +245,7 @@ export function PestanaHistorial({
                 <DatoHoja etiqueta="A dónde" valor={destino} />
                 <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHoraCorta(x.fecha_hora)} />
                 <DatoHoja etiqueta="Tanque" valor={tanqueNombre.get(x.tanque_id) ?? null} />
+                <DatoHoja etiqueta="Motor" valor={motorTxt(ev.motorId)} />
                 <DatoHoja etiqueta="Saldo antes" valor={x.saldo_antes === null ? null : `${cantidad(x.saldo_antes)} gal`} />
                 <DatoHoja etiqueta="Saldo después" valor={x.saldo_despues === null ? null : `${cantidad(x.saldo_despues)} gal`} />
                 <DatoHoja etiqueta="Retiró" valor={x.chofer} />
@@ -273,52 +270,11 @@ export function PestanaHistorial({
           </FilaToque>
         ),
       })
-    }
-    // sql/191: ajustes del tanque contra el visor (dinero: cada ajuste se ve, con quién y por qué)
-    for (const x of estado.ajustes ?? []) {
-      if (x.estacion_id !== estacion.id) continue
-      const clave = `j${x.id}`
-      const signo = `${x.cantidad > 0 ? '+' : '−'}${cantidad(Math.abs(x.cantidad))} gal`
+      } else {
+      const a = ev.ref
+      const clave = ev.clave
       lista.push({
-        clave,
-        dia: diaLocal(x.fecha_hora),
-        ts: x.fecha_hora,
-        motorId: null,
-        tanqueId: x.tanque_id,
-        conAlerta: false,
-        fila: (
-          <FilaToque
-            key={clave}
-            atributos={{ 'data-ajuste-tanque': String(x.id), 'data-destino': clave }}
-            nivel={Math.abs(x.cantidad) >= 3 ? 'info' : 'gris'}
-            titulo={`Ajuste del tanque ${tanqueNombre.get(x.tanque_id) ?? ''} · ${signo}`.replace('  ', ' ')}
-            linea2={`${textoAjuste(x)} · ${quienAjuste(x)}`}
-            onToque={() => alternar(clave)}
-            abierta={abierta === clave}
-          >
-            <div className="mx-3 mb-2 mt-1 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200" data-detalle-ajuste-tanque>
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
-                <DatoHoja etiqueta="Cantidad" valor={signo} />
-                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHoraCorta(x.fecha_hora)} />
-                <DatoHoja etiqueta="Tanque" valor={tanqueNombre.get(x.tanque_id) ?? null} />
-                <DatoHoja etiqueta="Quién" valor={quienAjuste(x)} />
-                <DatoHoja etiqueta="Qué pasó" valor={textoAjuste(x)} ancho />
-              </dl>
-            </div>
-          </FilaToque>
-        ),
-      })
-    }
-    for (const a of estado.asignaciones) {
-      if ((a.estacion_destino ?? a.estacion_origen) !== estacion.id && a.estacion_origen !== estacion.id && a.estacion_destino !== estacion.id) continue
-      const clave = `m${a.id}`
-      lista.push({
-        clave,
-        dia: diaLocal(a.fecha_hora),
-        ts: a.fecha_hora,
-        // un cambio de tanque toca a DOS motores (el que lo pierde y el que lo recibe): se ve con cualquier filtro de motor
-        motorId: a.tipo === 'CAMBIO_TANQUE' ? null : a.equipo_id,
-        tanqueId: null,
+        ...base(ev),
         conAlerta: false,
         fila: (
           <FilaToque
@@ -347,23 +303,20 @@ export function PestanaHistorial({
           </FilaToque>
         ),
       })
+      }
     }
-    return lista.sort((x, y) => y.dia.localeCompare(x.dia) || y.ts.localeCompare(x.ts))
+    return lista
     // bucle-ok: depende de datos ya bajados y del estado de la propia pantalla; no consulta la red
-  }, [estado, estacion, senales, codigoDe, tanqueNombre, abierta, choferes, vehiculos, nombreEstacion, puede, puedeEliminar])
+  }, [estado, estacion, senales, codigoDe, tanqueNombre, abierta, choferes, vehiculos, nombreEstacion, puede, puedeEliminar, motorTxt])
 
   const visibles = useMemo(() => {
-    const sel = new Set(motoresSel)
-    const tanquesSel = new Set(motoresSel.map((id) => tanquesDeMotores.get(id)).filter((x): x is string => Boolean(x)))
-    return eventos.filter((e) => {
-      if (sel.size > 0) {
-        if (e.motorId ? !sel.has(e.motorId) : !(e.tanqueId === null || tanquesSel.has(e.tanqueId))) return false
-      }
+    // sql/198: con un motor elegido solo lo de ESE motor (la recepción va al motor que estaba en el tanque cuando se hizo)
+    return filtrarEventos(eventos, { motores: motoresSel }).filter((e) => {
       if (soloAlertas && !e.conAlerta) return false
       if ((desde && e.dia < desde) || (hasta && e.dia > hasta)) return false
       return true
     })
-  }, [eventos, motoresSel, soloAlertas, tanquesDeMotores, desde, hasta])
+  }, [eventos, motoresSel, soloAlertas, desde, hasta])
 
   const pendientes = cola.filter((o) => TIPOS_PENDIENTES.includes(o.tipo) && o.estado_local !== 'ACEPTADO' && (o.datos.estacion_id === estacion.id || motores.some((m) => m.equipo_id === o.datos.equipo_id)))
   const mostradas = visibles.slice(0, limite)
@@ -380,9 +333,10 @@ export function PestanaHistorial({
   const secciones = useMemo(() => {
     const elegidos = motoresSel.length > 0 ? motores.filter((m) => motoresSel.includes(m.equipo_id)) : motores
     return elegidos.map((m) => {
-      const sumin = m.tanque?.id
-        ? estado.recepciones.filter((x) => x.estacion_id === estacion.id && x.tanque_id === m.tanque?.id && !x.anulado_at).map((x) => ({ id: x.id, dia: diaLocal(x.fecha_hora), galones: x.galones, entrego: choferes.find((c) => c.id === x.chofer_id)?.nombre ?? null }))
-        : []
+      // sql/198: lo recibido mientras ESE motor estaba en el tanque (no el tanque que tiene hoy)
+      const sumin = estado.recepciones
+        .filter((x) => x.estacion_id === estacion.id && x.motor_equipo_id === m.equipo_id && !x.anulado_at)
+        .map((x) => ({ id: x.id, dia: diaLocal(x.fecha_hora), galones: x.galones, entrego: choferes.find((c) => c.id === x.chofer_id)?.nombre ?? null }))
       let filas = filasDeHoja(estado.registros.filter((r) => r.estacion_id === estacion.id), { equipoId: m.equipo_id, desde, hasta }, senales, sumin)
       if (soloAlertas) filas = filas.filter((f) => f.senal !== null)
       return { motor: m, titulo: etiquetaMotor(m.codigo, m.nombre), filas }
@@ -391,12 +345,12 @@ export function PestanaHistorial({
   // Resumen de la temporada (se calcula en el teléfono, también sin señal): motores elegidos (o todos los de la estación) y fechas del filtro
   const cifras = useMemo(() => {
     const ids = new Set(motoresSel.length > 0 ? motoresSel : motores.map((m) => m.equipo_id))
-    const tanquesIds = new Set(motores.filter((m) => ids.has(m.equipo_id)).map((m) => m.tanque?.id).filter((x): x is string => Boolean(x)))
     const enRango = (dia: string) => (!desde || dia >= desde) && (!hasta || dia <= hasta)
     const regs = estado.registros.filter((r) => r.estacion_id === estacion.id && ids.has(r.equipo_id) && enRango(r.fecha))
     const recibido = estado.recepciones
       // el recibido de un registro ya incluye lo recibido ese día en su tanque: aparte solo van los días sin registro
-      .filter((x) => x.estacion_id === estacion.id && !x.anulado_at && x.tanque_id !== null && tanquesIds.has(x.tanque_id) && enRango(diaLocal(x.fecha_hora)) && !regs.some((r) => r.fecha === diaLocal(x.fecha_hora) && r.tanque_id === x.tanque_id))
+      // sql/198: lo recibido por esos motores (el motor que estaba en el tanque al recibir)
+      .filter((x) => x.estacion_id === estacion.id && !x.anulado_at && x.tanque_id !== null && x.motor_equipo_id != null && ids.has(x.motor_equipo_id) && enRango(diaLocal(x.fecha_hora)) && !regs.some((r) => r.fecha === diaLocal(x.fecha_hora) && r.tanque_id === x.tanque_id))
       .reduce((n, x) => n + x.galones, 0)
     return resumirRegistros(regs, recibido)
   }, [estado.registros, estado.recepciones, estacion.id, motores, motoresSel, desde, hasta])

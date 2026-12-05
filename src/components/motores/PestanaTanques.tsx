@@ -10,10 +10,13 @@ import { Boton } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
 import { formatearFechaHoraCorta } from '@/lib/estados'
 import { cantidad } from '@/lib/fertirriego/calculos'
-import { nombreQuien, quienAjuste, textoAjuste, type EstadoMotores, type TanqueFijo } from '@/lib/motores/estado'
+import { useState } from 'react'
+import { nombreQuien, type AvisoAjuste, type EstadoMotores, type TanqueFijo } from '@/lib/motores/estado'
 import { semaforoTanque } from '@/lib/motores/senales'
 import { FilaToque } from './ElementosMotor'
 import { MedidorTanque } from './MedidorTanque'
+import { AvisosAjuste } from './AvisosAjuste'
+import { HistorialTanque } from './HistorialTanque'
 
 export function PestanaTanques({
   tanques,
@@ -98,7 +101,15 @@ export function DetalleTanque({
   onCambiar,
   onAlinear,
   onCerrar,
+  avisos = [],
+  onDescartarAviso,
+  codigoDe,
 }: {
+  /** sql/198: ajustes vigentes de este tanque (descartables). */
+  avisos?: AvisoAjuste[]
+  onDescartarAviso?: (clave: string, valor: number) => void
+  /** sql/198: código del motor (también de los que ya no están) para el historial de movimientos. */
+  codigoDe?: (equipoId: string) => string
   tanque: TanqueFijo
   saldo: number
   motor: string | null
@@ -115,16 +126,12 @@ export function DetalleTanque({
   onCerrar: () => void
 }) {
   const sem = semaforoTanque(saldo, tanque.capacidad_gal)
-  // Últimas entradas: recepciones y ajustes contra el visor. Orden: lo último GUARDADO primero (193: una recepción con fecha
-  // anterior también se ve arriba al guardarla); cada una muestra la fecha del hecho (dd/mm/aaaa hh:mm, Honduras).
-  const recientes = [
-    ...estado.recepciones
-      .filter((r) => r.tanque_id === tanque.id && !r.anulado_at)
-      .map((r) => ({ id: `r${r.id}`, ts: r.fecha_hora, orden: r.recibido_en ?? r.fecha_hora, linea: `+${cantidad(r.galones)} gal`, quien: nombreQuien(estado, r.registrado_por) ?? '', nota: null as string | null })),
-    ...(estado.ajustes ?? [])
-      .filter((a) => a.tanque_id === tanque.id)
-      .map((a) => ({ id: `j${a.id}`, ts: a.fecha_hora, orden: a.fecha_hora, linea: `${a.cantidad > 0 ? '+' : '−'}${cantidad(Math.abs(a.cantidad))} gal`, quien: quienAjuste(a), nota: textoAjuste(a) as string | null })),
-  ]
+  const [verHistorial, setVerHistorial] = useState(false)
+  // Últimas entradas: recepciones (sql/198: los ajustes contra el visor ya no se listan; salen como avisos vigentes). Orden: lo
+  // último GUARDADO primero (193); cada una muestra la fecha del hecho (dd/mm/aaaa hh:mm, Honduras).
+  const recientes = estado.recepciones
+    .filter((r) => r.tanque_id === tanque.id && !r.anulado_at)
+    .map((r) => ({ id: `r${r.id}`, ts: r.fecha_hora, orden: r.recibido_en ?? r.fecha_hora, linea: `+${cantidad(r.galones)} gal`, quien: nombreQuien(estado, r.registrado_por) ?? '' }))
     .sort((x, y) => Date.parse(y.orden) - Date.parse(x.orden))
     .slice(0, 6)
     // guardada más de una hora después de su fecha (p. ej. una recepción de ayer anotada hoy): se dice cuándo se guardó
@@ -133,13 +140,19 @@ export function DetalleTanque({
     <Modal abierto titulo={`Tanque ${tanque.nombre}`} onCerrar={onCerrar}>
       <div className="flex flex-col gap-2" data-detalle-tanque={tanque.nombre}>
         <FilaToque nivel={sem.nivel} titulo="Nivel" linea2={<MedidorTanque saldo={saldo} capacidad={tanque.capacidad_gal} grande />} linea3={motor ? `Motor ${motor}` : 'Sin motor'} />
+        {onDescartarAviso && <AvisosAjuste avisos={avisos} onDescartar={onDescartarAviso} />}
+        <Boton variante="secundario" className="min-h-11 w-full" aria-expanded={verHistorial} onClick={() => setVerHistorial((v) => !v)} data-historial-movimientos>
+          {verHistorial ? 'Ocultar historial de movimientos' : 'Historial de movimientos'}
+        </Boton>
+        {verHistorial && tanque.estacion_id && (
+          <HistorialTanque estado={estado} tanqueId={tanque.id} estacionId={tanque.estacion_id} codigoDe={codigoDe ?? ((id) => estado.motores.find((m) => m.equipo_id === id)?.codigo ?? 'Motor')} />
+        )}
         <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Últimas entradas</p>
         {recientes.length === 0 && <p className="text-sm text-slate-500">Sin entradas en 45 días.</p>}
         {recientes.map((r) => (
           <p key={r.id} className="text-sm text-slate-700" data-entrada-tanque={r.id}>
             <strong className="tabular-nums text-slate-900">{r.linea}</strong> · {formatearFechaHoraCorta(r.ts)}{r.quien ? ` · ${r.quien}` : ''}
             {r.guardadoDespues ? <span className="block text-xs text-slate-500">Guardado el {formatearFechaHoraCorta(r.orden)}</span> : null}
-            {r.nota ? <span className="block text-xs text-slate-500">{r.nota}</span> : null}
           </p>
         ))}
         {puedeRecibir && (
