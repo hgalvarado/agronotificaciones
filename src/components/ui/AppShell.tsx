@@ -9,6 +9,7 @@ import { marcarSalidaVoluntaria } from '@/components/auth/GuardiaSesion'
 import { IconChevronDown, IconLogout, IconMas } from './Icons'
 import { CampanaNotificaciones } from './CampanaNotificaciones'
 import { PedirAvisos } from './PedirAvisos'
+import { AlertaFlotante } from '@/components/alertas/AlertaFlotante'
 import { IndicadorConexion } from '@/components/campo/IndicadorConexion'
 import { Logo } from './Logo'
 import { SelectorTema } from './SelectorTema'
@@ -203,6 +204,7 @@ export function AppShell({
     <div className="min-h-dvh lg:flex">
       <AvisoFlotante aviso={aviso} />
       <PedirAvisos />
+      <AlertaFlotante puedeVer={sinMigracion || concedidos.has('alertas:ver')} puedeAlinear={sinMigracion || concedidos.has('motores:configurar')} />
       {/* ---------------- Barra lateral (escritorio) ---------------- */}
       <aside className="no-imprimir sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
         {/* La marca es el camino de vuelta a la portada (migración 71).

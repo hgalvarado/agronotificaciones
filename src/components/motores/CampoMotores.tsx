@@ -16,7 +16,7 @@ import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
 import { FiltroEstaciones } from '@/components/campo/FiltroEstaciones'
 import { useEstacionElegida } from '@/lib/campo/estacionElegida'
 import { RegistroServiceWorker } from '@/components/fertirriego/RegistroServiceWorker'
-import { conCustodiaLocal } from '@/lib/fertirriego/calculos'
+import { cantidad, conCustodiaLocal } from '@/lib/fertirriego/calculos'
 import { AvisoRechazos } from '@/components/campo/AvisoRechazos'
 import { EVENTO_GUARDADO_FALLIDO, type GuardadoFallido } from '@/lib/fertirriego/guardadoFondo'
 import { useCampo } from '@/lib/fertirriego/useCampo'
@@ -41,6 +41,7 @@ import { PestanaHistorial } from './PestanaHistorial'
 import { PestanaHoy, type AccionHoy } from './PestanaHoy'
 import { DetalleMotor, PestanaMotores, type AccionMotor } from './PestanaMotores'
 import { DetalleTanque, PestanaTanques } from './PestanaTanques'
+import { AlinearVisor } from './AlinearVisor'
 import { VistaGeneral } from './VistaGeneral'
 import { FormCambiarTanque } from './FormCambiarTanque'
 import { ProveedorModoAcceso } from '@/lib/campo/modoAcceso'
@@ -71,6 +72,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
   const [pestanaElegida, setPestana] = useState<Pestana>('hoy')
   const [preparado, setPreparado] = useState(false)
   const [ventana, setVentana] = useState<Ventana | null>(null)
+  const [alinearTanque, setAlinearTanque] = useState<string | null>(null)
   const [motorHistorial, setMotorHistorial] = useState<string | undefined>(undefined)
   const [aviso, setAviso] = useState<string | null>(null)
   const [fallo, setFallo] = useState<GuardadoFallido | null>(null)
@@ -358,6 +360,8 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
                 estado={me}
                 puedeRecibir={puedeRegistrar}
                 puedeCambiar={puedeCambiarTanque}
+                puedeAlinear={puedeConfigurar}
+                onAlinear={() => setAlinearTanque(t.id)}
                 onCambiar={() => setVentana({ tipo: 'cambiar_tanque', equipoId: '', tanqueId: t.id })}
                 onRecibir={() => setVentana({ tipo: 'recibir', equipoId: '', tanqueId: t.id })}
                 onDevolver={() => setVentana({ tipo: 'devolver', equipoId: '', tanqueId: t.id })}
@@ -365,6 +369,16 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               />
             )
           })()}
+          {alinearTanque && (
+            <AlinearVisor
+              tanqueId={alinearTanque}
+              onCerrar={() => setAlinearTanque(null)}
+              onAlineado={(a) => {
+                guardado(a === 0 ? 'Ya cuadraba.' : `Tanque alineado (${a > 0 ? '+' : ''}${cantidad(a)} gal).`)
+                mot.actualizar()
+              }}
+            />
+          )}
           {motorVentana && ventana?.tipo === 'corregir' && me.registros.find((x) => x.id === ventana.registroId) && (
             <FormRegistroMotor
               motor={motorVentana}

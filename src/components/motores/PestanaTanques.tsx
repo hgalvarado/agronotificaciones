@@ -88,9 +88,11 @@ export function DetalleTanque({
   estado,
   puedeRecibir,
   puedeCambiar = false,
+  puedeAlinear = false,
   onRecibir,
   onDevolver,
   onCambiar,
+  onAlinear,
   onCerrar,
 }: {
   tanque: TanqueFijo
@@ -100,6 +102,9 @@ export function DetalleTanque({
   puedeRecibir: boolean
   /** sql/179: cambiar el motor que usa este tanque. */
   puedeCambiar?: boolean
+  /** sql/188: alinear el saldo con el visor (administrador o «Configurar»). */
+  puedeAlinear?: boolean
+  onAlinear?: () => void
   onRecibir: () => void
   onDevolver: () => void
   onCambiar?: () => void
@@ -132,6 +137,11 @@ export function DetalleTanque({
         {puedeCambiar && onCambiar && (
           <Boton variante="secundario" className="min-h-11 w-full" onClick={onCambiar} data-cambiar-motor-tanque>
             Cambiar de motor
+          </Boton>
+        )}
+        {puedeAlinear && onAlinear && (
+          <Boton variante="secundario" className="min-h-11 w-full" onClick={onAlinear} data-alinear-visor-tanque>
+            Alinear con el visor
           </Boton>
         )}
         <Boton variante="fantasma" className="min-h-11" onClick={onCerrar}>
