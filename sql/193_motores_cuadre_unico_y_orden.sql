@@ -279,8 +279,12 @@ declare
 begin
     if coalesce((e->>'ajuste')::numeric, 0) <> 0 then
         n := (e->>'cambio')::numeric;
-        v_cab := format('%s: %s → %s gal (%s%s).', v_t, public._mot_num_txt((e->>'saldo_antes')::numeric),
-                        public._mot_num_txt((e->>'saldo_despues')::numeric), case when n >= 0 then '+' else '−' end, public._mot_num_txt(abs(n)));
+        if abs(n) < 0.005 then
+            v_cab := format('%s: sigue en %s gal.', v_t, public._mot_num_txt((e->>'saldo_despues')::numeric));
+        else
+            v_cab := format('%s: %s → %s gal (%s%s).', v_t, public._mot_num_txt((e->>'saldo_antes')::numeric),
+                            public._mot_num_txt((e->>'saldo_despues')::numeric), case when n > 0 then '+' else '−' end, public._mot_num_txt(abs(n)));
+        end if;
         v_vis := case when e ? 'visor_fecha' then format(' Igualado al visor del %s.', public._mot_dm((e->>'visor_fecha')::date)) else ' Igualado al visor.' end;
         if coalesce((e->>'dentro_visor')::numeric, 0) > 0 then
             v_dentro := format(' %s gal ya estaban en el visor.', public._mot_num_txt((e->>'dentro_visor')::numeric));

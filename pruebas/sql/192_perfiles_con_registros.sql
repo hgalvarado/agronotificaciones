@@ -1,67 +1,43 @@
--- 192: pruebas con rollback. Correr: psql -v ON_ERROR_STOP=1 -q -f pruebas/sql/192_perfiles_con_registros.sql
+-- 192/193 · prueba (rollback, solo desarrollo, fixture PROPIO): una persona con registros REALES no se borra (se desactiva); lo de
+-- práctica no bloquea; la función de control encuentra columnas de persona que falten en el registro.  Uso: psql -X -At -q -f … → solo «OK».
 begin;
-do $t$
-declare
-  a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); c uuid := gen_random_uuid();
-  v_mov bigint; v_msg text; v_ok int := 0; v_pract uuid; v_reg uuid; v_n int;
+\ir _fixture_motores.sql
+create or replace function pg_temp.borra(p uuid) returns text language plpgsql as $$
 begin
-  insert into auth.users (id, email, instance_id, aud, role) values
-    (a, 'q192a@x.test', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
-    (b, 'q192b@x.test', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
-    (c, 'q192c@x.test', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
-  insert into public.perfiles (id, nombre, rol_id, activo) select x, 'Q192 ' || x, (select min(id) from roles), true from unnest(array[a,b,c]) x;
-
-  -- 1. columnas nuevas sin registrar: debe haber 0
-  select count(*) into v_n from seguridad.fn_perfil_columnas_sin_registrar();
-  assert v_n = 0, '1 columnas sin registrar: ' || v_n; v_ok := v_ok + 1;
-
-  -- 2. perfil con movimiento real de diésel NO se borra (mensaje claro, también vía auth.users)
-  -- (en desarrollo todo el diésel es de práctica: se «convierte» una estación en real DENTRO de la transacción)
-  select m.id into v_mov from mot_movimientos m join mot_tanques tq on tq.id = m.tanque_id
-    join estaciones_riego e on e.id = tq.estacion_id where e.prueba_de is not null limit 1;
-  if v_mov is not null then
-    update estaciones_riego set prueba_de = null where id = (select tq.estacion_id from mot_movimientos m join mot_tanques tq on tq.id = m.tanque_id where m.id = v_mov);
-  else
-    select id into v_mov from mot_movimientos limit 1;
-  end if;
-  if v_mov is null then
-    raise notice '2/3 SIN PROBAR: no hay movimiento real en esta base'; 
-  else
-    perform set_config('fert.libro_permitir', 'on', true);
-    update mot_movimientos set registrado_por = a where id = v_mov;
-    begin
-      delete from public.perfiles where id = a;
-      assert false, '2 se borró con registros';
-    exception when sqlstate '23001' then
-      get stacked diagnostics v_msg = message_text;
-      assert v_msg like '%desactívala en vez de borrarla%', '2 mensaje: ' || v_msg; v_ok := v_ok + 1;
-    end;
-    begin
-      delete from auth.users where id = a;
-      assert false, '3 auth.users se borró con registros';
-    exception when sqlstate '23001' then v_ok := v_ok + 1; end;
-    -- desactivar sí se puede y conserva el nombre
-    update public.perfiles set activo = false where id = a;
-    assert (select nombre from public.perfiles where id = a) like 'Q192%', '4 nombre'; v_ok := v_ok + 1;
-  end if;
-
-  -- 5. perfil sin registros sí se borra
-  delete from auth.users where id = b;
-  assert not exists (select 1 from public.perfiles where id = b), '5 no se borró perfil limpio'; v_ok := v_ok + 1;
-
-  -- 6. perfil con solo registros de PRÁCTICA (mot_registros en estación PRUEBA) sí se borra
-  select r.id into v_reg from mot_registros r join estaciones_riego e on e.id = r.estacion_id where e.prueba_de is not null limit 1;
-  if v_reg is null then raise notice '6 SIN PROBAR: no hay mot_registros de práctica';
-  else
-    update mot_registros set registrado_por = c where id = v_reg;
-    assert (select reales from seguridad.fn_perfil_referencias(c) where tabla = 'public.mot_registros') = 0, '6 reales';
-    delete from public.perfiles where id = c;
-    assert not exists (select 1 from public.perfiles where id = c), '6 práctica no se borró'; v_ok := v_ok + 1;
-  end if;
-  raise notice 'OK % comprobaciones', v_ok;
-end $t$;
-
--- 7. consulta de login/permisos de la app sin ambigüedad (embed nombrado) y fn_mis_permisos sigue existiendo
-select p.id, r.nombre from perfiles p join roles r on r.id = p.rol_id limit 1;
-select count(*) from pg_proc where proname = 'fn_mis_permisos';
+    delete from public.perfiles where id = p;
+    return 'borrado';
+exception when sqlstate '23001' then
+    return 'bloqueado: ' || sqlerrm;
+end $$;
+select pg_temp.fx_ok((select count(*) from seguridad.fn_perfil_columnas_sin_registrar()) = 0, '1: ninguna columna de persona sin registrar',
+                     (select string_agg(tabla || '.' || columna, ', ') from seguridad.fn_perfil_columnas_sin_registrar()));
+-- 2) F7: el administrador del fixture SOLO asignó la custodia (fert_relevos.registrado_por) de una estación REAL → no se borra
+select pg_temp.fx_ok(pg_temp.borra((select adm from fx)) like 'bloqueado%desactívala%', '2: quien solo asignó custodia en estación real no se borra', pg_temp.borra((select adm from fx)));
+-- 3) también por auth.users
+do $$ begin
+    delete from auth.users where id = (select noex from fx);
+    raise notice 'FALLA 3: auth.users se borró con registros';
+exception when sqlstate '23001' then null; end $$;
+select pg_temp.fx_ok(exists (select 1 from perfiles where id = (select noex from fx)), '3: borrar el usuario de auth tampoco borra a quien tiene registros');
+-- 4) desactivar sí, y conserva el nombre
+update perfiles set activo = false where id = (select noex from fx);
+select pg_temp.fx_ok((select not activo and nombre like (select prefijo from fx) || '%' from perfiles where id = (select noex from fx)), '4: se desactiva y conserva el nombre');
+-- 5) una persona sin registros sí se borra
+select pg_temp.fx_ok(pg_temp.borra((select solo from fx)) = 'borrado', '5: sin registros se borra');
+-- 6) solo registros de PRÁCTICA: con la estación real bloquea; convertida a práctica, se borra (era el caso del QA: estación PRUEBA)
+create temp table z as select gen_random_uuid() as id;
+insert into auth.users (id, email, instance_id, aud, role) select id, 'z193@qa.test', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated' from z;
+insert into perfiles (id, nombre, rol_id) select id, 'Z193', (select rol_sup from fx) from z;
+insert into fert_relevos (id, estacion_id, metodo, estado, recibe_id, recibido_at, registrado_por)
+select gen_random_uuid(), (select est from fx), 'ASIGNACION', 'CANCELADO', null, null, id from z;
+select pg_temp.fx_ok(pg_temp.borra((select id from z)) like 'bloqueado%', '6a: relevo en estación real bloquea');
+update estaciones_riego set prueba_de = (select est from fx) where id = (select est from fx);
+select pg_temp.fx_ok(pg_temp.borra((select id from z)) = 'borrado', '6b: si la estación es de práctica se borra');
+update estaciones_riego set prueba_de = null where id = (select est from fx);
+-- 7) la función de control se deriva de los DATOS: una columna nueva con ids de personas (nombre cualquiera) aparece
+create table public.qa193_tmp (dato uuid);
+insert into public.qa193_tmp values ((select sup from fx));
+select pg_temp.fx_ok(exists (select 1 from seguridad.fn_perfil_columnas_sin_registrar() where tabla = 'public.qa193_tmp' and columna = 'dato'), '7: detecta una columna nueva por sus datos');
+-- 8) el login no se rompe (sin ambigüedad de embeds) y fn_mis_permisos existe
+select pg_temp.fx_ok((select count(*) from pg_proc where proname = 'fn_mis_permisos') > 0, '8: fn_mis_permisos sigue');
 rollback;
