@@ -12,6 +12,7 @@ import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { aEntradaLocal, ahoraIso, deEntradaLocal } from '@/lib/fechas/zona'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
+import { contarLetras } from '@/lib/fertirriego/corregir'
 import type { Chofer, EstadoCampo, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
 import type { EstadoMotores, RecepcionMotor, TanqueFijo } from '@/lib/motores/estado'
 import { exentoDeAlertasCuadre, recepcionesRecientes, resumenRecepcion, textoGalones, ultimoRegistroTanque } from '@/lib/motores/cuadre'
@@ -91,7 +92,7 @@ export function FormRecibirDiesel({
       rapido
       construir={async ({ ubicacion, enNombreDe }) => {
         if (tanques.length === 0) return 'Sin tanques. Pide uno a Torre de Control.'
-        if (corregir && !motivoOpcional && motivo.trim().length < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
+        if (corregir && !motivoOpcional && contarLetras(motivo) < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
         const fh = deEntradaLocal(fechaHora)
         if (!fh) return 'Falta la fecha y hora.'
         if (Date.parse(fh) > Date.now() + 5 * 60_000) return 'La fecha no puede ser futura.'

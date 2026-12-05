@@ -14,7 +14,7 @@ export function AvisoRechazos({ rechazos, onCerrar }: { rechazos: { id: string; 
           <p className="font-semibold">No se aceptó: {r.resumen}</p>
           <p className="mt-0.5 text-xs">{r.mensaje}</p>
           <p className="mt-0.5 text-xs">Quedó en «Envíos» (toca el indicador de arriba) para corregirlo o pedir ayuda.</p>
-          <button type="button" className="mt-1 min-h-11 text-xs font-semibold text-red-800 underline" onClick={() => onCerrar(r.id)}>
+          <button type="button" className="mt-2 min-h-11 w-full rounded-xl border border-red-300 bg-white px-4 text-sm font-semibold text-red-800" onClick={() => onCerrar(r.id)}>
             Entendido
           </button>
         </div>

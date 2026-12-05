@@ -14,6 +14,7 @@ import { AreaTexto, Campo, Insignia } from '@/components/ui/Primitivos'
 import { ayerIso, deEntradaLocal, ahoraIso, hoyIso } from '@/lib/fechas/zona'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
+import { contarLetras } from '@/lib/fertirriego/corregir'
 import type { Estacion, Operacion, Persona, PermisoHistorico } from '@/lib/fertirriego/tipos'
 import { exentoDeAlertasCuadre, resumenRegistro, textoGalones } from '@/lib/motores/cuadre'
 import { useConfirmarSuma } from './ConfirmarSuma'
@@ -231,7 +232,7 @@ export function FormRegistroMotor({
       permisoHistorico={esHistorico}
       construir={async ({ ubicacion, enNombreDe }) => {
         if (!fecha) return 'Falta la fecha.'
-        if (corregir && !motivoOpcional && motivo.trim().length < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
+        if (corregir && !motivoOpcional && contarLetras(motivo) < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
         if (esHistorico && fecha >= hoy) return 'Histórico: elige un día anterior a hoy.'
         if (!completo) return 'Escribe un número válido.'
         const rpmNum = rpm.trim() ? num(rpm) : null
@@ -275,18 +276,14 @@ export function FormRegistroMotor({
         // Corregir: el registro corregido se asienta a nombre de quien lo hizo originalmente (así no exige tener la estación a cargo)
         const silencio = Boolean(corregir) && motivoOpcional && !motivo.trim()   // admin sin motivo: sin huella, ni en la cola
         const nombreDe = corregir ? (corregir.registrado_por && corregir.registrado_por !== yo.id ? corregir.registrado_por : enNombreDe) : enNombreDe
-        const nuevo = crearOperacion('motor_registro_diario', { ...a.datos, ...(esHistorico ? { historica: true } : {}) }, {
+        // sql/189: corregir = UNA sola operación que anula el viejo y guarda el nuevo en la misma transacción (todo o nada)
+        const datosCorreccion = corregir ? { corrige_id: corregir.id, ...(motivo.trim() ? { motivo: `Corrección: ${motivo.trim()}` } : { silencioso: true }) } : {}
+        const nuevo = crearOperacion('motor_registro_diario', { ...a.datos, ...(esHistorico ? { historica: true } : {}), ...datosCorreccion }, {
           ubicacion,
           enNombreDe: nombreDe,
           resumen: `${corregir && !silencio ? 'Registro CORREGIDO' : esHistorico ? 'Registro HISTÓRICO' : 'Registro diario'} · ${motor.codigo} · ${fmtFecha(fecha).slice(0, 5)}${calc.horas !== null ? ` · ${calc.horas} h` : ''}`,
         })
-        if (!corregir) return [nuevo]
-        // Corregir = anular el registro viejo (el tanque vuelve a como estaba) y guardar el corregido, EN ESE ORDEN: la cola se ordena
-        // por creado_en (a segundos), así que el corregido lleva un segundo MÁS que la anulación; si no, a veces iría primero y la
-        // base lo rechazaría («Ya hay un registro de ese día») dejando el día sin registro.
-        const anula = crearOperacion('anulacion', { estacion_id: estacion.id, documento_tipo: 'motor_registro', documento_id: corregir.id, ...(motivo.trim() ? { motivo: `Corrección: ${motivo.trim()}` } : { silencioso: true }) }, { ubicacion, enNombreDe, resumen: silencio ? `Registro diario · ${motor.codigo}` : `Corrección · anula registro del ${fmtFecha(corregir.fecha).slice(0, 5)}` })
-        nuevo.creado_en = ahoraIso(new Date(Date.parse(anula.creado_en) + 1000))
-        return [anula, nuevo]
+        return [nuevo]
       }}
     >
       {dialogo}

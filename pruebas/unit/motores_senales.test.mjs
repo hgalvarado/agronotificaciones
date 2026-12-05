@@ -198,3 +198,23 @@ test('auditor: filtros por texto, dónde está, estación y semáforo; lo urgent
   assert.deepEqual(f({ niveles: ['rojo', 'gris'] }), ['M1', 'M4'])
   assert.deepEqual(f({ texto: 'papalon' }), ['M3'])
 })
+
+test('sql/189: una recepción del mismo día guardada DESPUÉS del registro no da «Visor inicial: faltan»', () => {
+  const previo = reg('2026-11-10', { horo_fin: 106, visor_fin: 188 })
+  const r = reg('2026-11-11', { horo_ini: 106, visor_ini: 188, visor_fin: 176, recibido_gal: 30, recibido_en: '2026-11-11T20:00:00Z' })
+  const rec = (recibido_en) => [{ tanque_id: 'T', galones: 30, fecha_hora: '2026-11-11T23:00:00Z', anulado_at: null, recibido_en }]
+  const codigos = (rs) => S.senalesDeRegistro(r, previo, [], rs).map((x) => x.codigo)
+  assert.ok(!codigos(rec('2026-11-11T22:00:00Z')).includes('VISOR_FALTA'), 'guardada 2 h después: no se espera en el visor')
+  assert.ok(!codigos(rec('2026-11-12T03:00:00Z')).includes('VISOR_FALTA'), 'guardada después: no se espera en el visor')
+  assert.ok(codigos(rec('2026-11-11T19:00:00Z')).includes('VISOR_FALTA'), 'guardada antes: sí estaba en el visor (el operador debió sumarla)')
+  assert.ok(codigos(rec(undefined)).includes('VISOR_FALTA'), 'sin hora de llegada: como antes')
+})
+
+test('recepcionYaEnVisor: la guardada DESPUÉS del registro no estaba en su visor (sql/186/189)', () => {
+  const reg = { recibido_en: '2026-12-03T22:00:00Z' }
+  assert.equal(S.recepcionYaEnVisor({ recibido_en: '2026-12-03T20:00:00Z' }, reg), true)    // antes: ya en el visor
+  assert.equal(S.recepcionYaEnVisor({ recibido_en: '2026-12-03T22:00:00Z' }, reg), true)    // mismo instante: antes
+  assert.equal(S.recepcionYaEnVisor({ recibido_en: '2026-12-04T01:00:00Z' }, reg), false)   // después
+  assert.equal(S.recepcionYaEnVisor({}, reg), true)                                          // sin hora: como antes
+  assert.equal(S.recepcionYaEnVisor({ recibido_en: 'basura' }, reg), true)
+})

@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react'
-import { Boton } from '@/components/ui/Primitivos'
+import { Boton, Insignia } from '@/components/ui/Primitivos'
 import { EliminarPorCompleto } from '@/components/fertirriego/EliminarPorCompleto'
 import { formatearFechaHora } from '@/lib/estados'
 import { cantidad } from '@/lib/fertirriego/calculos'
@@ -157,12 +157,17 @@ export function PestanaHistorial({
             }
             derecha={r.rendimiento_gal_h === null ? undefined : <span>{cantidad(r.rendimiento_gal_h)} <span className="text-[11px] font-normal text-slate-500">gal/h</span></span>}
             linea2={`Horómetro ${cantidad(r.horo_ini)} → ${cantidad(r.horo_fin)} · Visor ${cantidad(r.visor_ini)} → ${cantidad(r.visor_fin)} · Toca para ver todo`}
-            linea3={<ChipsSenales avisos={r.anulado_at ? [] : s} />}
+            linea3={
+              <span className="flex flex-wrap items-center gap-1">
+                {!r.anulado_at && (r.observaciones ?? []).includes('CORREGIDO') && <span data-insignia-corregido><Insignia tono="violeta">Corregido</Insignia></span>}
+                <ChipsSenales avisos={r.anulado_at ? [] : s} />
+              </span>
+            }
             onToque={() => alternar(clave)}
             abierta={abierta === clave}
           >
             <DetalleRegistroMotor r={r} quien={nombreQuien(estado, r.registrado_por)} senales={s}>
-              {acciones('motor_registro', 'mot_registro', r.id, `Registro del ${r.fecha}`, Boolean(r.anulado_at), r)}
+              {acciones('motor_registro', 'mot_registro', r.id, `Registro del ${r.fecha.slice(8, 10)}/${r.fecha.slice(5, 7)}/${r.fecha.slice(0, 4)}`, Boolean(r.anulado_at), r)}
             </DetalleRegistroMotor>
           </FilaToque>
         ),
@@ -187,6 +192,7 @@ export function PestanaHistorial({
             nivel={x.anulado_at ? 'gris' : 'verde'}
             titulo={<span className={x.anulado_at ? 'line-through opacity-60' : ''}>Combustible recibido · {cantidad(x.galones)} gal</span>}
             linea2={x.tanque_id ? `Tanque ${tanqueNombre.get(x.tanque_id) ?? '—'}` : 'Antes del tanque fijo'}
+            linea3={!x.anulado_at && x.corregida ? <span data-insignia-corregido><Insignia tono="violeta">Corregido</Insignia></span> : undefined}
             onToque={() => alternar(clave)}
             abierta={abierta === clave}
           >

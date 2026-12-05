@@ -72,6 +72,8 @@ export type RegistroMotor = {
   rend_ref_gal_h: number | null
   registrado_por: string | null
   fecha_hora: string
+  /** sql/189: cuándo llegó a la base (sirve para saber si una recepción del mismo día se guardó antes o después). */
+  recibido_en?: string | null
   anulado_at: string | null
   motivo_anulacion: string | null
   observaciones: string[] | null
@@ -88,6 +90,10 @@ export type RecepcionMotor = {
   fecha_hora: string
   comentario: string | null
   registrado_por: string | null
+  /** sql/189: cuándo llegó a la base. */
+  recibido_en?: string | null
+  /** sql/189: corregida con motivo por alguien que no es el administrador (insignia «Corregido»). */
+  corregida?: boolean
   anulado_at: string | null
   motivo_anulacion: string | null
 }

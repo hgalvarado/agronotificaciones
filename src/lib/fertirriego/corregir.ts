@@ -39,10 +39,15 @@ export const MOTIVO_MINIMO = 10
 export const MOTIVO_MINIMO_ADMIN = 3
 export const MOTIVO_MAXIMO = 500
 
+/** Letras del motivo (sin espacios, números ni signos): el mínimo se cuenta en letras, igual que la base (`_letras`, sql/189). */
+export function contarLetras(texto: string): number {
+  return (texto.match(/\p{L}/gu) ?? []).length
+}
+
 /** null si el motivo sirve; si no, el aviso. */
 export function validarMotivo(motivo: string, minimo: number = MOTIVO_MINIMO): string | null {
   const m = motivo.trim()
-  if (m.length < minimo) return `Escribe el motivo de la corrección (mínimo ${minimo} letras).`
+  if (contarLetras(m) < minimo) return `Escribe el motivo de la corrección (mínimo ${minimo} letras).`
   if (m.length > MOTIVO_MAXIMO) return `El motivo es muy largo (máximo ${MOTIVO_MAXIMO} letras).`
   return null
 }

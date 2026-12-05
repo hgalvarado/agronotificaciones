@@ -310,7 +310,7 @@ export function AppShell({
             {verAvisos && <CampanaNotificaciones />}
             <button
               onClick={salir}
-              className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               aria-label="Cerrar sesión"
               title="Cerrar sesión"
             >
@@ -338,7 +338,7 @@ export function AppShell({
             {verAvisos && <CampanaNotificaciones compacta />}
             <button
               onClick={salir}
-              className="rounded-lg p-2 text-slate-400 transition-colors active:bg-slate-100"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-slate-400 transition-colors active:bg-slate-100"
               aria-label="Cerrar sesión"
             >
               <IconLogout />

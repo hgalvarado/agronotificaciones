@@ -187,21 +187,34 @@ export function horasMantDetalle(
   return { horas: r2(horas), estimadas: r2(est) }
 }
 
+/**
+ * Regla única (sql/186): una recepción del MISMO día de un registro diario ya estaba en el visor de ese registro solo si se guardó
+ * ANTES que él; la guardada DESPUÉS suma al tanque y el operador no la conocía. Sin horas de llegada (estado viejo) se asume que sí
+ * estaba (como antes).
+ */
+export function recepcionYaEnVisor(rec: { recibido_en?: string | null }, registro: { recibido_en?: string | null }): boolean {
+  if (!rec.recibido_en || !registro.recibido_en) return true
+  const a = Date.parse(rec.recibido_en)
+  const b = Date.parse(registro.recibido_en)
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return true
+  return a <= b
+}
+
 // ---------------------------------------------------------------- señales por día de registro (§5.2)
 
 type RegSenal = Pick<
   RegistroMotor,
   'id' | 'equipo_id' | 'fecha' | 'estacion_id' | 'tanque_id' | 'horo_ini' | 'horo_fin' | 'horas' | 'visor_ini' | 'visor_fin' | 'gastado_gal' | 'recibido_gal' | 'rendimiento_gal_h' | 'rpm' | 'horo_cambiado' | 'visor_cambiado' | 'dif_visor_gal' | 'horas_estimadas' | 'rend_ref_gal_h' | 'anulado_at'
-> & { fecha_hora?: string }
+> & { fecha_hora?: string; recibido_en?: string | null }
 
 /** Las señales de un día, con el registro anterior del mismo motor (`prev`) y los 10 anteriores con rendimiento (`hist`). */
 export function senalesDeRegistro(
   r: RegSenal,
   prev: RegSenal | null,
   hist: RegSenal[],
-  recepciones: Pick<RecepcionMotor, 'tanque_id' | 'galones' | 'fecha_hora' | 'anulado_at'>[],
+  recepciones: Pick<RecepcionMotor, 'tanque_id' | 'galones' | 'fecha_hora' | 'anulado_at' | 'recibido_en'>[],
   /** sql/155: diésel devuelto a bodega (resta entre el día anterior, incluido, y este día, excluido: igual que la base). */
-  devoluciones: Pick<RecepcionMotor, 'tanque_id' | 'galones' | 'fecha_hora' | 'anulado_at'>[] = [],
+  devoluciones: Pick<RecepcionMotor, 'tanque_id' | 'galones' | 'fecha_hora' | 'anulado_at' | 'recibido_en'>[] = [],
   /**
    * Registro anterior del MISMO TANQUE (de cualquier motor): el visor sigue al tanque, no al motor (reemplazo temporal: otro motor
    * gastó de ese tanque entre medio). Sin pasarlo (undefined) se usa `prev`, como antes.
@@ -230,7 +243,9 @@ export function senalesDeRegistro(
     const enRango = recepciones.filter((x) => !x.anulado_at && x.tanque_id === r.tanque_id && diaLocal(x.fecha_hora) > prev.fecha && diaLocal(x.fecha_hora) < r.fecha).reduce((s, x) => s + x.galones, 0)
     const delDia = recepciones.filter((x) => !x.anulado_at && x.tanque_id === r.tanque_id && diaLocal(x.fecha_hora) === r.fecha).reduce((s, x) => s + x.galones, 0)
     const devuelto = devoluciones.filter((x) => !x.anulado_at && x.tanque_id === r.tanque_id && diaLocal(x.fecha_hora) >= prev.fecha && diaLocal(x.fecha_hora) < r.fecha).reduce((s, x) => s + x.galones, 0)
-    const esperado = prev.visor_fin + enRango + Math.max(delDia, r.recibido_gal) - devuelto
+    // sql/189: una recepción del mismo día guardada DESPUÉS del registro no la conocía quien registró (no entra en su visor inicial)
+    const tardias = recepciones.filter((x) => !x.anulado_at && x.tanque_id === r.tanque_id && diaLocal(x.fecha_hora) === r.fecha && !recepcionYaEnVisor(x, r)).reduce((s, x) => s + x.galones, 0)
+    const esperado = prev.visor_fin + enRango + Math.max(delDia - tardias, r.recibido_gal - tardias, 0) - devuelto
     const d = r.visor_ini - esperado
     if (d < -TOLERANCIA_GAL) add('rojo', 'VISOR_FALTA', `Visor inicial: faltan ${t(-d)} gal.`)
     else if (d > TOLERANCIA_GAL) add('amarillo', 'VISOR_SOBRA', `Visor inicial: sobran ${t(d)} gal. ¿Falta recibir combustible?`)
@@ -261,8 +276,8 @@ export function senalesDeRegistro(
 /** Señales de TODOS los registros bajados (por registro), con las mismas reglas de la base. Sin red. */
 export function senalesPorRegistro(
   registros: RegSenal[],
-  recepciones: Pick<RecepcionMotor, 'tanque_id' | 'galones' | 'fecha_hora' | 'anulado_at'>[],
-  devoluciones: Pick<RecepcionMotor, 'tanque_id' | 'galones' | 'fecha_hora' | 'anulado_at'>[] = [],
+  recepciones: Pick<RecepcionMotor, 'tanque_id' | 'galones' | 'fecha_hora' | 'anulado_at' | 'recibido_en'>[],
+  devoluciones: Pick<RecepcionMotor, 'tanque_id' | 'galones' | 'fecha_hora' | 'anulado_at' | 'recibido_en'>[] = [],
   codigoMotor?: (equipoId: string) => string | null
 ): Map<string, Aviso[]> {
   const mapa = new Map<string, Aviso[]>()
@@ -288,6 +303,7 @@ export function senalesPorRegistro(
 /** Observaciones de captura que sí interesan en la fila (el resto son detalle técnico). */
 export const OBS_MOTOR: Record<string, { nivel: NivelAviso; texto: string }> = {
   REGISTRO_HISTORICO: { nivel: 'info', texto: 'Registro histórico' },
+  CORREGIDO: { nivel: 'info', texto: 'Corregido' },   // sql/189
   SUMINISTRO_DURANTE_DIA: { nivel: 'info', texto: 'Entró combustible ese día' },
   MOTOR_NO_ASIGNADO_EN_FECHA: { nivel: 'amarillo', texto: 'Motor sin asignar esa fecha' },
   MOTOR_EN_TALLER_EN_FECHA: { nivel: 'amarillo', texto: 'Motor en taller esa fecha' },

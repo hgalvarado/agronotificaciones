@@ -116,3 +116,12 @@ test('horas: la corrección visible del turno y día', () => {
   assert.equal(c.correccionDeHoras(e, 'T', '2026-11-27').id, 'C1')
   assert.equal(c.correccionDeHoras(e, 'T', '2026-11-28'), null)
 })
+
+test('sql/189: el motivo cuenta LETRAS (no espacios, números ni signos)', async () => {
+  const M = await import(pathToFileURL(resolve('src/lib/fertirriego/corregir.ts')).href)
+  assert.equal(M.contarLetras('a b c.   1234 ñÁ'), 5)
+  assert.notEqual(M.validarMotivo('1 2 3 4 5 6 7 8 9 0 . . .'), null)       // 10 caracteres pero 0 letras
+  assert.notEqual(M.validarMotivo('abc def gh'), null)                       // 8 letras
+  assert.equal(M.validarMotivo('abc def ghij'), null)                        // 10 letras
+  assert.equal(M.validarMotivo('ok', 2), null)
+})
