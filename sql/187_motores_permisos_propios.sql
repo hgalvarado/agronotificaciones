@@ -81,3 +81,12 @@ $v$    if p_en_nombre is not null then
 $v$    if p_en_nombre is not null and p_en_nombre is distinct from (select auth.uid()) then   -- 187:mismo
         if not public.fn_fert_puede(p_estacion, 'en_nombre_de') then$v$,
 $v$187:mismo$v$);
+
+-- 5 · corregir el registro de OTRA persona: quien puede «Anular» en Motores puede registrar a nombre de quien hizo ese registro
+--     (la corrección es anular + guardar; no pide «Registrar por otro» de Fertirriego). Solo a nombre de autores de registros de esa estación.
+select pg_temp.parchar('public._mot_autorizar(uuid, text, timestamptz, boolean, uuid)',
+$v$        if not public.fn_fert_puede(p_estacion, 'en_nombre_de') then$v$,
+$v$        if not (public.fn_fert_puede(p_estacion, 'en_nombre_de')
+                or (public.fn_tiene_permiso('motores', 'anular')
+                    and exists (select 1 from public.mot_registros z where z.estacion_id = p_estacion and z.registrado_por = p_en_nombre))) then   -- 187:autor$v$,
+$v$187:autor$v$);
