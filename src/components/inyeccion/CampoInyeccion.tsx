@@ -268,11 +268,11 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
               Aplicar por lote
             </Boton>
           ) : (
-            <Alerta tono="ambar">Tu rol puede ver Inyección pero no registrar. Se configura en Permisos.</Alerta>
+            <Alerta tono="ambar">Tu rol puede ver Inyección pero no registrar. Pídelo a tu supervisor.</Alerta>
           )}
 
           <div role="tablist" aria-label="Inyección" className={`grid gap-1 rounded-xl bg-slate-100 p-1 ${['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4'][visibles.length] ?? 'grid-cols-4'}`} data-pestanas-inyeccion>
-            {visibles.length === 0 && <span className="p-2 text-sm text-slate-600">Tu rol no tiene pestañas en Inyección. Se configura en Permisos.</span>}
+            {visibles.length === 0 && <span className="p-2 text-sm text-slate-600">Tu rol no tiene pestañas en Inyección. Pídelo a tu supervisor.</span>}
             {visibles.map(([id, texto]) => (
               <button
                 key={id}

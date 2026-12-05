@@ -397,7 +397,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
             <span hidden data-estacion={estacion.nombre} />
 
             <AvisoDestinoPerdido alerta={alerta} />
-            {visibles.length === 0 && <Alerta tono="ambar">Tu rol no tiene pestañas en Fertirriego. Se configura en Permisos.</Alerta>}
+            {visibles.length === 0 && <Alerta tono="ambar">Tu rol no tiene pestañas en Fertirriego. Pídelo a tu supervisor.</Alerta>}
             <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
               {visibles.map((p) => (
                 <button

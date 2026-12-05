@@ -53,7 +53,7 @@ export function puedeRegistrar(
   if (modo?.porZona) {
     return (modo.permitido ?? estacion.permisos.aplicar)
       ? { si: true, porOtro: false, motivo: null }
-      : { si: false, porOtro: false, motivo: 'Tu rol no tiene permiso para registrar aquí. Se configura en Permisos.' }
+      : { si: false, porOtro: false, motivo: 'Tu rol no tiene permiso para registrar aquí. Pídelo a tu supervisor.' }
   }
   if (estacion.custodio_id === yo.id && estacion.custodia_estado !== 'EN_ENTREGA') return { si: true, porOtro: false, motivo: null }
   if (estacion.permisos.en_nombre_de) return { si: true, porOtro: true, motivo: null }
