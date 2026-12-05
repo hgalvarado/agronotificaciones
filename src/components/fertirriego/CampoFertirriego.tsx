@@ -15,7 +15,7 @@ import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
 import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
 import { FiltroEstaciones } from '@/components/campo/FiltroEstaciones'
 import { useEstacionElegida } from '@/lib/campo/estacionElegida'
-import { formatearFechaHora } from '@/lib/estados'
+import { formatearFechaHoraCorta } from '@/lib/estados'
 import { hoyIso } from '@/lib/fechas/zona'
 import { CLAVE_BODEGA_GENERAL, armarBodega, type BodegaGeneral } from '@/lib/fertirriego/bodegaGeneral'
 import { conCustodiaLocal, saldosLocales } from '@/lib/fertirriego/calculos'
@@ -171,7 +171,9 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
   const destinoEstacion = alerta.destino.estacion
 
   const estaciones = estado?.estaciones ?? []
-  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones, pestanasValidas: clavesVisibles, pestanaPorDefecto: pestanaPorDefectoFert, setEstacionId, setPestana: ponerPestana, alListo })
+  const { sincronizarAhora } = campo
+  const refrescarDestino = useCallback(() => void sincronizarAhora(), [sincronizarAhora])
+  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones, pestanasValidas: clavesVisibles, pestanaPorDefecto: pestanaPorDefectoFert, setEstacionId, setPestana: ponerPestana, alListo, refrescar: refrescarDestino })
   useResaltarDestino(alerta, { listo: preparado, ids: [alerta.destino.registro, alerta.destino.fecha] })
   const estacionServidor = estaciones.find((e) => e.id === estacionId) ?? estaciones[0] ?? null
   // La custodia como la ve ESTE teléfono (incluye los relevos que aún no se envían)
@@ -335,16 +337,16 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
           </div>
         </div>
       )}
-      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} />
+      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} avisos={campo.avisos} onCerrarAviso={campo.cerrarAviso} />
       {fallos.map((f) => (
         <div key={f.id} role="alert" data-guardado-fallido className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-300">
           <p className="font-bold">No se pudo guardar «{f.formulario}» ({f.estacion}, {f.hora}).</p>
           <p className="mt-0.5 text-xs">Lo que escribiste quedó como borrador. Error: {f.error}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Boton tamano="sm" onClick={() => reintentar(f)} data-reintentar-guardado>
+            <Boton tamano="md" onClick={() => reintentar(f)} data-reintentar-guardado>
               Reintentar
             </Boton>
-            <Boton tamano="sm" variante="secundario" onClick={() => void compartirFallo(f)} data-avisar-fallo>
+            <Boton tamano="md" variante="secundario" onClick={() => void compartirFallo(f)} data-avisar-fallo>
               Avisar
             </Boton>
             <button type="button" className="ml-auto text-xs font-semibold text-red-800 underline" onClick={() => setFallos((x) => x.filter((y) => y.id !== f.id))}>
@@ -391,11 +393,11 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
               zona={zona}
               onZona={elegirZona}
             />}
-            <AvisoModoPruebas estacionNombre={estacion.nombre} />
+            <AvisoModoPruebas estacion={estacion} />
             <span hidden data-estacion={estacion.nombre} />
 
             <AvisoDestinoPerdido alerta={alerta} />
-            {visibles.length === 0 && <Alerta tono="ambar">Tu rol no tiene pestañas en Fertirriego. Se configura en Permisos.</Alerta>}
+            {visibles.length === 0 && <Alerta tono="ambar">Tu rol no tiene pestañas en Fertirriego. Pídelo a tu supervisor.</Alerta>}
             <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
               {visibles.map((p) => (
                 <button

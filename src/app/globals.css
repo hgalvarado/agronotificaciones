@@ -383,6 +383,8 @@ html[data-tema='oscuro'] {
   --color-sky-100: #143148;
   --color-violet-50: #241a3a;
   --color-violet-100: #2d2049;
+  --color-blue-50: #10213a;
+  --color-rose-50: #2e141c;
 
   /* --- Sombras: en oscuro se ven como manchas; casi se apagan --- */
   --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.4);
@@ -437,6 +439,21 @@ html[data-tema='oscuro'] .text-sky-800 { color: #78c4f0; }
 html[data-tema='oscuro'] .text-sky-900 { color: #a9d9f5; }
 html[data-tema='oscuro'] .text-violet-600,
 html[data-tema='oscuro'] .text-violet-800 { color: #b79bf5; }
+/* 194 (QA-2 F1): los tonos de aviso que faltaban (text-amber-950 sobre fondo oscuro quedaba a 1,3:1) */
+html[data-tema='oscuro'] .text-amber-600,
+html[data-tema='oscuro'] .text-amber-950,
+html[data-tema='oscuro'] .text-naranja-900 { color: #f8a06c; }
+html[data-tema='oscuro'] .text-red-500,
+html[data-tema='oscuro'] .text-red-950 { color: #fb8b8b; }
+html[data-tema='oscuro'] .text-emerald-600,
+html[data-tema='oscuro'] .text-emerald-900 { color: #56dda6; }
+html[data-tema='oscuro'] .text-sky-600,
+html[data-tema='oscuro'] .text-sky-700 { color: #78c4f0; }
+html[data-tema='oscuro'] .text-blue-700 { color: #93c5fd; }
+html[data-tema='oscuro'] .text-violet-700 { color: #b79bf5; }
+html[data-tema='oscuro'] .text-rose-500,
+html[data-tema='oscuro'] .text-rose-700 { color: #fda4af; }
+html[data-tema='oscuro'] .text-lima-300 { color: #b2d972; }
 
 /* `bg-slate-900 text-white` es el «seleccionado» de los grupos de
  * botones. En oscuro el 900 se confunde con el fondo, así que ese estado

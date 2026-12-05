@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { AreaTexto, Campo } from '@/components/ui/Primitivos'
 import { MarcoRegistro } from '@/components/fertirriego/MarcoRegistro'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
+import { contarLetras, MOTIVO_MINIMO } from '@/lib/fertirriego/corregir'
 import type { Estacion, Operacion, Persona } from '@/lib/fertirriego/tipos'
 
 export type AnulableMotor = { tipo: 'motor_registro' | 'diesel_recepcion' | 'diesel_devolucion' | 'motor_asignacion'; id: string; texto: string }
@@ -45,7 +46,7 @@ export function FormAnularMotor({
       sinCustodia
       textoGuardar="Anular"
       construir={({ ubicacion, enNombreDe }) => {
-        if (!motivoOpcional && !motivo.trim()) return 'Escribe por qué se anula.'
+        if (!motivoOpcional && contarLetras(motivo) < MOTIVO_MINIMO) return `Escribe por qué se anula (mínimo ${MOTIVO_MINIMO} letras).`
         return [
           crearOperacion('anulacion', { estacion_id: estacion.id, documento_tipo: doc.tipo, documento_id: doc.id, ...(motivo.trim() ? { motivo: motivo.trim() } : {}), ...(aceptaNegativo ? { acepta_saldo_negativo: true } : {}) }, { ubicacion, enNombreDe, resumen: `Anulación · ${doc.texto}` }),
         ]

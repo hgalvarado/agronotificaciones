@@ -6,7 +6,7 @@
  */
 
 import { Boton, Insignia } from '@/components/ui/Primitivos'
-import { formatearFechaHora } from '@/lib/estados'
+import { formatearFechaHoraCorta } from '@/lib/estados'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import type { EstadoCampo, Estacion, Operacion, Persona, Relevo } from '@/lib/fertirriego/tipos'
 import { ESTADOS_NOVEDAD } from './FormEntregarRelevo'
@@ -51,7 +51,7 @@ export function VistaRelevos({
       {pendientesLocales.map((o) => (
         <div key={o.id} className="rounded-xl bg-amber-50 p-3 text-sm ring-1 ring-inset ring-amber-200">
           <p className="font-semibold text-amber-800">{o.resumen}</p>
-          <p className="text-xs text-slate-500">{formatearFechaHora(o.creado_en)} · guardado en el teléfono, por enviar</p>
+          <p className="text-xs text-slate-500">{formatearFechaHoraCorta(o.creado_en)} · guardado en el teléfono, por enviar</p>
           {o.tipo === 'relevo_entregar' && (
             <button type="button" onClick={onMostrarCodigo} className="mt-1 text-xs font-bold text-brand-700 underline" data-mostrar-codigo>
               Mostrar mi código
@@ -76,8 +76,8 @@ export function VistaRelevos({
             </span>
           </div>
           <p className="text-xs text-slate-500">
-            {r.entregado_at ? `Entregó ${formatearFechaHora(r.entregado_at)}` : ''}
-            {r.recibido_at ? ` · recibió ${formatearFechaHora(r.recibido_at)}` : ''}
+            {r.entregado_at ? `Entregó ${formatearFechaHoraCorta(r.entregado_at)}` : ''}
+            {r.recibido_at ? ` · recibió ${formatearFechaHoraCorta(r.recibido_at)}` : ''}
             {r.metodo === 'CODIGO' ? ' · con código' : r.metodo === 'SESION' ? ' · con sesión' : ''}
           </p>
           {r.novedades.length > 0 && (
@@ -107,7 +107,7 @@ export function VistaRelevos({
                     {anulada && (
                       <p className="mt-0.5 text-slate-600" data-diferencia-motivo>
                         <Insignia tono="gris">Anulada</Insignia> {d.anulado_por_nombre ? `por ${d.anulado_por_nombre}` : ''}
-                        {d.anulado_at ? ` · ${formatearFechaHora(d.anulado_at)}` : ''}
+                        {d.anulado_at ? ` · ${formatearFechaHoraCorta(d.anulado_at)}` : ''}
                         {d.motivo_anulacion ? ` — ${d.motivo_anulacion}` : ''}
                       </p>
                     )}

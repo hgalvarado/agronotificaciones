@@ -9,6 +9,7 @@ import { marcarSalidaVoluntaria } from '@/components/auth/GuardiaSesion'
 import { IconChevronDown, IconLogout, IconMas } from './Icons'
 import { CampanaNotificaciones } from './CampanaNotificaciones'
 import { PedirAvisos } from './PedirAvisos'
+import { AlertaFlotante } from '@/components/alertas/AlertaFlotante'
 import { IndicadorConexion } from '@/components/campo/IndicadorConexion'
 import { Logo } from './Logo'
 import { SelectorTema } from './SelectorTema'
@@ -170,9 +171,12 @@ export function AppShell({
 
   // En el celular los grupos se aplanan: cada avance es su propia
   // entrada, que es más directo que un desplegable dentro de una hoja.
+  // 194: «Campo: Campo» → «Campo». El nombre del grupo solo se antepone si el del hijo se repite en otro grupo.
+  const hijos = visibles.flatMap((i) => i.hijos ?? [])
+  const repetido = (e: string) => hijos.filter((h) => h.etiqueta === e).length + visibles.filter((v) => !v.hijos?.length && v.etiqueta === e).length > 1
   const planos: ItemNav[] = visibles.flatMap((i) =>
     i.hijos && i.hijos.length > 0
-      ? i.hijos.map((h) => ({ ...h, etiqueta: `${i.etiqueta}: ${h.etiqueta}` }))
+      ? i.hijos.map((h) => ({ ...h, etiqueta: h.etiqueta === i.etiqueta || !repetido(h.etiqueta) ? h.etiqueta : `${i.etiqueta}: ${h.etiqueta}` }))
       : [i]
   )
 
@@ -203,6 +207,7 @@ export function AppShell({
     <div className="min-h-dvh lg:flex">
       <AvisoFlotante aviso={aviso} />
       <PedirAvisos />
+      <AlertaFlotante yoId={usuarioId} puedeVer={sinMigracion || concedidos.has('alertas:ver')} puedeAlinear={sinMigracion || concedidos.has('motores:configurar')} />
       {/* ---------------- Barra lateral (escritorio) ---------------- */}
       <aside className="no-imprimir sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
         {/* La marca es el camino de vuelta a la portada (migración 71).
@@ -308,7 +313,7 @@ export function AppShell({
             {verAvisos && <CampanaNotificaciones />}
             <button
               onClick={salir}
-              className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               aria-label="Cerrar sesión"
               title="Cerrar sesión"
             >
@@ -323,7 +328,7 @@ export function AppShell({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Encabezado móvil */}
         <header ref={medirEncabezado} className="no-imprimir sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/85 px-4 py-3 backdrop-blur-md lg:hidden">
-          <Link href="/" className="flex min-w-0 items-center gap-2.5" aria-label="Ir al inicio">
+          <Link href="/" className="flex min-h-11 min-w-0 items-center gap-2.5" aria-label="Ir al inicio">
             <Logo tamano={32} className="rounded-lg" />
             <div className="min-w-0">
               <p className="break-words text-sm font-bold leading-tight text-slate-900">{nombre}</p>
@@ -336,7 +341,7 @@ export function AppShell({
             {verAvisos && <CampanaNotificaciones compacta />}
             <button
               onClick={salir}
-              className="rounded-lg p-2 text-slate-400 transition-colors active:bg-slate-100"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-slate-400 transition-colors active:bg-slate-100"
               aria-label="Cerrar sesión"
             >
               <IconLogout />

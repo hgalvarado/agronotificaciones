@@ -7,19 +7,20 @@
  * filas y «Ver más». Las señales se calculan aquí con las reglas de la base, así que funcionan sin señal.
  */
 
-import { useEffect, useMemo, useState } from 'react'
-import { Boton } from '@/components/ui/Primitivos'
+import { useMemo, useState } from 'react'
+import { Boton, Insignia } from '@/components/ui/Primitivos'
 import { EliminarPorCompleto } from '@/components/fertirriego/EliminarPorCompleto'
-import { formatearFechaHora } from '@/lib/estados'
+import { formatearFechaHoraCorta } from '@/lib/estados'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import { DESTINOS_DEVOLUCION } from '@/lib/fertirriego/devolucionBodega'
 import type { TipoEliminable } from '@/lib/fertirriego/eliminar'
 import type { Chofer, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
-import { diaLocal, nombreQuien, type EstadoMotores, type MotorEstacion, type RecepcionMotor, type RegistroMotor } from '@/lib/motores/estado'
+import { diaLocal, nombreQuien, quienAjuste, textoAjuste, type EstadoMotores, type MotorEstacion, type RecepcionMotor, type RegistroMotor } from '@/lib/motores/estado'
 import { filasDeHoja } from '@/lib/motores/hoja'
 import { resumirRegistros } from '@/lib/motores/resumenTemporada'
 import { descargarHoja } from '@/lib/motores/hojaArchivo'
 import { peorNivel, senalesPorRegistro } from '@/lib/motores/senales'
+import { libroConCola, visorIniEsperado } from '@/lib/motores/cuadre'
 import { DatoHoja, etiquetaMotor, FilaToque, ChipsSenales } from './ElementosMotor'
 import { useModoAcceso } from '@/lib/campo/modoAcceso'
 import { isoDe } from '@/lib/fechas/zona'
@@ -81,11 +82,12 @@ export function PestanaHistorial({
   const [anulando, setAnulando] = useState<AnulableMotor | null>(null)
   const [eliminando, setEliminando] = useState<{ tipo: TipoEliminable; id: string; texto: string } | null>(null)
   // Los registros van POR MOTOR: se abre con un motor elegido (el que pidieron, o el primero). «Todos» sigue disponible.
-  const [motoresSel, setMotoresSel] = useState<string[]>(motorInicial ? [motorInicial] : motores[0] ? [motores[0].equipo_id] : [])
-  // Al cambiar de estación (otros motores) se elige el primero de la nueva
-  useEffect(() => {
-    if (motoresSel.length > 0 && !motoresSel.every((id) => motores.some((m) => m.equipo_id === id))) setMotoresSel(motores[0] ? [motores[0].equipo_id] : [])
-  }, [motores, motoresSel])
+  const [eleccion, setMotoresSel] = useState<string[]>(motorInicial ? [motorInicial] : motores[0] ? [motores[0].equipo_id] : [])
+  // Al cambiar de estación (otros motores) vale el primero de la nueva (se deriva: sin efecto que reescriba el estado)
+  const motoresSel = useMemo(
+    () => (eleccion.length > 0 && !eleccion.every((id) => motores.some((m) => m.equipo_id === id)) ? (motores[0] ? [motores[0].equipo_id] : []) : eleccion),
+    [eleccion, motores]
+  )
   const [soloAlertas, setSoloAlertas] = useState(false)
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
   const [limite, setLimite] = useState(40)
@@ -97,7 +99,12 @@ export function PestanaHistorial({
   const puede = puedeAnular && (modoAcceso.permisos?.anular ?? estacion.permisos.anular)
   const codigoDe = useMemo(() => new Map(estado.motores.map((m) => [m.equipo_id, etiquetaMotor(m.codigo, m.nombre)])), [estado.motores])
   const tanqueNombre = useMemo(() => new Map((estado.tanques ?? []).map((t) => [t.id, t.nombre])), [estado.tanques])
-  const senales = useMemo(() => senalesPorRegistro(estado.registros, estado.recepciones, estado.devoluciones ?? [], (id) => estado.motores.find((m) => m.equipo_id === id)?.codigo ?? null), [estado.registros, estado.recepciones, estado.devoluciones, estado.motores])
+  // sql/194: el visor inicial esperado de cada registro sale de la regla única (orden guardado por la base + lo que está en cola)
+  const libroVisor = useMemo(() => libroConCola(estado, cola).estado, [estado, cola])
+  const senales = useMemo(
+    () => senalesPorRegistro(estado.registros, estado.recepciones, estado.devoluciones ?? [], (id) => estado.motores.find((m) => m.equipo_id === id)?.codigo ?? null, (r) => visorIniEsperado(libroVisor, r as RegistroMotor)),
+    [estado.registros, estado.recepciones, estado.devoluciones, estado.motores, libroVisor]
+  )
   const tanquesDeMotores = useMemo(() => new Map(estado.motores.map((m) => [m.equipo_id, m.tanque?.id ?? null])), [estado.motores])
 
   const acciones = (tipo: AnulableMotor['tipo'], elim: TipoEliminable, id: string, texto: string, anulado: boolean, reg?: RegistroMotor, rec?: RecepcionMotor) => (
@@ -157,12 +164,17 @@ export function PestanaHistorial({
             }
             derecha={r.rendimiento_gal_h === null ? undefined : <span>{cantidad(r.rendimiento_gal_h)} <span className="text-[11px] font-normal text-slate-500">gal/h</span></span>}
             linea2={`Horómetro ${cantidad(r.horo_ini)} → ${cantidad(r.horo_fin)} · Visor ${cantidad(r.visor_ini)} → ${cantidad(r.visor_fin)} · Toca para ver todo`}
-            linea3={<ChipsSenales avisos={r.anulado_at ? [] : s} />}
+            linea3={
+              <span className="flex flex-wrap items-center gap-1">
+                {!r.anulado_at && (r.observaciones ?? []).includes('CORREGIDO') && <span data-insignia-corregido><Insignia tono="violeta">Corregido</Insignia></span>}
+                <ChipsSenales avisos={r.anulado_at ? [] : s} />
+              </span>
+            }
             onToque={() => alternar(clave)}
             abierta={abierta === clave}
           >
             <DetalleRegistroMotor r={r} quien={nombreQuien(estado, r.registrado_por)} senales={s}>
-              {acciones('motor_registro', 'mot_registro', r.id, `Registro del ${r.fecha}`, Boolean(r.anulado_at), r)}
+              {acciones('motor_registro', 'mot_registro', r.id, `Registro del ${r.fecha.slice(8, 10)}/${r.fecha.slice(5, 7)}/${r.fecha.slice(0, 4)}`, Boolean(r.anulado_at), r)}
             </DetalleRegistroMotor>
           </FilaToque>
         ),
@@ -187,13 +199,14 @@ export function PestanaHistorial({
             nivel={x.anulado_at ? 'gris' : 'verde'}
             titulo={<span className={x.anulado_at ? 'line-through opacity-60' : ''}>Combustible recibido · {cantidad(x.galones)} gal</span>}
             linea2={x.tanque_id ? `Tanque ${tanqueNombre.get(x.tanque_id) ?? '—'}` : 'Antes del tanque fijo'}
+            linea3={!x.anulado_at && x.corregida ? <span data-insignia-corregido><Insignia tono="violeta">Corregido</Insignia></span> : undefined}
             onToque={() => alternar(clave)}
             abierta={abierta === clave}
           >
             <div className="mx-3 mb-2 mt-1 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200" data-detalle-recepcion-motor>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
                 <DatoHoja etiqueta="Galones" valor={cantidad(x.galones)} />
-                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHora(x.fecha_hora)} />
+                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHoraCorta(x.fecha_hora)} />
                 <DatoHoja etiqueta="Tanque" valor={x.tanque_id ? (tanqueNombre.get(x.tanque_id) ?? '—') : null} />
                 <DatoHoja etiqueta="Entregó (chofer)" valor={chofer} />
                 <DatoHoja etiqueta="Vehículo" valor={placa} />
@@ -234,7 +247,7 @@ export function PestanaHistorial({
               <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
                 <DatoHoja etiqueta="Galones" valor={cantidad(x.galones)} />
                 <DatoHoja etiqueta="A dónde" valor={destino} />
-                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHora(x.fecha_hora)} />
+                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHoraCorta(x.fecha_hora)} />
                 <DatoHoja etiqueta="Tanque" valor={tanqueNombre.get(x.tanque_id) ?? null} />
                 <DatoHoja etiqueta="Saldo antes" valor={x.saldo_antes === null ? null : `${cantidad(x.saldo_antes)} gal`} />
                 <DatoHoja etiqueta="Saldo después" valor={x.saldo_despues === null ? null : `${cantidad(x.saldo_despues)} gal`} />
@@ -256,6 +269,41 @@ export function PestanaHistorial({
                   </Boton>
                 </div>
               )}
+            </div>
+          </FilaToque>
+        ),
+      })
+    }
+    // sql/191: ajustes del tanque contra el visor (dinero: cada ajuste se ve, con quién y por qué)
+    for (const x of estado.ajustes ?? []) {
+      if (x.estacion_id !== estacion.id) continue
+      const clave = `j${x.id}`
+      const signo = `${x.cantidad > 0 ? '+' : '−'}${cantidad(Math.abs(x.cantidad))} gal`
+      lista.push({
+        clave,
+        dia: diaLocal(x.fecha_hora),
+        ts: x.fecha_hora,
+        motorId: null,
+        tanqueId: x.tanque_id,
+        conAlerta: false,
+        fila: (
+          <FilaToque
+            key={clave}
+            atributos={{ 'data-ajuste-tanque': String(x.id), 'data-destino': clave }}
+            nivel={Math.abs(x.cantidad) >= 3 ? 'info' : 'gris'}
+            titulo={`Ajuste del tanque ${tanqueNombre.get(x.tanque_id) ?? ''} · ${signo}`.replace('  ', ' ')}
+            linea2={`${textoAjuste(x)} · ${quienAjuste(x)}`}
+            onToque={() => alternar(clave)}
+            abierta={abierta === clave}
+          >
+            <div className="mx-3 mb-2 mt-1 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200" data-detalle-ajuste-tanque>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
+                <DatoHoja etiqueta="Cantidad" valor={signo} />
+                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHoraCorta(x.fecha_hora)} />
+                <DatoHoja etiqueta="Tanque" valor={tanqueNombre.get(x.tanque_id) ?? null} />
+                <DatoHoja etiqueta="Quién" valor={quienAjuste(x)} />
+                <DatoHoja etiqueta="Qué pasó" valor={textoAjuste(x)} ancho />
+              </dl>
             </div>
           </FilaToque>
         ),
@@ -285,7 +333,7 @@ export function PestanaHistorial({
             <div className="mx-3 mb-2 mt-1 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200" data-detalle-movimiento-motor>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
                 <DatoHoja etiqueta="Qué pasó" valor={nombreMovimiento(a)} />
-                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHora(a.fecha_hora)} />
+                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHoraCorta(a.fecha_hora)} />
                 <DatoHoja etiqueta="De la estación" valor={nombreEstacion(a.estacion_origen)} />
                 <DatoHoja etiqueta="A la estación" valor={nombreEstacion(a.estacion_destino)} />
                 <DatoHoja etiqueta="Tanque" valor={a.tanque_id ? (tanqueNombre.get(a.tanque_id) ?? '—') : null} />
@@ -360,7 +408,7 @@ export function PestanaHistorial({
         desde,
         hasta,
         generadoPor: yo.nombre,
-        generadoEn: formatearFechaHora(new Date().toISOString()),
+        generadoEn: formatearFechaHoraCorta(new Date().toISOString()),
       },
       `Motores_${estacion.nombre}`
     )

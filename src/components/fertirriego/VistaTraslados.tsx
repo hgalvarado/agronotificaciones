@@ -5,7 +5,7 @@
  */
 
 import { Boton, Insignia } from '@/components/ui/Primitivos'
-import { formatearFechaHora } from '@/lib/estados'
+import { formatearFechaHoraCorta } from '@/lib/estados'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import type { EstadoCampo, Estacion, Operacion, Persona, Traslado } from '@/lib/fertirriego/tipos'
 import type { AccionTraslado } from './ResolverTraslado'
@@ -62,7 +62,7 @@ export function VistaTraslados({
         ))}
       </ul>
       <p className="mt-1 text-xs text-slate-500">
-        {formatearFechaHora(t.creado_at)} · pidió {t.creador ?? '—'} · autoriza {t.autorizador ?? '—'}
+        {formatearFechaHoraCorta(t.creado_at)} · pidió {t.creador ?? '—'} · autoriza {t.autorizador ?? '—'}
         {t.nota_autorizacion ? ` · «${t.nota_autorizacion}»` : ''}
         {t.nota_resolucion ? ` · «${t.nota_resolucion}»` : ''}
       </p>

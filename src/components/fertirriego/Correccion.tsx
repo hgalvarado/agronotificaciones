@@ -10,7 +10,7 @@
 
 import { createContext, useContext, type ReactNode } from 'react'
 import { cambiosDe, type CorreccionVisible, type LlamadaCorregir, type Resolutor, type TipoCorregible } from '@/lib/fertirriego/corregir'
-import { formatearFechaHora } from '@/lib/estados'
+import { formatearFechaHoraCorta } from '@/lib/estados'
 
 export type ContextoCorreccion = {
   tipo: TipoCorregible
@@ -44,7 +44,7 @@ export function DetalleCorreccion({ correccion, resolutor }: { correccion: Corre
   return (
     <div className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900 ring-1 ring-inset ring-sky-200" data-detalle-correccion>
       <p className="font-semibold">
-        Corregido por {correccion.corregido_por_nombre ?? 'persona sin nombre'} · {formatearFechaHora(correccion.corregido_en)}
+        Corregido por {correccion.corregido_por_nombre ?? 'persona sin nombre'} · {formatearFechaHoraCorta(correccion.corregido_en)}
       </p>
       <p className="break-words text-xs">Motivo: {correccion.motivo}</p>
       {cambios.length > 0 && (

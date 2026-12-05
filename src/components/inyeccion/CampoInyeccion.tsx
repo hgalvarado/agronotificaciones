@@ -31,7 +31,7 @@ import { useInyeccion } from '@/lib/inyeccion/useInyeccion'
 import { estacionPorDefecto, estacionesDeZona, marcoDeZona, planDeZona, zonaInicial, zonasDisponibles, type EstacionInyeccion } from '@/lib/inyeccion/zona'
 import { useZonaInyeccion } from '@/lib/inyeccion/zonaElegida'
 import { permisoHistoricoDe, useCampoExtras } from '@/lib/campo/useCampoExtras'
-import { AvisoModoPruebas } from '@/components/campo/AvisoModoPruebas'
+import { AvisoModoPruebas, esEstacionPrueba } from '@/components/campo/AvisoModoPruebas'
 import { FichaProducto } from './FichaProducto'
 import { FormAplicacionLote } from './FormAplicacionLote'
 import { VistaHistorialInyeccion } from './VistaHistorialInyeccion'
@@ -100,7 +100,13 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
     },
     [elegirEstacion, elegirZona, estacionesIny]
   )
-  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones: estacionesFert, pestanasValidas: clavesVisibles, pestanaPorDefecto: pestanaPorDefectoIny, setEstacionId: irAEstacion, setPestana: ponerPestana, alListo })
+  const { actualizar: actualizarIny } = iny
+  const { sincronizarAhora } = campo
+  const refrescarDestino = useCallback(() => {
+    actualizarIny()
+    void sincronizarAhora()
+  }, [actualizarIny, sincronizarAhora])
+  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones: estacionesFert, pestanasValidas: clavesVisibles, pestanaPorDefecto: pestanaPorDefectoIny, setEstacionId: irAEstacion, setPestana: ponerPestana, alListo, refrescar: refrescarDestino })
   useResaltarDestino(alerta, { listo: preparado, ids: [alerta.destino.registro, alerta.destino.fecha] })
 
   // Saldo por estación: si el teléfono tiene la estación en Fertirriego, con lo pendiente de enviar; si no, el del servidor
@@ -205,7 +211,7 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
   // Registro histórico: el permiso temporal de alguna estación de la zona (se registra con esa estación)
   const historico = estacionesZona.map((e) => permisoHistoricoDe(extras, e.id)).find((p) => p !== null) ?? null
   const bodega = estacionesZona.find((e) => e.id === bodegaElegida)?.id || estacionPorDefecto(estacionesZona, estacionId) || estacionesZona[0]?.id || ''
-  const estacionPrueba = estacionesZona.find((e) => e.nombre.startsWith('PRUEBA · '))?.nombre ?? ''
+  const estacionPrueba = estacionesZona.find((e) => esEstacionPrueba(e)) ?? null
 
   return (
     <div className="campo-legible flex flex-col gap-3 pb-6">
@@ -221,7 +227,7 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
           {aviso}
         </div>
       )}
-      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} />
+      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} avisos={campo.avisos} onCerrarAviso={campo.cerrarAviso} />
       {fallo && (
         <div role="alert" data-guardado-fallido className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-100">
           <p className="font-bold">No se pudo guardar «{fallo.formulario}» ({fallo.estacion}, {fallo.hora}).</p>
@@ -252,7 +258,7 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
             </div>
           )}
           <AvisoDestinoPerdido alerta={alerta} />
-          <AvisoModoPruebas estacionNombre={estacionPrueba} />
+          <AvisoModoPruebas estacion={estacionPrueba} />
           <span hidden data-zona={zona.nombre} />
 
           {puedeRegistrar && !registraAqui ? (
@@ -262,11 +268,11 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
               Aplicar por lote
             </Boton>
           ) : (
-            <Alerta tono="ambar">Tu rol puede ver Inyección pero no registrar. Se configura en Permisos.</Alerta>
+            <Alerta tono="ambar">Tu rol puede ver Inyección pero no registrar. Pídelo a tu supervisor.</Alerta>
           )}
 
           <div role="tablist" aria-label="Inyección" className={`grid gap-1 rounded-xl bg-slate-100 p-1 ${['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4'][visibles.length] ?? 'grid-cols-4'}`} data-pestanas-inyeccion>
-            {visibles.length === 0 && <span className="p-2 text-sm text-slate-600">Tu rol no tiene pestañas en Inyección. Se configura en Permisos.</span>}
+            {visibles.length === 0 && <span className="p-2 text-sm text-slate-600">Tu rol no tiene pestañas en Inyección. Pídelo a tu supervisor.</span>}
             {visibles.map(([id, texto]) => (
               <button
                 key={id}

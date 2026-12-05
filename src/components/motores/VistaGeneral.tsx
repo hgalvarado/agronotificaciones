@@ -14,7 +14,7 @@ import { useMemoria } from '@/lib/memoria/useMemoria'
 import { Boton } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
 import { SelectorMultiple } from '@/components/ui/SelectorMultiple'
-import { formatearFechaHora } from '@/lib/estados'
+import { formatearFechaHoraCorta } from '@/lib/estados'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import { compararPor, pronosticar, textoDias, type OrdenGeneral, type Pronostico } from '@/lib/motores/pronostico'
 import { filtrarResumen, type CifrasTemporada, type FichaMotor, type RegistroFicha, type ResumenMotorAuditor, type ResumenTemporadaServidor, type TemporadaInfo, type TramoFicha } from '@/lib/motores/auditoria'
@@ -290,7 +290,7 @@ function FichaMotorAuditor({ equipoId, generadoPor, temporadas, temporadasListas
       const t = id ? tramoDe.get(id) : undefined
       return { motor: etiquetaMotor(m.codigo, m.nombre), estacion: t?.estacion ?? m.estacion, zona: t?.zona ?? null, tanque: t?.tanque ?? null, filas: filasDeHoja(registros.filter((r) => (r.estacion_id ?? '') === id), {}, senalesDe) }
     })
-    descargarHoja(formato, { secciones, desde, hasta, generadoPor, generadoEn: formatearFechaHora(new Date().toISOString()) }, `Motor_${m.codigo}`)
+    descargarHoja(formato, { secciones, desde, hasta, generadoPor, generadoEn: formatearFechaHoraCorta(new Date().toISOString()) }, `Motor_${m.codigo}`)
   }
 
   return (
@@ -342,7 +342,7 @@ function FichaMotorAuditor({ equipoId, generadoPor, temporadas, temporadasListas
                 key={x.id}
                 nivel={x.anulado_at ? 'gris' : 'info'}
                 titulo={<span className={x.anulado_at ? 'line-through opacity-60' : ''}>{NOMBRE_MOV[x.tipo] ?? x.tipo}</span>}
-                linea2={`${formatearFechaHora(x.fecha_hora)}${x.motivo ? ` · ${x.motivo}` : ''}`}
+                linea2={`${formatearFechaHoraCorta(x.fecha_hora)}${x.motivo ? ` · ${x.motivo}` : ''}`}
                 linea3={`${x.horometro !== null ? `Horómetro ${cantidad(x.horometro)}` : 'Sin horómetro'}${x.registrado_por ? ` · ${x.registrado_por}` : ''}`}
               />
             ))}

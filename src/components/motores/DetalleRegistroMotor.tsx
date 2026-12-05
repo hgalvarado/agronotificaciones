@@ -8,7 +8,7 @@
 
 import type { ReactNode } from 'react'
 import { Insignia } from '@/components/ui/Primitivos'
-import { formatearFechaHora } from '@/lib/estados'
+import { formatearFechaHoraCorta } from '@/lib/estados'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import type { RegistroMotor } from '@/lib/motores/estado'
 import { OBS_MOTOR, type Aviso } from '@/lib/motores/senales'
@@ -50,7 +50,7 @@ export function DetalleRegistroMotor({
         <DatoHoja etiqueta="Observaciones" valor={r.comentario} ancho />
       </dl>
       <p className="mt-2 text-xs text-slate-600">
-        Registró: <strong className="text-slate-800">{quien ?? 'Persona sin nombre en este teléfono'}</strong> · {formatearFechaHora(r.fecha_hora)}
+        Registró: <strong className="text-slate-800">{quien ?? 'Persona sin nombre en este teléfono'}</strong> · {formatearFechaHoraCorta(r.fecha_hora)}
       </p>
       {r.horo_cambiado && <p className="text-xs text-slate-600">Se cambió el horómetro ese día.</p>}
       {r.visor_cambiado && <p className="text-xs text-slate-600">Se cambió el visor ese día.</p>}

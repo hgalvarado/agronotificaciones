@@ -14,10 +14,11 @@ import { AreaTexto, Campo, Insignia } from '@/components/ui/Primitivos'
 import { ayerIso, deEntradaLocal, ahoraIso, hoyIso } from '@/lib/fechas/zona'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
+import { contarLetras } from '@/lib/fertirriego/corregir'
 import type { Estacion, Operacion, Persona, PermisoHistorico } from '@/lib/fertirriego/tipos'
-import { exentoDeAlertasCuadre, resumenRegistro, textoGalones } from '@/lib/motores/cuadre'
+import { avisoTanqueRegistro, entradasTras, exentoDeAlertasCuadre, fechaPropuesta, fechasRegistradas, libroConCola, predecir, resumenRegistro, saldoLibro, textoGalones, visorIniEsperado, visorInicialPropuesto } from '@/lib/motores/cuadre'
 import { useConfirmarSuma } from './ConfirmarSuma'
-import { devueltoEnRango, recibidoEnDia, saldoTanqueLocal, type EstadoMotores, type MotorEstacion, type OperacionPendienteMotor, type RegistroMotor } from '@/lib/motores/estado'
+import { recibidoEnDia, type EstadoMotores, type MotorEstacion, type OperacionPendienteMotor, type RegistroMotor } from '@/lib/motores/estado'
 import { armarRegistroDiario, calcularRegistro, proponerInicial } from '@/lib/motores/registroDiario'
 import { alertasRegistro, fechaUltimaLocal, horasEstimadas, rendimientoReferencia } from '@/lib/motores/senales'
 import { MarcoRegistro } from '@/components/fertirriego/MarcoRegistro'
@@ -51,6 +52,7 @@ function CajaNumero({ valor, onCambiar, dato, etiqueta, deshabilitado = false }:
   return (
     <input
       inputMode="decimal"
+      onFocus={(e) => e.currentTarget.select()}
       aria-label={etiqueta}
       value={valor}
       disabled={deshabilitado}
@@ -110,7 +112,8 @@ export function FormRegistroMotor({
   const t0 = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v))
   const b = borrador.inicial
   const [motivo, setMotivo] = useState('')
-  const [fecha, setFecha] = useState(b?.fecha ?? c0?.fecha ?? ayerIso())
+  // 194: «Registrar día» nunca propone un día que ya tiene registro (ayer si está libre; si no, hoy)
+  const [fecha, setFecha] = useState(() => b?.fecha ?? c0?.fecha ?? fechaPropuesta(fechasRegistradas(estado, motor.equipo_id, pendientes), hoyIso(), ayerIso()) ?? hoyIso())
   const [horoIni, setHoroIni] = useState<string | null>(b?.horoIni ?? (c0 ? t0(c0.horo_ini) : null))
   const [horoFin, setHoroFin] = useState(b?.horoFin ?? (c0 ? t0(c0.horo_fin) : ''))
   const [visorIni, setVisorIni] = useState<string | null>(b?.visorIni ?? (c0 ? t0(c0.visor_ini) : null))
@@ -133,21 +136,22 @@ export function FormRegistroMotor({
   const siguiente = estado.registros.filter((r) => r.equipo_id === motor.equipo_id && !r.anulado_at && r.fecha > fecha).sort((a, b) => a.fecha.localeCompare(b.fecha))[0]
   const horoBase = propuesta.horoIni ?? siguiente?.horo_ini ?? motor.horo_ultimo ?? 0
   const horoIniTxt = horoMalo ? String(horoBase) : horoIni ?? (propuesta.horoIni !== null ? String(propuesta.horoIni) : '')
-  // El visor inicial = donde terminó el último registro + lo recibido ese día en el tanque (ej.: terminó en 47 y hoy entraron 150 → 197).
-  // En un registro histórico no se suma: no mueve el tanque.
-  const tanqueId = motor.tanque?.id ?? ''
+  // sql/194: el visor inicial sale de UNA regla (la de la base, con el orden que guarda): el final del registro anterior del tanque
+  // + lo que entró después de aquel visor (recepciones del día incluidas, devoluciones restadas). Corregir: el que DEBÍA tener ese
+  // registro (lo recibido después del original NO cuenta: F1). En un registro histórico no se compara contra el tanque.
+  const tanqueId = motor.tanque?.id ?? corregir?.tanque_id ?? ''
+  const libro = useMemo(() => libroConCola(estado, pendientes), [estado, pendientes])
   const recibidoHoy = tanqueId ? recibidoEnDia(tanqueId, fecha, estado, pendientes) : 0
-  // sql/155: lo devuelto a bodega desde el último registro (ese día incluido) hasta antes de esta fecha baja el visor esperado
-  const devuelto = tanqueId && propuesta.fechaBase && !esHistorico ? devueltoEnRango(tanqueId, propuesta.fechaBase, fecha, estado, pendientes) : 0
-  const visorPrevio = propuesta.visorIni !== null ? Math.round((propuesta.visorIni - devuelto) * 100) / 100 : null
-  const visorIniTxt = visorIni ?? (visorPrevio !== null ? String(Math.round((visorPrevio + (esHistorico ? 0 : recibidoHoy)) * 100) / 100) : '')
+  const visorPrevio = !tanqueId ? null : corregir ? visorIniEsperado(libro.estado, corregir) : (visorInicialPropuesto(libro.estado, tanqueId, fecha)?.visor ?? null)
+  const visorIniTxt = visorIni ?? (visorPrevio !== null ? String(visorPrevio) : '')
+  const yaRegistrado = !corregir && fechasRegistradas(estado, motor.equipo_id, pendientes).has(fecha)
   const horoFinEf = horoMalo ? horoIniTxt : horoFin
   const visorFinEf = visorFin
 
   const hoy = hoyIso()
   // sql/147: el suministro del día = lo recibido ese día en el tanque (recepciones, también las pendientes de enviar)
   const recibido = recibidoHoy
-  const { pedir, dialogo } = useConfirmarSuma()
+  const { pedir, dialogo } = useConfirmarSuma(tanqueId ? String(saldoLibro(libro, tanqueId)) : undefined)
   const calc = calcularRegistro(
     { horoIni: num(horoIniTxt), horoFin: num(horoFinEf), visorIni: num(visorIniTxt), visorFin: num(visorFinEf), recibido },
     { horoCambiado }
@@ -157,37 +161,39 @@ export function FormRegistroMotor({
   const horasVivo = hi !== null && hf !== null ? (hf >= hi ? Math.round((hf - hi) * 100) / 100 : horoCambiado ? 0 : null) : null
   const completo = num(horoIniTxt) !== null && num(horoFinEf) !== null && num(visorIniTxt) !== null && num(visorFinEf) !== null
   const visorSube = completo && (num(visorFinEf) as number) > (num(visorIniTxt) as number) && recibidoHoy === 0
-  const saldoLibro = tanqueId ? saldoTanqueLocal(tanqueId, estado, pendientes) : null
+  // lo que el sistema tenía al empezar ese día (sin lo que entra después del visor): contra eso se compara el visor inicial
+  const sistemaIni = tanqueId ? Math.round((saldoLibro(libro, tanqueId) - entradasTras(libro.estado, tanqueId, fecha, Infinity)) * 100) / 100 : null
   const ultima = fechaUltimaLocal(motor, pendientes)
   // el libro solo se compara con el registro más reciente del motor (igual que la base)
   const compararLibro = !esHistorico && (ultima === null || fecha > ultima)
-  const alertas = useMemo(
-    () =>
-      alertasRegistro({
-        fecha,
-        horoIni: num(horoIniTxt),
-        horoFin: num(horoFinEf),
-        visorIni: num(visorIniTxt),
-        visorFin: num(visorFinEf),
-        suministro: recibido,
-        horoCambiado,
-        visorCambiado,
-        previo: { horoIni: propuesta.horoIni, visorIni: visorPrevio, fechaBase: propuesta.fechaBase },
-        saldoTanque: compararLibro ? saldoLibro : null,
-        recibidoHoyTanque: recibidoHoy,
-        registros: estado.registros,
-        equipoId: motor.equipo_id,
-        historico: esHistorico,
-      }),
-    [fecha, horoIniTxt, horoFinEf, visorIniTxt, visorFinEf, recibido, horoCambiado, visorCambiado, propuesta, visorPrevio, compararLibro, saldoLibro, recibidoHoy, estado.registros, motor.equipo_id, esHistorico]
-  )
+  // cálculo barato y puro: sin useMemo (el compilador de React memoriza solo)
+  const alertas = alertasRegistro({
+    fecha,
+    horoIni: num(horoIniTxt),
+    horoFin: num(horoFinEf),
+    visorIni: num(visorIniTxt),
+    visorFin: num(visorFinEf),
+    suministro: recibido,
+    horoCambiado,
+    visorCambiado,
+    previo: { horoIni: propuesta.horoIni, visorEsperado: visorPrevio, fechaBase: propuesta.fechaBase },
+    sistemaIni: compararLibro ? sistemaIni : null,
+    registros: estado.registros,
+    equipoId: motor.equipo_id,
+    historico: esHistorico,
+  })
   const estimadas = completo && calc.horas === 0 && calc.gastado !== null ? horasEstimadas(0, calc.gastado, rendimientoReferencia(estado.registros, motor.equipo_id, fecha)) : null
 
   const avisoPie = (
     <div className="flex flex-col gap-1.5" data-avisos-registro>
+      {yaRegistrado && (
+        <p className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-800 ring-1 ring-inset ring-red-600/20" role="alert" data-ya-registrado>
+          Ya hay un registro del {fmtFecha(fecha)}. Elige otra fecha o usa «Corregir» en el Historial.
+        </p>
+      )}
       {propuesta.origen && propuesta.fechaBase && (
         <p className="text-xs text-slate-600">
-          Sigue del {fmtFecha(propuesta.fechaBase).slice(0, 5)} ({ORIGEN[propuesta.origen]}).
+          Sigue del {fmtFecha(propuesta.fechaBase)} ({ORIGEN[propuesta.origen]}).
         </p>
       )}
       {completo &&
@@ -229,9 +235,10 @@ export function FormRegistroMotor({
       rapido
       avisoPie={avisoPie}
       permisoHistorico={esHistorico}
-      construir={async ({ ubicacion, enNombreDe }) => {
+      construir={async ({ ubicacion, enNombreDe, pausa }) => {
         if (!fecha) return 'Falta la fecha.'
-        if (corregir && !motivoOpcional && motivo.trim().length < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
+        if (yaRegistrado) return `Ya hay un registro del ${fmtFecha(fecha)}. Para cambiarlo usa «Corregir» en el Historial.`
+        if (corregir && !motivoOpcional && contarLetras(motivo) < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
         if (esHistorico && fecha >= hoy) return 'Histórico: elige un día anterior a hoy.'
         if (!completo) return 'Escribe un número válido.'
         const rpmNum = rpm.trim() ? num(rpm) : null
@@ -242,7 +249,8 @@ export function FormRegistroMotor({
         const a = armarRegistroDiario({
           equipoId: motor.equipo_id,
           fecha,
-          fechaHora: deEntradaLocal(`${fecha}T12:00`) ?? ahoraIso(),
+          // 194: hoy = la hora real de captura; un día pasado = mediodía de ese día (nunca una hora futura)
+          fechaHora: fecha === hoy ? ahoraIso() : (deEntradaLocal(`${fecha}T12:00`) ?? ahoraIso()),
           horoIni: num(horoIniTxt) as number,
           horoFin: num(horoFinEf) as number,
           visorIni: num(visorIniTxt) as number,
@@ -260,33 +268,34 @@ export function FormRegistroMotor({
         if ('error' in a) return a.error
         // diseño 2026-12-04: la suma antes de guardar (no para el administrador ni para quien tenga «Registrar sin alertas de cuadre»)
         if (!corregir && !esHistorico && !exentoDeAlertasCuadre(estado)) {
-          const r = resumenRegistro({ visorIni: num(visorIniTxt) as number, recibido: 0, visorFin: num(visorFinEf) as number, visorEsperado: visorIni === null ? null : (visorPrevio !== null ? Math.round((visorPrevio + recibidoHoy) * 100) / 100 : null) })
+          const r = resumenRegistro({ visorIni: num(visorIniTxt) as number, recibido: 0, visorFin: num(visorFinEf) as number, visorEsperado: visorPrevio })
+          const gastado = calc.gastado ?? r.gastado
+          // F6: la ventana dice también lo que la base hará con el TANQUE (la misma cuenta que la alerta y el aviso)
+          const p = tanqueId ? predecir(libro, { id: 'previo', tipo: 'motor_registro_diario', datos: { ...a.datos, tanque_id: tanqueId } }).explicacion : null
+          const tanqueAviso = p ? avisoTanqueRegistro(p, gastado) : null
           const ok = await pedir({
-            titulo: `Gastaste ${textoGalones(calc.gastado ?? r.gastado)} de ${motor.codigo}`,
+            titulo: `Gastaste ${textoGalones(gastado)} de ${motor.codigo}`,
             lineas: [
-              { texto: recibido > 0 && !esHistorico ? 'Visor inicial (con lo recibido)' : 'Visor inicial', valor: textoGalones(num(visorIniTxt) as number) },
+              { texto: 'Visor inicial', valor: textoGalones(num(visorIniTxt) as number) },
               { texto: 'Visor final', valor: `− ${textoGalones(num(visorFinEf) as number)}` },
-              { texto: 'Gastado', valor: textoGalones(calc.gastado ?? r.gastado) },
+              { texto: 'Gastado', valor: textoGalones(gastado) },
             ],
-            avisos: r.avisos,
-          })
+            avisos: [...r.avisos, ...(tanqueAviso ? [tanqueAviso] : [])],
+            clave: tanqueId ? String(saldoLibro(libro, tanqueId)) : undefined,
+          }, pausa)
           if (!ok) return 'Revisa los datos y guarda cuando estén bien.'
         }
         // Corregir: el registro corregido se asienta a nombre de quien lo hizo originalmente (así no exige tener la estación a cargo)
         const silencio = Boolean(corregir) && motivoOpcional && !motivo.trim()   // admin sin motivo: sin huella, ni en la cola
         const nombreDe = corregir ? (corregir.registrado_por && corregir.registrado_por !== yo.id ? corregir.registrado_por : enNombreDe) : enNombreDe
-        const nuevo = crearOperacion('motor_registro_diario', { ...a.datos, ...(esHistorico ? { historica: true } : {}) }, {
+        // sql/189: corregir = UNA sola operación que anula el viejo y guarda el nuevo en la misma transacción (todo o nada)
+        const datosCorreccion = corregir ? { corrige_id: corregir.id, ...(motivo.trim() ? { motivo: `Corrección: ${motivo.trim()}` } : { silencioso: true }) } : {}
+        const nuevo = crearOperacion('motor_registro_diario', { ...a.datos, ...(esHistorico ? { historica: true } : {}), ...datosCorreccion }, {
           ubicacion,
           enNombreDe: nombreDe,
           resumen: `${corregir && !silencio ? 'Registro CORREGIDO' : esHistorico ? 'Registro HISTÓRICO' : 'Registro diario'} · ${motor.codigo} · ${fmtFecha(fecha).slice(0, 5)}${calc.horas !== null ? ` · ${calc.horas} h` : ''}`,
         })
-        if (!corregir) return [nuevo]
-        // Corregir = anular el registro viejo (el tanque vuelve a como estaba) y guardar el corregido, EN ESE ORDEN: la cola se ordena
-        // por creado_en (a segundos), así que el corregido lleva un segundo MÁS que la anulación; si no, a veces iría primero y la
-        // base lo rechazaría («Ya hay un registro de ese día») dejando el día sin registro.
-        const anula = crearOperacion('anulacion', { estacion_id: estacion.id, documento_tipo: 'motor_registro', documento_id: corregir.id, ...(motivo.trim() ? { motivo: `Corrección: ${motivo.trim()}` } : { silencioso: true }) }, { ubicacion, enNombreDe, resumen: silencio ? `Registro diario · ${motor.codigo}` : `Corrección · anula registro del ${fmtFecha(corregir.fecha).slice(0, 5)}` })
-        nuevo.creado_en = ahoraIso(new Date(Date.parse(anula.creado_en) + 1000))
-        return [anula, nuevo]
+        return [nuevo]
       }}
     >
       {dialogo}

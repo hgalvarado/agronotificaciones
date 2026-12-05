@@ -24,7 +24,7 @@ export function BarraVistaHistorial({ vista, onVista, onExportar, puedeExportar 
             aria-pressed={vista === v}
             onClick={() => onVista(v)}
             data-vista-historial-opcion={v}
-            className={`min-h-9 rounded-md px-3 text-sm font-medium ${vista === v ? 'bg-white text-brand-700 shadow-[var(--shadow-card)]' : 'text-slate-600'}`}
+            className={`min-h-11 rounded-md px-3 text-sm font-medium ${vista === v ? 'bg-white text-brand-700 shadow-[var(--shadow-card)]' : 'text-slate-600'}`}
           >
             {v === 'lista' ? 'Lista' : 'Tabla'}
           </button>

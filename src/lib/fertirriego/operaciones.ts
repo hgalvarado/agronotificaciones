@@ -4,6 +4,7 @@
  */
 
 import { ahoraIso } from '@/lib/fechas/zona'
+import { leerCuadreAjustado, textoCuadreAjustado } from '@/lib/campo/cuadreAjustado'
 import type { Operacion, TipoOperacion, Ubicacion } from './tipos'
 
 export function nuevoId(): string {
@@ -69,4 +70,23 @@ export const NOMBRE_OBSERVACION: Record<string, string> = {
   MOTOR_RETIRADO_EN_FECHA: 'el motor estaba retirado en esa fecha',
   ACEPTADO_POR_ADMIN: 'lo aceptó el administrador aunque la base lo había rechazado',
   REGISTRO_HISTORICO: 'registro histórico (no movió el inventario ni el diésel)',
+  CUADRE_AJUSTADO: 'el sistema ajustó el tanque para que cuadre con el visor',
+  // 194: sin códigos técnicos en «Envíos»
+  VISOR_MAYOR_QUE_SALDO: 'el visor marcaba más de lo que decía el sistema',
+  VISOR_MENOR_QUE_SALDO: 'el visor marcaba menos de lo que decía el sistema',
+  CORREGIDO: 'corregido',
+  SUMINISTRO_DURANTE_DIA: 'entró combustible ese día',
+  HORO_SIN_AVANCE_CON_CONSUMO: 'el horómetro no avanzó y sí gastó diésel',
+  HORAS_ESTIMADAS: 'se estimaron las horas para el mantenimiento',
+  SIN_RENDIMIENTO_REFERENCIA: 'no hay con qué estimar las horas',
+  MANTENIMIENTO_PROXIMO: 'mantenimiento próximo',
+  MANTENIMIENTO_VENCIDO: 'mantenimiento vencido',
+  SALDO_INSUFICIENTE: 'no alcanzaba el saldo',
+}
+
+/** Nombre legible de una observación (acepta las que traen datos tras «|»). */
+export function nombreObservacion(o: string): string {
+  const c = leerCuadreAjustado(o)
+  // un código que aún no tiene nombre se muestra en palabras (nunca MAYÚSCULAS_CON_GUIONES)
+  return c ? textoCuadreAjustado(c) : (NOMBRE_OBSERVACION[o] ?? o.split('|')[0].toLowerCase().replaceAll('_', ' '))
 }

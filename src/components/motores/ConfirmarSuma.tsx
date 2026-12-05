@@ -16,15 +16,26 @@ export type PedidoSuma = {
   /** Líneas de la suma, de arriba abajo; la última se resalta (el resultado). */
   lineas: { texto: string; valor: string }[]
   avisos: AvisoCuadre[]
+  /** Saldo (u otra cifra) con que se armó la cuenta: si cambia en vivo mientras la ventana está abierta, se avisa y no se confirma. */
+  clave?: string
 }
 
-export function useConfirmarSuma() {
+/** `claveViva`: la misma cifra que `clave` del pedido, leída en vivo (p. ej. el saldo del tanque que llega por Realtime). */
+export function useConfirmarSuma(claveViva?: string) {
   const [pedido, setPedido] = useState<PedidoSuma | null>(null)
   const resolver = useRef<((v: boolean) => void) | null>(null)
 
-  const pedir = useCallback((p: PedidoSuma) => {
+  /** `pausa` (del formulario): mientras la ventana está abierta el botón de guardar NO dice «Guardando…». */
+  const pedir = useCallback((p: PedidoSuma, pausa?: (enPausa: boolean) => void) => {
     return new Promise<boolean>((res) => {
-      resolver.current = res
+      // Si el teclado del teléfono está abierto (campo de galones con el foco), el primer toque solo lo cerraba y la ventana
+      // se movía: el toque caía fuera de «Sí, es correcto». Se quita el foco ANTES de abrirla.
+      if (typeof document !== 'undefined') (document.activeElement as HTMLElement | null)?.blur?.()
+      pausa?.(true)
+      resolver.current = (v) => {
+        pausa?.(false)
+        res(v)
+      }
       setPedido(p)
     })
   }, [])
@@ -35,6 +46,7 @@ export function useConfirmarSuma() {
     setPedido(null)
   }, [])
 
+  const cambio = pedido?.clave !== undefined && claveViva !== undefined && claveViva !== pedido.clave
   const dialogo = pedido ? (
     <Modal abierto titulo="Revisa antes de guardar" onCerrar={() => cerrar(false)}>
       <div className="flex flex-col gap-3" data-confirmar-suma>
@@ -52,9 +64,15 @@ export function useConfirmarSuma() {
             {a.texto}
           </p>
         ))}
-        <Boton className="min-h-14 w-full text-base" onClick={() => cerrar(true)} data-confirmar-suma-si>
-          Sí, es correcto
-        </Boton>
+        {cambio ? (
+          <p className="rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-900 ring-1 ring-inset ring-red-600/30" role="alert" data-suma-cambio>
+            El tanque cambió mientras revisabas (otra persona guardó algo). Regresa y revisa la cuenta.
+          </p>
+        ) : (
+          <Boton className="min-h-14 w-full text-base" onClick={() => cerrar(true)} data-confirmar-suma-si>
+            Sí, es correcto
+          </Boton>
+        )}
         <Boton variante="fantasma" className="min-h-11" onClick={() => cerrar(false)} data-confirmar-suma-no>
           Regresar y revisar
         </Boton>

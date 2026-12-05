@@ -72,6 +72,10 @@ export type RegistroMotor = {
   rend_ref_gal_h: number | null
   registrado_por: string | null
   fecha_hora: string
+  /** sql/189: cuándo llegó a la base. */
+  recibido_en?: string | null
+  /** sql/194: orden frente al visor que guardó la base (ms; se compara con `ordenDe` de cuadre.ts). */
+  orden_visor?: string | null
   anulado_at: string | null
   motivo_anulacion: string | null
   observaciones: string[] | null
@@ -88,6 +92,12 @@ export type RecepcionMotor = {
   fecha_hora: string
   comentario: string | null
   registrado_por: string | null
+  /** sql/189: cuándo llegó a la base. */
+  recibido_en?: string | null
+  /** sql/194: orden frente al visor que guardó la base ('-infinity' = atrasada: ya estaba en el visor de su día). */
+  orden_visor?: string | null
+  /** sql/189: corregida con motivo por alguien que no es el administrador (insignia «Corregido»). */
+  corregida?: boolean
   anulado_at: string | null
   motivo_anulacion: string | null
 }
@@ -116,6 +126,25 @@ export type DevolucionMotor = {
   motivo_anulacion: string | null
   lat: number | null
   lon: number | null
+}
+
+/**
+ * sql/191: ajuste del tanque contra el visor (asiento AJUSTE_VISOR vigente). `quien` ausente = lo hizo el sistema solo.
+ * `cantidad` con signo: negativo = el tanque bajó para igualar al visor.
+ */
+export type AjusteTanque = {
+  id: number
+  tanque_id: string
+  estacion_id: string
+  cantidad: number
+  fecha_hora: string
+  origen: 'MANUAL' | 'AUTO' | 'REGISTRO' | 'CAMBIO_TANQUE' | 'OTRO'
+  quien: string | null
+  registrado_por: string | null
+  /** 193: persona cuya operación hizo que el sistema ajustara (solo ajustes automáticos) */
+  por?: string | null
+  /** 193: tipo de esa operación (diesel_recibir, motor_registro_diario, …) */
+  por_tipo?: string | null
 }
 
 export type MantenimientoMotor = {
@@ -148,7 +177,7 @@ export type AsignacionMotor = {
 export type NivelSemaforo = 'verde' | 'amarillo' | 'rojo' | 'gris'
 
 /** sql/147: una línea de «qué toca ahora» (ya ordenada por urgencia en la base). */
-export type AyudaAhora = { nivel: NivelSemaforo; codigo: 'MANTENIMIENTO' | 'TANQUE' | 'SIN_TANQUE'; texto: string }
+export type AyudaAhora = { nivel: NivelSemaforo; codigo: 'MANTENIMIENTO' | 'TANQUE' | 'SIN_TANQUE' | 'CUADRE'; texto: string }
 export type AyudaMotor = { equipo_id: string; nivel: NivelSemaforo; ahora: AyudaAhora[] }
 
 /** sql/147: señal de un día de registro (la base y el teléfono usan las mismas reglas). */
@@ -163,6 +192,8 @@ export type TanqueFijo = {
   capacidad_gal: number | null
   motor_equipo_id: string | null
   saldo_gal: number
+  /** sql/194: cuadre del tanque calculado por la base (sistema − visor). */
+  cuadre?: { esperado: number; diferencia: number; visor_fecha: string | null } | null
 }
 
 /** sql/147: tramo de custodia del motor (dónde estuvo y con qué horómetro). */
@@ -214,6 +245,8 @@ export type EstadoMotores = {
   asignaciones: AsignacionMotor[]
   /** sql/155 (opcional: sin la 155 o con datos viejos no viene). */
   devoluciones?: DevolucionMotor[]
+  /** sql/191 (opcional: sin la 191 no viene). */
+  ajustes?: AjusteTanque[]
   /** sql/147 (todo opcional: un teléfono con datos viejos no los trae). */
   ayuda?: AyudaMotor[]
   senales?: SenalRegistro[]
@@ -272,55 +305,8 @@ export function recibidoEnDia(tanqueId: string, fecha: string, estado: EstadoMot
   return bajado + cola
 }
 
-/**
- * Saldo del tanque contando lo pendiente de enviar (sql/147): saldo bajado + diésel recibido pendiente (al tanque) + lo que un
- * registro declara como suministro y no está en recepciones (solo la diferencia, igual que la base) − lo gastado (visor inicial −
- * final). No reproduce el ajuste por visor de la base (esa es la verdad al sincronizar); es solo para que el nivel baje sin señal.
- */
-export function saldoTanqueLocal(tanqueId: string, estado: EstadoMotores, pendientes: OperacionPendienteMotor[]): number {
-  const base =
-    estado.tanques?.find((t) => t.id === tanqueId)?.saldo_gal ??
-    estado.motores.find((m) => m.tanque?.id === tanqueId)?.tanque?.saldo_gal ??
-    estado.tanques_sin_motor.find((t) => t.id === tanqueId)?.saldo_gal ??
-    0
-  let saldo = base
-  const activas = pendientes.filter((o) => o.estado_local === 'PENDIENTE')
-  for (const op of activas) {
-    if (op.tipo === 'diesel_recibir' && tanqueDeRecepcion(estado, op.datos) === tanqueId) {
-      // sql/180: una recepción de un día ANTERIOR al último registro ya está en el visor: la base realinea y el saldo no sube
-      const dia = diaLocal(String(op.datos.fecha_hora ?? ''))
-      const ultimo = estado.registros.reduce((u, r) => (r.tanque_id === tanqueId && !r.anulado_at && r.fecha > u ? r.fecha : u), '')
-      if (!(ultimo && dia < ultimo)) saldo += num(op.datos.galones)
-    }
-    // sql/155: lo devuelto a bodega sale del tanque
-    if (op.tipo === 'diesel_devolver' && op.datos.tanque_id === tanqueId) saldo -= num(op.datos.galones)
-  }
-  for (const op of activas) {
-    if (op.tipo !== 'motor_registro_diario') continue
-    const d = op.datos
-    const delMotor = estado.motores.find((m) => m.equipo_id === d.equipo_id)
-    const tanque = (d.tanque_id as string | undefined) ?? delMotor?.tanque?.id
-    if (tanque !== tanqueId) continue
-    const extra = Math.max(num(d.suministro_gal) - recibidoEnDia(tanqueId, String(d.fecha ?? ''), estado, pendientes), 0)
-    saldo += extra - Math.max(d.gastado_local !== undefined ? num(d.gastado_local) : num(d.visor_ini) - num(d.visor_fin), 0)
-  }
-  return Math.round(saldo * 100) / 100
-}
+// sql/194: el saldo con lo pendiente (`saldoTanqueLocal`) y la regla del visor viven SOLO en lib/motores/cuadre.ts (libroConCola).
 
-/**
- * sql/155: galones devueltos a bodega desde un tanque con día (Honduras) en [desde, hasta): lo bajado no anulado más lo pendiente.
- * Una devolución en un día con registro se toma como hecha DESPUÉS de las lecturas de ese día (igual que la base).
- */
-export function devueltoEnRango(tanqueId: string, desde: string, hasta: string, estado: EstadoMotores, pendientes: OperacionPendienteMotor[]): number {
-  const dentro = (dia: string) => dia >= desde && dia < hasta
-  const bajado = (estado.devoluciones ?? []).filter((x) => x.tanque_id === tanqueId && !x.anulado_at && dentro(diaLocal(x.fecha_hora))).reduce((t, x) => t + x.galones, 0)
-  const cola = pendientes
-    .filter((o) => o.estado_local === 'PENDIENTE' && o.tipo === 'diesel_devolver' && o.datos.tanque_id === tanqueId && dentro(diaLocal(String(o.datos.fecha_hora ?? ''))))
-    .reduce((t, o) => t + num(o.datos.galones), 0)
-  return Math.round((bajado + cola) * 100) / 100
-}
-
-/** Los motores de una estación (instalados ahí), por código. */
 export function motoresDeEstacion(estado: EstadoMotores, estacionId: string): MotorEstacion[] {
   return estado.motores.filter((m) => m.estado === 'EN_ESTACION' && m.estacion_id === estacionId).sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }))
 }
@@ -394,6 +380,7 @@ export function normalizarEstado(e: EstadoMotores): EstadoMotores {
     devoluciones: (e.devoluciones ?? []).map((x) =>
       conNulos(x, ['chofer_id', 'vehiculo_id', 'chofer', 'vehiculo', 'vehiculo_tipo', 'saldo_antes', 'saldo_despues', 'registrado_por', 'registrado_por_nombre', 'anulado_at', 'anulado_por_nombre', 'motivo_anulacion', 'lat', 'lon'])
     ),
+    ajustes: (e.ajustes ?? []).map((x) => conNulos(x, ['quien', 'registrado_por'])),
     ayuda: e.ayuda ?? [],
     senales: e.senales ?? [],
     tanques: (e.tanques ?? []).map((t) => conNulos(t, ['zona_id', 'estacion_id', 'capacidad_gal', 'motor_equipo_id'])),
@@ -436,6 +423,36 @@ export function tanquesDeEstacion(estado: EstadoMotores, estacionId: string): Ta
 /** Tanques de la estación libres (sin motor, o ya conectados a ESTE motor): los que se pueden elegir al recibir o mover un motor. */
 export function tanquesLibres(estado: EstadoMotores, estacionId: string, equipoId: string): TanqueFijo[] {
   return tanquesDeEstacion(estado, estacionId).filter((t) => !t.motor_equipo_id || t.motor_equipo_id === equipoId)
+}
+
+/** Qué decir de un ajuste del tanque, en palabras simples (sin «visor/saldo» sueltos). */
+export function textoAjuste(a: Pick<AjusteTanque, 'origen' | 'cantidad'>): string {
+  switch (a.origen) {
+    case 'MANUAL':
+      return 'Se alineó el tanque con el visor.'
+    case 'AUTO':
+      return 'El tanque se igualó al visor.'
+    case 'REGISTRO':
+      return 'Ajuste por el visor del registro del día.'
+    case 'CAMBIO_TANQUE':
+      return 'Ajuste al cambiar el tanque de motor.'
+    default:
+      return 'Ajuste del tanque.'
+  }
+}
+
+const NOMBRE_OPERACION: Record<string, string> = {
+  diesel_recibir: 'recepción', motor_registro_diario: 'registro', diesel_devolver: 'devolución', anulacion: 'anulación',
+  motor_asignar: 'cambio de tanque', motor_mantenimiento: 'mantenimiento', motor_retiro: 'retiro',
+}
+
+/** Quién hizo el ajuste: la persona; «Sistema (por recepción de X)» si lo originó la operación de alguien; «Sistema» solo si no hay autor. */
+export function quienAjuste(a: Pick<AjusteTanque, 'quien'> & Partial<Pick<AjusteTanque, 'por' | 'por_tipo'>>): string {
+  const q = a.quien?.trim()
+  if (q) return q
+  const por = a.por?.trim()
+  if (por) return `Sistema (por ${NOMBRE_OPERACION[a.por_tipo ?? ''] ?? 'registro'} de ${por})`
+  return 'Sistema'
 }
 
 /** Nombre de quien registró (los nombres bajan una sola vez en `personas`). */

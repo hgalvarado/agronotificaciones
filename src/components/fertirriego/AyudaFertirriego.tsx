@@ -17,7 +17,7 @@ export function AyudaFertirriego({ manual }: { manual: string }) {
   return (
     <>
       {/* ui-ok: botón de texto «¿Cómo se usa?», no un ícono; debe entrar en Tab */}
-      <button type="button" onClick={() => setAbierto(true)} data-ayuda className="self-end text-xs font-bold text-brand-700 underline">
+      <button type="button" onClick={() => setAbierto(true)} data-ayuda className="min-h-11 self-end px-2 text-sm font-bold text-brand-700 underline">
         ¿Cómo se usa?
       </button>
       {abierto && (

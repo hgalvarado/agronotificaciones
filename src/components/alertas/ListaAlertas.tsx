@@ -8,6 +8,8 @@ import { Modal } from '@/components/ui/Modal'
 import { SelectorMultiple } from '@/components/ui/SelectorMultiple'
 import { AvisoFlotante, useAvisoFlotante } from '@/components/ui/AvisoFlotante'
 import { GRAVEDADES, TIPOS_ALERTA, haceCuanto, nombreTipo, urlDeAlerta, type DestinoAlerta } from '@/lib/alertas/destinos'
+import { esAutorAlerta, textoAlerta } from '@/lib/motores/cuadre'
+import { useAccionUnica } from '@/lib/ui/useAccionUnica'
 
 type EstadoUsuario = 'nueva' | 'leida' | 'atendida'
 export type AlertaFila = {
@@ -19,6 +21,9 @@ export type AlertaFila = {
   url: string
   destino: DestinoAlerta | null
   creada_at: string
+  /** 193/194: explicación del cuadre (un solo texto) y versión */
+  datos?: unknown
+  actualizada_at?: string
   zona: string | null
   estacion: string | null
   estado_usuario: EstadoUsuario
@@ -36,7 +41,8 @@ const TONO_ESTADO: Record<EstadoUsuario, Tono> = { nueva: 'rojo', leida: 'gris',
 const INTERVALO_MIN_MS = 15_000
 
 /** Lista de alertas que le tocan a la persona: filtros compactos, selección múltiple y «Ir al registro». */
-export function ListaAlertas() {
+/** `yoId`: quien causó un descuadre no atiende su propia alerta (salvo `puedeConfigurar`). */
+export function ListaAlertas({ yoId, puedeConfigurar = false }: { yoId?: string; puedeConfigurar?: boolean } = {}) {
   const supabase = useMemo(() => createClient(), [])
   const [filas, setFilas] = useState<AlertaFila[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -50,7 +56,7 @@ export function ListaAlertas() {
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [atender, setAtender] = useState(false)
   const [nota, setNota] = useState('')
-  const [ocupado, setOcupado] = useState(false)
+  const { ocupado, ejecutar } = useAccionUnica()
   const { aviso, mostrar } = useAvisoFlotante()
   const ultima = useRef(0)
 
@@ -103,18 +109,20 @@ export function ListaAlertas() {
   const activos = [fEstado, fTipo, fGrav, fEst].filter((x) => x.length).length + (desde ? 1 : 0) + (hasta ? 1 : 0)
   const ids = [...sel].filter((id) => visibles.some((v) => v.id === id))
 
-  async function marcar(lista: string[], accion: 'leida' | 'atendida', texto?: string) {
-    if (lista.length === 0 || ocupado) return
-    setOcupado(true)
-    const { error: e } = await supabase.rpc('fn_alertas_marcar', { p_ids: lista, p_accion: accion, p_nota: texto ?? null })
-    setOcupado(false)
-    if (e) return mostrar('No se pudo guardar. Intenta de nuevo.', 'error')
-    setSel(new Set())
-    setAtender(false)
-    setNota('')
-    mostrar(accion === 'leida' ? 'Marcadas como leídas.' : 'Atendidas.')
-    await cargar(true)
+  function marcar(lista: string[], accion: 'leida' | 'atendida', texto?: string) {
+    return ejecutar(async () => {
+      if (lista.length === 0) return
+      const { error: e } = await supabase.rpc('fn_alertas_marcar', { p_ids: lista, p_accion: accion, p_nota: texto ?? null })
+      if (e) return mostrar(/propia operación/.test(e.message) ? 'Hay un aviso de tu propia operación: lo revisa tu supervisor.' : 'No se pudo guardar. Intenta de nuevo.', 'error')
+      setSel(new Set())
+      setAtender(false)
+      setNota('')
+      mostrar(accion === 'leida' ? 'Marcadas como leídas.' : 'Atendidas.')
+      await cargar(true)
+    })
   }
+  // una alerta de mi propia operación no la atiendo yo (194)
+  const propias = ids.filter((id) => !puedeConfigurar && esAutorAlerta(filas?.find((f) => f.id === id) ?? {}, yoId))
 
   if (filas === null && !error) return <ListaEsqueleto filas={4} />
 
@@ -171,9 +179,10 @@ export function ListaAlertas() {
           <Boton tamano="sm" variante="secundario" className="min-h-11" disabled={ocupado} onClick={() => void marcar(ids, 'leida')}>
             Marcar leídas
           </Boton>
-          <Boton tamano="sm" className="min-h-11" disabled={ocupado} onClick={() => setAtender(true)}>
+          <Boton tamano="sm" className="min-h-11" disabled={ocupado || propias.length > 0} title={propias.length > 0 ? 'Es de tu propia operación: la revisa tu supervisor.' : undefined} onClick={() => setAtender(true)}>
             Atender
           </Boton>
+          {propias.length > 0 && <span className="px-1 text-xs text-slate-600">Una es de tu operación: la revisa tu supervisor.</span>}
           <Boton tamano="sm" variante="fantasma" className="min-h-11" onClick={() => setSel(new Set())}>
             Quitar selección
           </Boton>
@@ -222,12 +231,12 @@ export function ListaAlertas() {
               </label>
               <div className="min-w-0 flex-1">
                 <p className={`text-sm leading-snug text-slate-900 ${f.estado_usuario === 'nueva' ? 'font-bold' : 'font-semibold'}`}>{f.titulo}</p>
-                {f.cuerpo && <p className="mt-0.5 text-sm text-slate-600">{f.cuerpo}</p>}
+                {Boolean(f.cuerpo || f.datos) && <p className="mt-0.5 text-sm text-slate-600">{textoAlerta(f)}</p>}
                 <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                   <Insignia tono={TONO_ESTADO[f.estado_usuario]}>{ESTADOS.find((e) => e.valor === f.estado_usuario)?.etiqueta}</Insignia>
                   <span>{nombreTipo(f.tipo)}</span>
                   {(f.estacion || f.zona) && <span>· {f.estacion ?? f.zona}</span>}
-                  <span>· {haceCuanto(f.creada_at)}</span>
+                  <span>· {haceCuanto(f.actualizada_at ?? f.creada_at)}</span>
                 </p>
                 {f.estado_usuario === 'atendida' && (f.nota || f.atendida_por_nombre) && (
                   <p className="mt-1 text-xs text-slate-500">

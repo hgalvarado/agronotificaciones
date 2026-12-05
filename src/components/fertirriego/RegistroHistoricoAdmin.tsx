@@ -208,7 +208,7 @@ export function RegistroHistoricoAdmin({
                 </div>
                 <Insignia tono={TONO[p.estado]}>{TEXTO[p.estado]}</Insignia>
                 {p.estado === 'VIGENTE' && (
-                  <Boton variante="secundario" tamano="sm" onClick={() => void revocar(p)} disabled={trabajando} data-revocar-historico>
+                  <Boton variante="secundario" tamano="md" onClick={() => void revocar(p)} disabled={trabajando} data-revocar-historico>
                     Revocar
                   </Boton>
                 )}

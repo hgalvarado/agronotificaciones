@@ -9,6 +9,7 @@
  * Operaciones `motor_asignar` y `motor_retiro` (sql/130). Las estaciones son las del catálogo (`estaciones_riego`).
  */
 
+import { esEstacionPrueba } from '@/components/campo/AvisoModoPruebas'
 import { useMemo, useState } from 'react'
 import { AreaTexto, Campo } from '@/components/ui/Primitivos'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
@@ -119,7 +120,8 @@ export function FormMoverMotor({
   // Con un solo tanque libre ya viene elegido (la base hace lo mismo si no se envía ninguno)
   const tanqueEf = tanque || (libres.length === 1 ? libres[0].id : '')
   // Modo de pruebas: la estación de práctica sin ningún tanque recibe uno de práctica que crea la base (sql/147)
-  const destinoPrueba = !!destino && (estaciones.find((e) => e.id === destino)?.nombre ?? '').startsWith('PRUEBA · ')
+  const destinoEstacion = destino ? estaciones.find((e) => e.id === destino) : undefined
+  const destinoPrueba = destinoEstacion ? esEstacionPrueba(destinoEstacion) : false
   const tanquePractica = destinoPrueba && libres.length === 0 && !(estado.tanques ?? []).some((t) => t.estacion_id === destino)
 
   return (

@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { crearFreno } from '@/lib/datos/frenos'
+import { useAvisosCambios } from '@/lib/datos/useAvisosCambios'
 import { esperaMs } from '@/lib/errores/cola'
 import { AlmacenLocal } from '@/lib/fertirriego/almacenLocal'
 import { normalizarEstado, type EstadoMotores } from './estado'
@@ -26,11 +27,17 @@ export function useMotores(usuarioId: string) {
   const fallos = useRef(0)
   const proximo = useRef(0)
   const enCurso = useRef(false)
+  /** Se pidió una bajada manual (botón, enlace de una alerta) mientras otra corría: al terminar se hace UNA más (no se pierde). */
+  const otraVuelta = useRef(false)
+  const ultimaBajada = useRef(0)
 
   /** `manual` = el botón o el fin de un envío: no se frena, solo se anota para el disyuntor. */
   const bajar = useCallback(
     async (manual: boolean) => {
-      if (enCurso.current) return
+      if (enCurso.current) {
+        if (manual) otraVuelta.current = true
+        return
+      }
       const ahora = Date.now()
       if (manual) freno.current.anotar(ahora)
       else {
@@ -60,11 +67,20 @@ export function useMotores(usuarioId: string) {
         setError(sinRed ? 'Sin señal: se muestra lo último que se bajó.' : mensaje || 'No se pudo actualizar Motores y combustible.')
       } finally {
         enCurso.current = false
+        ultimaBajada.current = Date.now()
         setCargando(false)
+        if (otraVuelta.current) {
+          otraVuelta.current = false
+          setTimeout(() => void bajarRef.current(true), 0)
+        }
       }
     },
     [supabase]
   )
+  const bajarRef = useRef(bajar)
+  useEffect(() => {
+    bajarRef.current = bajar
+  }, [bajar])
 
   // Abrir el almacén de ESTA persona, mostrar lo guardado y bajar lo nuevo
   useEffect(() => {
@@ -99,6 +115,13 @@ export function useMotores(usuarioId: string) {
       document.removeEventListener('visibilitychange', alVolver)
     }
   }, [bajar])
+
+  // 193/194: cuando otra persona registra o recibe en un tanque (o cambia una alerta) se baja lo nuevo, con los frenos de
+  // useAvisosCambios (agrupa avisos, mínimo 15 s, disyuntor) y los de esta bajada. Antes solo se escuchaba `alertas` y la
+  // pantalla se quedaba con un saldo viejo cuando el cambio no creaba alerta (F9).
+  const alAlerta = useCallback(() => void bajar(false), [bajar])
+  const ultima = useCallback(() => ultimaBajada.current, [])
+  useAvisosCambios({ tablas: ['alertas', 'mot_registros', 'mot_recepciones'], alCambiar: alAlerta, ultima })
 
   const actualizar = useCallback(() => void bajar(true), [bajar])
   return { estado, cargando, error, actualizar }

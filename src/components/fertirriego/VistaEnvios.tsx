@@ -8,9 +8,9 @@
 
 import { useState } from 'react'
 import { Alerta, Boton, Insignia } from '@/components/ui/Primitivos'
-import { formatearFechaHora } from '@/lib/estados'
+import { fechaDelHecho, fechaHoraHonduras } from '@/lib/campo/fechaHecho'
 import { explicarEnvio } from '@/lib/fertirriego/errorEnvio'
-import { NOMBRE_OBSERVACION, observacionesVisibles } from '@/lib/fertirriego/operaciones'
+import { nombreObservacion, observacionesVisibles } from '@/lib/fertirriego/operaciones'
 import type { EstadoCampo, Operacion } from '@/lib/fertirriego/tipos'
 
 export const NOMBRE_TIPO: Record<string, string> = {
@@ -83,7 +83,7 @@ export function VistaEnvios({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-600">
-          {pendientes.length ? `${pendientes.length} registro(s) guardados en el teléfono, esperando señal.` : 'Todo lo registrado ya se envió.'}
+          {pendientes.length ? `${pendientes.length} por enviar (esperan señal).` : rechazados.length ? 'Nada por enviar.' : 'Todo se envió.'}
         </p>
         <Boton tamano="sm" variante="secundario" onClick={onSincronizar} disabled={sincronizando} data-sincronizar className="min-h-11">
           {sincronizando ? 'Enviando…' : enLinea ? 'Enviar ahora' : 'Reintentar'}
@@ -97,12 +97,12 @@ export function VistaEnvios({
               <span className="min-w-0">
                 <span className="block break-words text-sm font-semibold text-slate-800">{o.resumen}</span>
                 <span className="block break-words text-xs text-slate-500">
-                  {formatearFechaHora(o.creado_en)}
+                  {fechaDelHecho(o)}
                   {o.intentos ? ` · ${o.intentos} intento(s)` : ''}
                 </span>
                 {o.intentos >= 5 && (
                   <span className="mt-0.5 block break-words text-xs font-semibold text-amber-700">
-                    Lleva varios intentos sin enviarse: toca «Enviar ahora» con buena señal o avisa al administrador.
+                    Varios intentos sin enviarse: toca «Enviar ahora» con buena señal o avisa al administrador.
                   </span>
                 )}
               </span>
@@ -115,8 +115,7 @@ export function VistaEnvios({
       {rechazados.length > 0 && (
         <div data-rechazados>
           <Alerta>
-            {rechazados.length === 1 ? 'Un registro no se aceptó.' : `${rechazados.length} registros no se aceptaron.`} Abajo dice por qué y qué
-            puedes hacer con cada uno. Ninguno se pierde ni se queda trabado.
+            {rechazados.length === 1 ? 'Un registro no se aceptó.' : `${rechazados.length} registros no se aceptaron.`} Abajo dice por qué y qué hacer.
           </Alerta>
           <ul className="mt-2 flex flex-col gap-2">
             {rechazados.map((o) => {
@@ -125,7 +124,7 @@ export function VistaEnvios({
               return (
                 <li key={o.id} className="rounded-xl bg-white px-3 py-3 ring-1 ring-inset ring-red-200" data-envio-rechazado={o.tipo}>
                   <p className="break-words text-sm font-bold text-slate-900">
-                    {NOMBRE_TIPO[o.tipo] ?? o.tipo} · {formatearFechaHora(o.creado_en)}
+                    {NOMBRE_TIPO[o.tipo] ?? o.tipo} · {fechaDelHecho(o)}
                   </p>
                   <p className="mt-1 break-words text-sm font-semibold text-red-800">{d.titulo}</p>
                   <dl className="mt-1 flex flex-col gap-1 text-xs text-slate-700">
@@ -141,10 +140,12 @@ export function VistaEnvios({
                       <dt className="inline font-bold">Qué hacer: </dt>
                       <dd className="inline">{d.queHacer}</dd>
                     </div>
-                    <div className="text-slate-500">
-                      <dt className="inline font-bold">Mensaje del sistema: </dt>
-                      <dd className="inline break-words">{o.mensaje}</dd>
-                    </div>
+                    {o.mensaje && (
+                      <details className="text-slate-500" data-detalle-tecnico>
+                        <summary className="min-h-11 cursor-pointer py-2 font-bold">Detalle para el supervisor</summary>
+                        <p className="break-words">{o.mensaje}</p>
+                      </details>
+                    )}
                   </dl>
                   {o.ayuda_pedida && <p className="mt-1 text-xs font-semibold text-brand-700">Ya pediste ayuda: el administrador lo está viendo.</p>}
                   {avisos[o.id] && (
@@ -155,7 +156,7 @@ export function VistaEnvios({
 
                   {confirmando === o.id ? (
                     <div className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-700" data-confirmar-descartar>
-                      <p className="font-semibold">¿Descartar este registro? Se quita de tu teléfono y no se enviará. Queda anotado que lo descartaste.</p>
+                      <p className="font-semibold">¿Descartar? Se quita del teléfono y no se envía.</p>
                       <div className="mt-2 flex gap-2">
                         <Boton
                           tamano="sm"
@@ -210,9 +211,9 @@ export function VistaEnvios({
             {observados.map((o) => (
               <li key={o.id} className="px-3 py-2">
                 <p className="text-sm font-semibold text-slate-800">
-                  {NOMBRE_TIPO[o.tipo] ?? o.tipo} · {formatearFechaHora(o.recibido_en)}
+                  {NOMBRE_TIPO[o.tipo] ?? o.tipo} · {fechaHoraHonduras(o.recibido_en)}
                 </p>
-                <p className="text-xs text-amber-700">{observacionesVisibles(o.observaciones).map((x) => NOMBRE_OBSERVACION[x] ?? x).join(' · ')}</p>
+                <p className="text-xs text-amber-700">{observacionesVisibles(o.observaciones).map((x) => nombreObservacion(x)).join(' · ')}</p>
               </li>
             ))}
           </ul>

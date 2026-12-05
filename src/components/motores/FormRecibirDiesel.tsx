@@ -12,13 +12,17 @@ import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { aEntradaLocal, ahoraIso, deEntradaLocal } from '@/lib/fechas/zona'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
+import { contarLetras } from '@/lib/fertirriego/corregir'
 import type { Chofer, EstadoCampo, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
 import type { EstadoMotores, RecepcionMotor, TanqueFijo } from '@/lib/motores/estado'
-import { exentoDeAlertasCuadre, recepcionesRecientes, resumenRecepcion, textoGalones, ultimoRegistroTanque } from '@/lib/motores/cuadre'
+import { exentoDeAlertasCuadre, predecir, recepcionesRecientes, saldoLibro, ventanaRecepcion, type Libro } from '@/lib/motores/cuadre'
 import { useConfirmarSuma } from './ConfirmarSuma'
 import { armarRecepcionDiesel } from '@/lib/motores/registroDiario'
 import { SelectorChofer, SelectorVehiculo } from '@/components/fertirriego/ChoferVehiculo'
 import { MarcoRegistro } from '@/components/fertirriego/MarcoRegistro'
+
+/** Más de 5 min en el futuro (reloj del teléfono). */
+const esFutura = (iso: string) => Date.parse(iso) > Date.now() + 5 * 60_000
 
 type Datos = { tanque?: string; fechaHora: string; galones: string; chofer: string; vehiculo: string; comentario: string; nuevos: Operacion[]; choferesAqui: Chofer[]; vehiculosAqui: Vehiculo[] }
 
@@ -30,6 +34,7 @@ export function FormRecibirDiesel({
   corregir,
   motivoOpcional = false,
   motores,
+  libro,
   campo,
   estacion,
   yo,
@@ -51,6 +56,8 @@ export function FormRecibirDiesel({
   motivoOpcional?: boolean
   /** Estado de Motores: para la ventana de suma antes de guardar (registros, recepciones y exentos). */
   motores?: EstadoMotores
+  /** sql/194: el libro del teléfono (lo bajado + la cola) con las reglas de la base: la ventana predice lo mismo que hará la base. */
+  libro?: Libro | null
   campo: EstadoCampo
   estacion: Estacion
   yo: Persona
@@ -76,7 +83,7 @@ export function FormRecibirDiesel({
   const choferes = useMemo(() => [...campo.choferes, ...choferesAqui], [campo.choferes, choferesAqui])
   const vehiculos = useMemo(() => [...campo.vehiculos, ...vehiculosAqui], [campo.vehiculos, vehiculosAqui])
   const g = Number(galones.replace(',', '.'))
-  const { pedir, dialogo } = useConfirmarSuma()
+  const { pedir, dialogo } = useConfirmarSuma(libro && tanque ? String(saldoLibro(libro, tanque)) : undefined)
 
   return (
     <MarcoRegistro
@@ -89,12 +96,12 @@ export function FormRecibirDiesel({
       onGuardado={onGuardado}
       borrador={borrador}
       rapido
-      construir={async ({ ubicacion, enNombreDe }) => {
+      construir={async ({ ubicacion, enNombreDe, pausa }) => {
         if (tanques.length === 0) return 'Sin tanques. Pide uno a Torre de Control.'
-        if (corregir && !motivoOpcional && motivo.trim().length < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
+        if (corregir && !motivoOpcional && contarLetras(motivo) < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
         const fh = deEntradaLocal(fechaHora)
         if (!fh) return 'Falta la fecha y hora.'
-        if (Date.parse(fh) > Date.now() + 5 * 60_000) return 'La fecha no puede ser futura.'
+        if (esFutura(fh)) return 'La fecha no puede ser futura.'
         const a = armarRecepcionDiesel({
           estacionId: estacion.id,
           tanqueId: tanque || null,
@@ -106,15 +113,15 @@ export function FormRecibirDiesel({
         })
         if ('error' in a) return a.error
         // diseño 2026-12-04: la suma antes de guardar (no para el administrador ni para quien tenga «Registrar sin alertas de cuadre»)
-        if (!corregir && motores && !exentoDeAlertasCuadre(motores)) {
+        if (!corregir && motores && libro && !exentoDeAlertasCuadre(motores)) {
           const t = tanques.find((x) => x.id === tanque)
-          const r = resumenRecepcion({ saldoAntes: saldoDe(tanque), galones: g, fecha: fh.slice(0, 10), ultimoRegistroFecha: ultimoRegistroTanque(motores, tanque), capacidad: t?.capacidad_gal ?? null, recientes: recepcionesRecientes(motores, tanque) })
-          const ok = await pedir({
-            titulo: `Recibes ${textoGalones(g)} y tenías ${textoGalones(r.antes)}`,
-            lineas: [{ texto: 'Tenías', valor: textoGalones(r.antes) }, { texto: 'Recibes', valor: `+ ${textoGalones(g)}` }, { texto: 'Quedarán', valor: textoGalones(r.despues) }],
-            avisos: r.avisos,
-          })
-          if (!ok) return 'Revisa los datos y guarda cuando estén bien.'
+          // sql/194: la ventana usa la MISMA cuenta que hará la base (predecir); la fecha es el día de Honduras, no el de UTC
+          const e = predecir(libro, { id: 'previo', tipo: 'diesel_recibir', datos: a.datos }).explicacion
+          if (e) {
+            const r = ventanaRecepcion(e, { galones: g, capacidad: t?.capacidad_gal ?? null, recientes: recepcionesRecientes(motores, tanque) })
+            const ok = await pedir({ titulo: r.titulo, lineas: r.lineas, avisos: r.avisos, clave: String(saldoLibro(libro, tanque)) }, pausa)
+            if (!ok) return 'Revisa los datos y guarda cuando estén bien.'
+          }
         }
         // sql/150: corregir = UNA sola operación que anula la vieja y guarda la nueva en la misma transacción (todo o nada)
         const datos = corregir ? { ...a.datos, corrige_id: corregir.id, ...(motivo.trim() ? { motivo: `Corrección: ${motivo.trim()}` } : {}), ...(aceptaNegativo ? { acepta_saldo_negativo: true } : {}) } : a.datos
@@ -146,6 +153,7 @@ export function FormRecibirDiesel({
       <Campo etiqueta="Galones recibidos" requerido>
         <input
           inputMode="decimal"
+          onFocus={(e) => e.currentTarget.select()}
           value={galones}
           onChange={(e) => setGalones(e.target.value.replace(/[^\d.,]/g, ''))}
           placeholder="0"

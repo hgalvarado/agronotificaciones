@@ -8,7 +8,7 @@
  */
 
 import Link from 'next/link'
-import { formatearFechaHora } from '@/lib/estados'
+import { formatearFechaHoraCorta } from '@/lib/estados'
 import type { useCampo } from '@/lib/fertirriego/useCampo'
 import { useNavegadorEnLinea } from '@/lib/fertirriego/useEstadoConexion'
 import type { Operacion } from '@/lib/fertirriego/tipos'
@@ -41,7 +41,7 @@ export function EncabezadoEnvios({
           <span aria-hidden="true">←</span> {volverTexto}
         </Link>
         <span className="flex items-center gap-2 text-xs text-slate-500">
-          {campo.sincronizadoEn && <span className="hidden sm:inline">Actualizado {formatearFechaHora(campo.sincronizadoEn)}</span>}
+          {campo.sincronizadoEn && <span className="hidden sm:inline">Actualizado {formatearFechaHoraCorta(campo.sincronizadoEn)}</span>}
           <button
             type="button"
             onClick={() => {

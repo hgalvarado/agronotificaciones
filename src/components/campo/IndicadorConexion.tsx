@@ -36,7 +36,7 @@ export function IndicadorConexion({
   const texto = enLinea ? 'En línea' : 'Sin señal'
   const etiqueta = `Estado de envíos: ${enLinea ? 'en línea' : 'sin señal'}${pendientes ? `, ${pendientes} por enviar` : ''}${rechazados ? `, ${rechazados} con error` : ''}.${conCola ? ' Toca para ver el detalle.' : ''}`
   const ancho = variante === 'lateral' ? 'w-full justify-center' : ''
-  const clase = `inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset sm:gap-2 sm:px-3 ${ancho} ${color}`
+  const clase = `inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset sm:gap-2 sm:px-3 ${ancho} ${color}`
 
   const contenido = (
     <>
@@ -50,8 +50,10 @@ export function IndicadorConexion({
       )}
       {rechazados > 0 && (
         <span data-errores-cuenta className="rounded-full bg-red-600 px-2 py-0.5 text-white">
+          {/* 194: en el teléfono también dice «Envíos» (el aviso rojo de rechazo manda aquí) */}
           {rechazados}
           <span className={variante === 'lateral' ? '' : 'hidden sm:inline'}> con error</span>
+          <span className={variante === 'lateral' ? 'hidden' : 'sm:hidden'}> Envíos</span>
         </span>
       )}
     </>

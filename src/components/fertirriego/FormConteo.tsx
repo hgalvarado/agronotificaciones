@@ -17,6 +17,7 @@ import { creacionDeProducto, opcionesPorClase, useCrearProducto } from './Editor
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
 import type { EstadoCampo, Estacion, Operacion, Persona } from '@/lib/fertirriego/tipos'
 import { MarcoRegistro } from './MarcoRegistro'
+import { fechaConteo } from '@/lib/fertirriego/conteoFecha'
 import { useCorreccion } from './Correccion'
 
 export function FormConteo({
@@ -51,6 +52,7 @@ export function FormConteo({
   }, [estado, estacion.id, saldos])
 
   const correccion = useCorreccion()
+  const fecha = fechaConteo(correccion ? (correccion.fijos?.fecha_hora as string | null | undefined) : null)
   const borrador = useBorrador<{
     extra: string[]
     contado: Record<string, string>
@@ -107,6 +109,14 @@ export function FormConteo({
         ]
       }}
     >
+      <p className="text-base font-bold text-slate-800" data-fecha-conteo>
+        Fecha del conteo: {fecha.texto}
+      </p>
+      {!fecha.esHoy && (
+        <p role="note" className="rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950 ring-1 ring-inset ring-amber-600/30" data-aviso-fecha-conteo>
+          La diferencia se calcula contra el saldo de hoy, no del {fecha.texto}.
+        </p>
+      )}
       <p className="text-sm text-slate-500">
         Escribe lo que hay físicamente. Lo que no cuentes, déjalo vacío. La diferencia contra el sistema queda registrada.
       </p>

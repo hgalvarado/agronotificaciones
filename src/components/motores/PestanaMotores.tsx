@@ -50,11 +50,11 @@ function TarjetaMotor({ v, puedeRegistrar, onAbrir, onRegistrar, onRecibir }: { 
       </button>
       {puedeRegistrar && (
         <div className="flex gap-2 border-t border-slate-100 px-2.5 py-1">
-          <Boton tamano="sm" className="min-h-10 flex-1" onClick={onRegistrar} data-registrar-dia>
+          <Boton tamano="sm" className="min-h-11 flex-1" onClick={onRegistrar} data-registrar-dia>
             Registrar día
           </Boton>
           {m.tanque && (
-            <Boton tamano="sm" variante="secundario" className="min-h-10 flex-1" onClick={onRecibir} data-recibir-combustible>
+            <Boton tamano="sm" variante="secundario" className="min-h-11 flex-1" onClick={onRecibir} data-recibir-combustible>
               Recibir combustible
             </Boton>
           )}
@@ -105,7 +105,7 @@ export function PestanaMotores({
   return (
     <div className="flex flex-col gap-2" data-pestana-motores>
       {lista.length > 1 && (
-        <button type="button" onClick={() => setOrdenando((o) => !o)} className="min-h-9 self-end rounded-lg px-2 text-sm font-medium text-brand-700 underline" data-ordenar-motores>
+        <button type="button" onClick={() => setOrdenando((o) => !o)} className="min-h-11 self-end rounded-lg px-3 text-sm font-medium text-brand-700 underline" data-ordenar-motores>
           {ordenando ? 'Listo' : 'Ordenar'}
         </button>
       )}

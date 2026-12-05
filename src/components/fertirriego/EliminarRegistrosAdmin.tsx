@@ -305,7 +305,7 @@ export function EliminarRegistrosAdmin({ estaciones, sinMigracion }: { estacione
                   <p className="break-words text-xs text-slate-500" data-copia-en-agl>{TEXTO_COPIA_EN_AGL}</p>
                 ) : (
                   <div>
-                    <Boton variante="secundario" tamano="sm" onClick={() => void verCopia(a.id)}>
+                    <Boton variante="secundario" tamano="md" onClick={() => void verCopia(a.id)}>
                       {copia?.id === a.id ? 'Ocultar copia' : 'Ver copia'}
                     </Boton>
                   </div>

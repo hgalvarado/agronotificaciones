@@ -8,7 +8,7 @@
  * TANQUES, no a la bodega. El consumo, el rendimiento y los reportes largos son de AGL.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
@@ -23,11 +23,13 @@ import { useCampo } from '@/lib/fertirriego/useCampo'
 import { EncabezadoEnvios } from '@/components/fertirriego/EncabezadoEnvios'
 import type { Operacion } from '@/lib/fertirriego/tipos'
 import { hoyIso } from '@/lib/fechas/zona'
-import { AvisoDestinoPerdido, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
-import { motoresDeEstacion, motoresParaRecibir, reemplazosDeEstacion, saldoTanqueLocal, tanquesDeEstacion, type MotorEstacion } from '@/lib/motores/estado'
+import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
+import type { DestinoLeido } from '@/lib/alertas/destinos'
+import { motoresDeEstacion, motoresParaRecibir, reemplazosDeEstacion, tanquesDeEstacion, type MotorEstacion } from '@/lib/motores/estado'
+import { libroConCola, saldoLibro } from '@/lib/motores/cuadre'
 import { queTocaAhora } from '@/lib/motores/senales'
 import { useMotores } from '@/lib/motores/useMotores'
-import { vistaMotor } from '@/lib/motores/vistaMotor'
+import { avisoCuadreTanque, vistaMotor } from '@/lib/motores/vistaMotor'
 import { permisoHistoricoDe, useCampoExtras } from '@/lib/campo/useCampoExtras'
 import { AdministrarTanques } from './AdministrarTanques'
 import { FormMantenimiento } from './FormMantenimiento'
@@ -41,6 +43,7 @@ import { PestanaHistorial } from './PestanaHistorial'
 import { PestanaHoy, type AccionHoy } from './PestanaHoy'
 import { DetalleMotor, PestanaMotores, type AccionMotor } from './PestanaMotores'
 import { DetalleTanque, PestanaTanques } from './PestanaTanques'
+import { AlinearVisor } from './AlinearVisor'
 import { VistaGeneral } from './VistaGeneral'
 import { FormCambiarTanque } from './FormCambiarTanque'
 import { ProveedorModoAcceso } from '@/lib/campo/modoAcceso'
@@ -71,6 +74,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
   const [pestanaElegida, setPestana] = useState<Pestana>('hoy')
   const [preparado, setPreparado] = useState(false)
   const [ventana, setVentana] = useState<Ventana | null>(null)
+  const [alinearTanque, setAlinearTanque] = useState<string | null>(null)
   const [motorHistorial, setMotorHistorial] = useState<string | undefined>(undefined)
   const [aviso, setAviso] = useState<string | null>(null)
   const [fallo, setFallo] = useState<GuardadoFallido | null>(null)
@@ -78,7 +82,6 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
   // Enlace profundo de una alerta (?pestana=&estacion=&tanque=&motor=&registro=&fecha=): manda sobre la preferencia
   const alerta = useDestinoAlerta()
   const dest = alerta.destino
-  const destinoEstacion = dest.estacion
 
 
   const estaciones = estado?.estaciones ?? []
@@ -125,7 +128,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
   const puedeReemplazar = puedeRetirar && (puedeRecibirMotor || puedeMover)
   const hoy = hoyIso()
   const motores = useMemo(() => (me && estacion ? motoresDeEstacion(me, estacion.id) : []), [me, estacion])
-  const vistas = useMemo(() => (me ? motores.map((m) => vistaMotor(m, me, cola, hoy)) : []), [me, motores, cola, hoy])
+
   const tanques = useMemo(() => (me && estacion ? tanquesDeEstacion(me, estacion.id) : []), [me, estacion])
   // Historial: los motores de hoy y también los que pasaron por la estación (un sustituto que ya se fue, uno en reparación)
   const motoresHistorial = useMemo(() => {
@@ -142,7 +145,10 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
     return [...motores, ...extra.sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }))]
   }, [me, estacion, motores])
   const enReparacion = useMemo(() => (me && estacion ? reemplazosDeEstacion(me, estacion.id) : []), [me, estacion])
-  const saldoDe = (id: string): number => (me ? saldoTanqueLocal(id, me, cola) : 0)
+  // sql/194: UN libro (lo bajado + lo que está en cola con las reglas de la base) para saldos, ventanas y cuadre
+  const libro = useMemo(() => (me ? libroConCola(me, cola) : null), [me, cola])
+  const vistas = useMemo(() => (me ? motores.map((m) => vistaMotor(m, me, cola, hoy, libro)) : []), [me, motores, cola, hoy, libro])
+  const saldoDe = (id: string): number => (libro ? saldoLibro(libro, id) : 0)
   const urgentes = useMemo(() => queTocaAhora(vistas.map((v) => ({ motor: v.motor, ayuda: v.ayuda }))).filter((i) => i.nivel === 'rojo').length, [vistas])
   const pendientesHoy = useMemo(() => queTocaAhora(vistas.map((v) => ({ motor: v.motor, ayuda: v.ayuda }))).length, [vistas])
 
@@ -188,24 +194,15 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
     guardado(tipo && (equipoId || tipo === 'recibir' || tipo === 'devolver') ? 'Corrige y guarda. Luego quita el rechazado en «Envíos».' : 'Haz el registro de nuevo. Luego quita el rechazado en «Envíos».')
   }
 
-  // Aplica el enlace profundo una sola vez cuando ya hay datos: estación, pestaña y (en useResaltarDestino) el elemento.
-  const alertaAplicada = useRef(false)
-  const { activo: alertaActiva, terminar: terminarAlerta } = alerta
-  const hayEstado = Boolean(estado)
-  const hayEstacionDestino = Boolean(destinoEstacion && estaciones.some((e) => e.id === destinoEstacion))
-  useEffect(() => {
-    if (!alertaActiva || alertaAplicada.current || !hayEstado) return
-    alertaAplicada.current = true
-    setTimeout(() => {
-      if (destinoEstacion && !hayEstacionDestino) return terminarAlerta(true) // esa estación ya no es suya o no existe
-      if (destinoEstacion) setEstacionId(destinoEstacion)
-      const valida: Pestana[] = ['hoy', 'motores', 'historial', 'tanques', ...(puedeGeneral ? (['general'] as Pestana[]) : [])]
-      const pedida = valida.find((v) => v === dest.pestana)
-      const p = pedida ?? (dest.tanque ? 'tanques' : dest.motor ? 'motores' : dest.registro || dest.fecha ? 'historial' : null)
-      if (p) setPestana(p)
-      setPreparado(true)
-    }, 0) // fuera del cuerpo del efecto (regla set-state-in-effect); no se cancela: solo corre una vez
-  }, [alertaActiva, hayEstado, hayEstacionDestino, destinoEstacion, puedeGeneral, dest.pestana, dest.tanque, dest.motor, dest.registro, dest.fecha, terminarAlerta])
+  // Aplica cada enlace profundo (aunque la pantalla ya esté abierta): estación, pestaña y (en useResaltarDestino) el elemento.
+  const alListo = useCallback(() => setPreparado(true), [])
+  const ponerPestana = useCallback((p: string) => setPestana(p as Pestana), [])
+  const pestanaPorDefectoMot = useCallback(
+    (d: DestinoLeido) => (d.tanque ? 'tanques' : d.motor ? 'motores' : d.registro || d.fecha ? 'historial' : null),
+    []
+  )
+  const pestanasValidasMot = useMemo(() => ['hoy', 'motores', 'historial', 'tanques', ...(puedeGeneral ? ['general'] : [])], [puedeGeneral])
+  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones, pestanasValidas: pestanasValidasMot, pestanaPorDefecto: pestanaPorDefectoMot, setEstacionId, setPestana: ponerPestana, alListo, refrescar: actualizar })
   useResaltarDestino(alerta, { listo: preparado, ids: [dest.registro, dest.tanque, dest.motor, dest.fecha] })
 
   if (campo.cargando && !estado) return <ListaEsqueleto filas={4} />
@@ -237,7 +234,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
           {aviso}
         </div>
       )}
-      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} />
+      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} avisos={campo.avisos} onCerrarAviso={campo.cerrarAviso} />
       {fallo && (
         <div role="alert" data-guardado-fallido className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-600/20">
           <p className="font-medium">No se guardó «{fallo.formulario}» ({fallo.estacion}, {fallo.hora}).</p>
@@ -256,7 +253,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
         <>
           <FiltroEstaciones estaciones={estaciones} valor={estacion.id} onCambiar={setEstacionId} zona={zona} onZona={elegirZona} />
           <AvisoDestinoPerdido alerta={alerta} />
-          <AvisoModoPruebas estacionNombre={estacion.nombre} />
+          <AvisoModoPruebas estacion={estacion} />
           <span hidden data-estacion={estacion.nombre} />
 
           <div role="tablist" aria-label="Motores" className={`grid gap-1 rounded-xl bg-slate-100 p-1 ${COLUMNAS[pestanas.length] ?? 'grid-cols-5'}`} data-pestanas-motores>
@@ -324,6 +321,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
             <PestanaTanques
               tanques={tanques}
               saldoDe={saldoDe}
+              avisoCuadreDe={(id) => (libro ? avisoCuadreTanque(libro, id) : null)}
               codigoMotor={(id) => (id ? (me.motores.find((m) => m.equipo_id === id)?.codigo ?? null) : null)}
               puedeRecibir={puedeRegistrar}
               puedeConfigurar={puedeConfigurar}
@@ -358,6 +356,8 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
                 estado={me}
                 puedeRecibir={puedeRegistrar}
                 puedeCambiar={puedeCambiarTanque}
+                puedeAlinear={puedeConfigurar}
+                onAlinear={() => setAlinearTanque(t.id)}
                 onCambiar={() => setVentana({ tipo: 'cambiar_tanque', equipoId: '', tanqueId: t.id })}
                 onRecibir={() => setVentana({ tipo: 'recibir', equipoId: '', tanqueId: t.id })}
                 onDevolver={() => setVentana({ tipo: 'devolver', equipoId: '', tanqueId: t.id })}
@@ -365,6 +365,16 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               />
             )
           })()}
+          {alinearTanque && (
+            <AlinearVisor
+              tanqueId={alinearTanque}
+              onCerrar={() => setAlinearTanque(null)}
+              onAlineado={(a) => {
+                guardado(a === 0 ? 'Ya cuadraba: no hubo nada que alinear.' : 'Listo: el tanque quedó igual al visor.')
+                mot.actualizar()
+              }}
+            />
+          )}
           {motorVentana && ventana?.tipo === 'corregir' && me.registros.find((x) => x.id === ventana.registroId) && (
             <FormRegistroMotor
               motor={motorVentana}
@@ -398,6 +408,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
             <FormRecibirDiesel
               tanques={tanques}
               saldoDe={saldoDe}
+              libro={libro}
               corregir={me.recepciones.find((x) => x.id === ventana.recepcionId)}
               motivoOpcional={me.permisos.es_admin === true}
               motores={me}
@@ -415,6 +426,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               tanqueInicial={tanqueInicial(ventana)}
               fechaInicial={ventana.fecha}
               saldoDe={saldoDe}
+              libro={libro}
               motores={me}
               campo={estado}
               estacion={estacion}
@@ -429,6 +441,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               tanques={tanques}
               tanqueInicial={ventana.tanqueId}
               saldoDe={saldoDe}
+              libro={libro}
               motores={me}
               campo={estado}
               estacion={estacion}

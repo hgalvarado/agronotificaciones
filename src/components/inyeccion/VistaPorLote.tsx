@@ -14,7 +14,7 @@ import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { hoyIso } from '@/lib/fechas/zona'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import type { Operacion } from '@/lib/fertirriego/tipos'
-import { formatearFechaHora } from '@/lib/estados'
+import { formatearFechaHoraCorta } from '@/lib/estados'
 import { lotesConPlanDe, objetivosDeLinea, planesAplicados, type EstadoInyeccion } from '@/lib/inyeccion/estado'
 import type { FilaPlanInyeccion } from '@/lib/inyeccion/aplicarLote'
 import { agruparPorCiclo, lotesDelPlan, planDeLote, resumenDeLote, siguientePlanDeLote, type EstadoPlanLote } from '@/lib/inyeccion/planGeneral'
@@ -221,7 +221,7 @@ export function VistaPorLote({
           <ul className="flex flex-col gap-1.5">
             {aplicaciones.slice(0, 6).map((a) => (
               <li key={a.id} className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700 ring-1 ring-inset ring-slate-200">
-                <strong>{formatearFechaHora(a.fecha_hora)}</strong> · {cantidad(a.area_mz)} mz
+                <strong>{formatearFechaHoraCorta(a.fecha_hora)}</strong> · {cantidad(a.area_mz)} mz
                 {a.lineas.map((l) => (
                   <span key={l.material_id} className="block">
                     {nombre(l.material_id)}: {cantidad(l.cantidad)} {unidad(l.material_id)}
