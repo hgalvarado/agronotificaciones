@@ -390,3 +390,9 @@ $p$               'lat', o.lat, 'lon', o.lon))$p$,
 $p$               'lat', o.lat, 'lon', o.lon,
                'motor_equipo_id', (select dm.motor_equipo_id from public.mot_doc_motor dm where dm.documento_id = x.id) /* 198:motor-dev */))$p$,
 $p$198:motor-dev$p$);
+
+-- ---------------------------------------------------------------- F · control de columnas de persona (sql/192)
+-- `mot_avisos_descartados.perfil_id` es una preferencia de pantalla (qué avisos ya vio), no un registro de trabajo.
+insert into seguridad.perfil_referencias (tabla, columna, nota, excluida) values
+  ('public.mot_avisos_descartados', 'perfil_id', 'preferencia de pantalla (avisos descartados, 198), no registro', true)
+on conflict (tabla, columna) do nothing;
