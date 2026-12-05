@@ -204,8 +204,8 @@ export function CampanaNotificaciones({ compacta = false, puedeAlertas = false }
   }
 
   const clasesPanel = compacta
-    ? 'fixed inset-x-3 top-16 z-50 max-h-[70svh] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-raised)]'
-    : 'fixed z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-raised)]'
+    ? 'fixed inset-x-3 top-16 z-50 flex max-h-[70svh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-raised)]'
+    : 'fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[var(--shadow-raised)]'
 
   const estiloPanel =
     compacta || !caja
@@ -216,7 +216,7 @@ export function CampanaNotificaciones({ compacta = false, puedeAlertas = false }
     <>
       {compacta && <div className="fixed inset-0 z-40 bg-slate-900/20" aria-hidden="true" />}
       <div ref={refPanel} className={clasesPanel} style={estiloPanel}>
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3">
           <p className="text-sm font-bold text-slate-900">Avisos</p>
           <button
             onClick={() => setAbierto(false)}
@@ -227,6 +227,7 @@ export function CampanaNotificaciones({ compacta = false, puedeAlertas = false }
           </button>
         </div>
 
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-campana-scroll>
         {alertas > 0 && (
           <div data-campana-alertas className="border-b border-slate-100 bg-red-50/60">
             <p className="px-4 pt-2 text-[11px] font-bold uppercase tracking-wide text-red-700">Alertas de Campo · {alertas}</p>
@@ -259,10 +260,7 @@ export function CampanaNotificaciones({ compacta = false, puedeAlertas = false }
             Alertas de Campo: ver todas y configurar avisos
           </Link>
         )}
-        <div
-          className="overflow-y-auto overscroll-contain"
-          style={{ maxHeight: compacta ? 'calc(70svh - 3.25rem)' : (caja?.maxAlto ?? 420) - 52 }}
-        >
+        <div>
           {avisos === null ? (
             <p className="px-4 py-8 text-center text-sm text-slate-400">Cargando…</p>
           ) : avisos.length === 0 ? (
@@ -304,6 +302,7 @@ export function CampanaNotificaciones({ compacta = false, puedeAlertas = false }
               )
             })
           )}
+        </div>
         </div>
       </div>
     </>
