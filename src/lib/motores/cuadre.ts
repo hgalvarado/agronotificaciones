@@ -11,6 +11,7 @@ export type AvisoCuadre = {
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100
+const dmy = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso)
 const gal = (n: number) => `${r2(n).toLocaleString('es-HN', { maximumFractionDigits: 2 })} gal`
 
 /** Administrador o rol con «Registrar sin alertas de cuadre»: no ven la ventana ni disparan la alerta (decisión 2026-12-04). */
@@ -46,7 +47,7 @@ export function resumenRecepcion(a: {
     despues = r2(a.saldoAntes)   // la base realinea con el visor: esa fecha ya está incluida y el saldo no sube
     avisos.push({
       codigo: 'FECHA_ANTERIOR_AL_VISOR',
-      texto: `El visor del ${a.ultimoRegistroFecha} ya incluye esta fecha: el saldo del tanque debería seguir en ${gal(a.saldoAntes)}.`,
+      texto: `El visor del ${dmy(a.ultimoRegistroFecha)} ya incluye esta fecha: el saldo del tanque debería seguir en ${gal(a.saldoAntes)}.`,
     })
   }
   if (a.capacidad && despues > a.capacidad + 0.005) {
