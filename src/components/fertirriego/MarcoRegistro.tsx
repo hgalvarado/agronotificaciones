@@ -307,7 +307,7 @@ export function MarcoRegistro({
         {correccion && (
           <div className="flex flex-col gap-2" data-correccion>
             <Alerta tono="azul">Se anula el original y se guarda este. Necesita señal.</Alerta>
-            <Campo etiqueta={motivoOpcional ? "Motivo de la corrección (opcional)" : "Motivo de la corrección"} requerido={!motivoOpcional}>
+            <Campo etiqueta={correccion?.motivoOpcional ? "Motivo de la corrección (opcional)" : "Motivo de la corrección"} requerido={!correccion?.motivoOpcional}>
               <AreaTexto
                 value={motivoCorreccion}
                 onChange={(e) => setMotivoCorreccion(e.target.value)}
