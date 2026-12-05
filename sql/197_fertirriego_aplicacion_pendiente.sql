@@ -159,10 +159,10 @@ create trigger trg_fert_plan_pendientes after insert on public.fert_plan
     for each statement execute function public._fert_trg_revisar_pendientes();
 
 drop trigger if exists trg_fert_aplicaciones_pendientes on public.fert_aplicaciones;
-create trigger trg_fert_aplicaciones_pendientes after insert or update of anulado_at on public.fert_aplicaciones
+create trigger trg_fert_aplicaciones_pendientes after update of anulado_at on public.fert_aplicaciones
     for each statement execute function public._fert_trg_revisar_pendientes();
 
--- el detalle se inserta DESPUÉS de la cabecera: el disparador de la cabecera aún no ve las líneas → también aquí
+-- aplicar = el DETALLE (se inserta después de la cabecera): revisar al insertar la cabecera abriría y cerraría alertas de mentira
 drop trigger if exists trg_fert_aplicaciones_detalle_pendientes on public.fert_aplicaciones_detalle;
 create trigger trg_fert_aplicaciones_detalle_pendientes after insert on public.fert_aplicaciones_detalle
     for each statement execute function public._fert_trg_revisar_pendientes();
