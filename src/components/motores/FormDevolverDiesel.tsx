@@ -17,7 +17,7 @@ import { crearOperacion } from '@/lib/fertirriego/operaciones'
 import type { Chofer, EstadoCampo, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
 import { armarDevolucionDiesel } from '@/lib/motores/devolucionDiesel'
 import type { EstadoMotores, TanqueFijo } from '@/lib/motores/estado'
-import { exentoDeAlertasCuadre, resumenDevolucion, textoGalones } from '@/lib/motores/cuadre'
+import { exentoDeAlertasCuadre, predecir, resumenDevolucion, saldoLibro, textoGalones, ventanaDevolucion, type Libro } from '@/lib/motores/cuadre'
 import { useConfirmarSuma } from './ConfirmarSuma'
 import { SelectorChofer, SelectorVehiculo } from '@/components/fertirriego/ChoferVehiculo'
 import { MarcoRegistro } from '@/components/fertirriego/MarcoRegistro'
@@ -35,11 +35,15 @@ type Datos = {
   vehiculosAqui: Vehiculo[]
 }
 
+/** Más de 5 min en el futuro (reloj del teléfono). */
+const esFutura = (iso: string) => Date.parse(iso) > Date.now() + 5 * 60_000
+
 export function FormDevolverDiesel({
   tanques,
   tanqueInicial,
   saldoDe,
   motores,
+  libro,
   campo,
   estacion,
   yo,
@@ -53,6 +57,8 @@ export function FormDevolverDiesel({
   saldoDe: (tanqueId: string) => number
   /** Estado de Motores: para la ventana de suma y saber si queda exento. */
   motores?: EstadoMotores
+  /** sql/194: el libro del teléfono (la ventana predice lo mismo que la base). */
+  libro?: Libro | null
   campo: EstadoCampo
   estacion: Estacion
   yo: Persona
@@ -80,7 +86,7 @@ export function FormDevolverDiesel({
   const vehiculoElegido = vehiculos.find((v) => v.id === vehiculo)
   const disponible = tanque ? saldoDe(tanque) : 0
   const g = Number(galones.replace(',', '.'))
-  const { pedir, dialogo } = useConfirmarSuma()
+  const { pedir, dialogo } = useConfirmarSuma(libro && tanque ? String(saldoLibro(libro, tanque)) : undefined)
   const nombreTanque = tanques.find((t) => t.id === tanque)?.nombre ?? ''
 
   return (
@@ -96,7 +102,7 @@ export function FormDevolverDiesel({
       construir={async ({ ubicacion, enNombreDe, pausa }) => {
         const fh = deEntradaLocal(fechaHora)
         if (!fh) return 'Indica la fecha y hora de la devolución.'
-        if (Date.parse(fh) > Date.now() + 5 * 60_000) return 'La devolución no puede ser en el futuro.'
+        if (esFutura(fh)) return 'La devolución no puede ser en el futuro.'
         const a = armarDevolucionDiesel({
           estacionId: estacion.id,
           tanqueId: tanque,
@@ -111,11 +117,14 @@ export function FormDevolverDiesel({
         })
         if ('error' in a) return a.error
         if (motores && !exentoDeAlertasCuadre(motores)) {
+          const e = libro ? predecir(libro, { id: 'previo', tipo: 'diesel_devolver', datos: a.datos }).explicacion : null
+          const v = e ? ventanaDevolucion(e, g) : null
           const r = resumenDevolucion({ saldoAntes: disponible, galones: g })
           const ok = await pedir({
-            titulo: `Devuelves ${textoGalones(g)} y tenías ${textoGalones(r.antes)}`,
-            lineas: [{ texto: 'Tenías', valor: textoGalones(r.antes) }, { texto: 'Devuelves', valor: `− ${textoGalones(g)}` }, { texto: 'Quedarán', valor: textoGalones(r.despues) }],
-            avisos: r.avisos,
+            titulo: v?.titulo ?? `Devuelves ${textoGalones(g)} y tenías ${textoGalones(r.antes)}`,
+            lineas: v?.lineas ?? [{ texto: 'Tenías', valor: textoGalones(r.antes) }, { texto: 'Devuelves', valor: `− ${textoGalones(g)}` }, { texto: 'Quedan', valor: textoGalones(r.despues) }],
+            avisos: v?.avisos ?? r.avisos,
+            clave: libro ? String(saldoLibro(libro, tanque)) : undefined,
           }, pausa)
           if (!ok) return 'Revisa los datos y guarda cuando estén bien.'
         }

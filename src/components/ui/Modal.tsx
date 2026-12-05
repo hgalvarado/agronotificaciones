@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { IconX } from './Icons'
 
@@ -19,6 +19,7 @@ const anchos = {
 
 /** Ventanas abiertas, la última arriba: Esc cierra SOLO la de arriba (antes cerraba todas las apiladas a la vez). */
 const pila: symbol[] = []
+const ENFOCABLES = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 export function Modal({
   abierto,
@@ -35,22 +36,61 @@ export function Modal({
   pie?: React.ReactNode
   ancho?: keyof typeof anchos
 }) {
+  // La ventana se apila UNA vez al abrirse (no en cada repintado: un cambio en vivo re-creaba `onCerrar` y la ventana de abajo
+  // volvía a quedar arriba, así Esc cerraba la equivocada). `onCerrar` se lee de una referencia.
+  const cerrarRef = useRef(onCerrar)
+  useEffect(() => {
+    cerrarRef.current = onCerrar
+  }, [onCerrar])
+  const caja = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!abierto) return
     const yo = Symbol('modal')
     pila.push(yo)
+    const previo = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null
+    const arriba = () => pila[pila.length - 1] === yo
+    // foco al abrir: a la ventana (se lee su título); Tab recorre solo lo de adentro
+    const t = setTimeout(() => {
+      if (arriba() && caja.current && !caja.current.contains(document.activeElement)) caja.current.focus({ preventScroll: true })
+    }, 0)
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape' && pila[pila.length - 1] === yo) onCerrar()
+      if (!arriba()) return
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        cerrarRef.current()
+        return
+      }
+      if (e.key === 'Tab' && caja.current) {
+        const foco = Array.from(caja.current.querySelectorAll<HTMLElement>(ENFOCABLES)).filter((x) => x.offsetParent !== null || x === document.activeElement)
+        if (!foco.length) {
+          e.preventDefault()
+          caja.current.focus()
+          return
+        }
+        const primero = foco[0]
+        const ultimo = foco[foco.length - 1]
+        const dentro = caja.current.contains(document.activeElement)
+        if (e.shiftKey && (document.activeElement === primero || document.activeElement === caja.current || !dentro)) {
+          e.preventDefault()
+          ultimo.focus()
+        } else if (!e.shiftKey && (document.activeElement === ultimo || !dentro)) {
+          e.preventDefault()
+          primero.focus()
+        }
+      }
     }
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     return () => {
+      clearTimeout(t)
       document.removeEventListener('keydown', onKey)
       pila.splice(pila.indexOf(yo), 1)
       // si queda otra ventana abierta, el fondo sigue sin desplazarse
       document.body.style.overflow = pila.length ? 'hidden' : ''
+      // el foco vuelve a donde estaba (si sigue en la página)
+      if (previo && document.contains(previo)) previo.focus({ preventScroll: true })
     }
-  }, [abierto, onCerrar])
+  }, [abierto])
 
   if (!abierto) return null
   // Durante el render en servidor no existe document; un modal nunca está
@@ -62,7 +102,7 @@ export function Modal({
     <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain">
       <div
         className="anim-fundido fixed inset-0 bg-slate-900/40 backdrop-blur-[2px]"
-        onClick={onCerrar}
+        onClick={() => cerrarRef.current()}
         aria-hidden="true"
       />
 
@@ -81,15 +121,18 @@ export function Modal({
           que es donde están el buscador y los primeros resultados. */}
       <div className="relative flex min-h-full items-start justify-center p-3 sm:items-center sm:p-6">
         <div
+          ref={caja}
           role="dialog"
           aria-modal="true"
           aria-label={titulo}
-          className={`relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-[var(--shadow-float)] sm:max-h-[85svh] ${anchos[ancho]}`}
+          tabIndex={-1}
+          className={`relative flex outline-none max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-[var(--shadow-float)] sm:max-h-[85svh] ${anchos[ancho]}`}
         >
           <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4">
             <h2 className="min-w-0 text-base font-semibold text-slate-900">{titulo}</h2>
             <button
-              onClick={onCerrar}
+              type="button"
+              onClick={() => cerrarRef.current()}
               className="flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               aria-label="Cerrar"
             >

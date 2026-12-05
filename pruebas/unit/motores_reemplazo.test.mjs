@@ -50,6 +50,7 @@ test('candidatos: de repuesto y de otra estación; nunca en reparación ni de la
 })
 
 import { senalesPorRegistro } from '../../src/lib/motores/senales.ts'
+import { visorIniEsperado } from '../../src/lib/motores/cuadre.ts'
 
 test('visor sigue al tanque: lo que gastó el sustituto no es «faltan» para el motor reparado (caso Estacion-A 20-nov)', () => {
   const base = { estacion_id: 'E', tanque_id: 'T', horas: 1, rendimiento_gal_h: null, rpm: 1800, horo_cambiado: false, visor_cambiado: false, dif_visor_gal: null, horas_estimadas: null, rend_ref_gal_h: null, anulado_at: null, recibido_gal: 0 }
@@ -59,13 +60,14 @@ test('visor sigue al tanque: lo que gastó el sustituto no es «faltan» para el
     { ...base, id: 'c', equipo_id: 'MPERK', fecha: '2026-11-20', fecha_hora: '2026-11-20T17:08:00Z', horo_ini: 22.6, horo_fin: 24.1, visor_ini: 290, visor_fin: 282, gastado_gal: 8 },
   ]
   const recepciones = [{ tanque_id: 'T', galones: 200, fecha_hora: '2026-11-19T15:00:00Z', anulado_at: null }]
-  const m = senalesPorRegistro(regs, recepciones, [], (id) => id)
+  const m = senalesPorRegistro(regs, recepciones, [], (id) => id, (r) => visorIniEsperado({ registros: regs, recepciones, devoluciones: [] }, r))
   const c = m.get('c').map((x) => x.codigo)
   assert.ok(!c.includes('VISOR_FALTA'), JSON.stringify(m.get('c')))
   assert.ok(c.includes('TANQUE_OTRO_MOTOR'))
   assert.match(m.get('c').find((x) => x.codigo === 'TANQUE_OTRO_MOTOR').texto, /M6068: 10 gal/)
   assert.ok(!m.get('b').map((x) => x.codigo).includes('VISOR_FALTA'))
   // si de verdad faltara diésel, sigue avisando
-  const mal = senalesPorRegistro([regs[0], regs[1], { ...regs[2], visor_ini: 280 }], recepciones, [], (id) => id)
+  const malRegs = [regs[0], regs[1], { ...regs[2], visor_ini: 280 }]
+  const mal = senalesPorRegistro(malRegs, recepciones, [], (id) => id, (r) => visorIniEsperado({ registros: malRegs, recepciones, devoluciones: [] }, r))
   assert.ok(mal.get('c').some((x) => x.codigo === 'VISOR_FALTA'))
 })

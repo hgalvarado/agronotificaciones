@@ -10,6 +10,11 @@ const cargar = (p) => import(pathToFileURL(resolve(p)).href)
 const S = await cargar('src/lib/motores/senales.ts')
 const E = await cargar('src/lib/motores/estado.ts')
 const A = await cargar('src/lib/motores/auditoria.ts')
+const C = await cargar('src/lib/motores/cuadre.ts')
+// 194: el visor inicial esperado sale de la regla ÚNICA de cuadre.ts (visorIniEsperado) y se pasa a las señales
+const conHora = (x) => ({ fecha_hora: `${x.fecha}T18:00:00Z`, observaciones: null, ...x })
+const esp = (r, prev, rec = [], dev = []) => (prev ? C.visorIniEsperado({ registros: [conHora(prev), conHora(r)], recepciones: rec, devoluciones: dev }, conHora(r)) : null)
+const senales = (r, prev, hist = [], rec = [], dev = []) => S.senalesDeRegistro(r, prev, hist, rec, dev, undefined, undefined, esp(r, prev, rec, dev))
 
 const HOY = '2026-11-24'
 const pend = (tipo, datos, estado_local = 'PENDIENTE') => ({ id: Math.random().toString(36), tipo, datos, estado_local })
@@ -100,7 +105,7 @@ test('horas del mantenimiento con lo pendiente: las ESTIMADAS suman aparte y un 
 
 test('señales por día: horómetro retrocede y salta, hueco, visor, rendimiento, sin avance con consumo, sin RPM', () => {
   const previo = reg('2026-11-10', { horo_fin: 1015 })
-  const sin = (r, p = previo, h = [], rec = []) => S.senalesDeRegistro(r, p, h, rec).map((x) => x.codigo)
+  const sin = (r, p = previo, h = [], rec = []) => senales(r, p, h, rec).map((x) => x.codigo)
   assert.deepEqual(sin(reg('2026-11-11', { horo_ini: 1000, visor_ini: 188 })), ['HORO_RETROCEDE'])
   const retro = S.senalesDeRegistro(reg('2026-11-11', { horo_ini: 1000, visor_ini: 188 }), previo, [], [])[0]
   assert.equal(retro.nivel, 'rojo')
@@ -137,14 +142,16 @@ test('alertas del formulario: horómetro retrocede, tanque contra visor, rendimi
   const regs = dias.map((d) => reg(d, { rendimiento_gal_h: 2 }))
   const e = {
     fecha: '2026-11-20', horoIni: 100, horoFin: 106, visorIni: 200, visorFin: 188, suministro: 0, horoCambiado: false, visorCambiado: false,
-    previo: { horoIni: 106, visorIni: 200, fechaBase: '2026-11-19' }, saldoTanque: 200, recibidoHoyTanque: 0, registros: regs, equipoId: 'M',
+    previo: { horoIni: 106, visorEsperado: 200, fechaBase: '2026-11-19' }, sistemaIni: 200, registros: regs, equipoId: 'M',
   }
   const cod = (x) => S.alertasRegistro(x).map((a) => a.codigo)
   assert.deepEqual(cod(e), ['HORO_RETROCEDE'])
   assert.deepEqual(cod({ ...e, horoIni: 106, horoFin: 112 }), []) // continúa, el libro cuadra y gasta 12 en 6 h = 2 gal/h
-  const falta = S.alertasRegistro({ ...e, horoIni: 106, horoFin: 112, visorIni: 190, visorFin: 178, saldoTanque: 200 }).find((a) => a.codigo === 'SALDO_FALTA')
+  const falta = S.alertasRegistro({ ...e, horoIni: 106, horoFin: 112, visorIni: 190, visorFin: 178, sistemaIni: 200 }).find((a) => a.codigo === 'SALDO_FALTA')
   assert.equal(falta.nivel, 'rojo')
-  assert.equal(falta.texto, 'Faltan 10 gal contra el tanque.')
+  assert.equal(falta.texto, 'Faltan 10 gal: el visor marca 190 y el sistema 200.')
+  const sobra = S.alertasRegistro({ ...e, horoIni: 106, horoFin: 112, visorIni: 90, visorFin: 85, sistemaIni: 61, previo: { ...e.previo, visorEsperado: 90 } }).find((a) => a.codigo === 'SALDO_SOBRA')
+  assert.equal(sobra.texto, 'Sobran 29 gal: el visor marca 90 y el sistema 61.')   // mismo signo que la alerta y la ventana (194)
   assert.ok(cod({ ...e, horoIni: 106, horoFin: 112, visorFin: 150 }).includes('RENDIMIENTO')) // 50 gal en 6 h = 8.3 gal/h
   const sin = S.alertasRegistro({ ...e, horoIni: 106, horoFin: 106, visorFin: 192 }).find((a) => a.codigo === 'HORO_SIN_AVANCE_CON_CONSUMO')
   assert.equal(sin.texto, 'Horómetro sin avance: se estiman 4 h.')
@@ -200,31 +207,22 @@ test('auditor: filtros por texto, dónde está, estación y semáforo; lo urgent
 })
 
 test('sql/189: una recepción del mismo día guardada DESPUÉS del registro no da «Visor inicial: faltan»', () => {
-  const previo = reg('2026-11-10', { horo_fin: 106, visor_fin: 188 })
-  const r = reg('2026-11-11', { horo_ini: 106, visor_ini: 188, visor_fin: 176, recibido_gal: 30, recibido_en: '2026-11-11T20:00:00Z' })
-  const rec = (recibido_en) => [{ tanque_id: 'T', galones: 30, fecha_hora: '2026-11-11T23:00:00Z', anulado_at: null, recibido_en }]
-  const codigos = (rs) => S.senalesDeRegistro(r, previo, [], rs).map((x) => x.codigo)
-  assert.ok(!codigos(rec('2026-11-11T22:00:00Z')).includes('VISOR_FALTA'), 'guardada 2 h después: no se espera en el visor')
-  assert.ok(!codigos(rec('2026-11-12T03:00:00Z')).includes('VISOR_FALTA'), 'guardada después: no se espera en el visor')
-  assert.ok(codigos(rec('2026-11-11T19:00:00Z')).includes('VISOR_FALTA'), 'guardada antes: sí estaba en el visor (el operador debió sumarla)')
-  assert.ok(codigos(rec(undefined)).includes('VISOR_FALTA'), 'sin hora de llegada: como antes')
+  const previo = reg('2026-11-10', { horo_fin: 106, visor_fin: 188, orden_visor: String(Date.parse('2026-11-10T20:00:00Z')) })
+  const r = reg('2026-11-11', { horo_ini: 106, visor_ini: 188, visor_fin: 176, recibido_gal: 30, orden_visor: String(Date.parse('2026-11-11T20:00:00Z')) })
+  const rec = (orden) => [{ id: 'c1', tanque_id: 'T', galones: 30, fecha_hora: '2026-11-11T23:00:00Z', anulado_at: null, orden_visor: orden }]
+  const codigos = (rs) => senales(r, previo, [], rs).map((x) => x.codigo)
+  assert.ok(!codigos(rec(String(Date.parse('2026-11-11T22:00:00Z')))).includes('VISOR_FALTA'), 'guardada 2 h después: no se espera en el visor')
+  assert.ok(codigos(rec(String(Date.parse('2026-11-11T19:00:00Z')))).includes('VISOR_FALTA'), 'guardada antes: sí estaba en el visor (el operador debió sumarla)')
+  assert.ok(codigos(rec('-infinity')).includes('VISOR_FALTA'), 'atrasada: ya estaba en el visor de su día')
 })
 
-test('recepcionYaEnVisor: la guardada DESPUÉS del registro no estaba en su visor (sql/186/189)', () => {
-  const reg = { recibido_en: '2026-12-03T22:00:00Z' }
-  assert.equal(S.recepcionYaEnVisor({ recibido_en: '2026-12-03T20:00:00Z' }, reg), true)    // antes: ya en el visor
-  assert.equal(S.recepcionYaEnVisor({ recibido_en: '2026-12-03T22:00:00Z' }, reg), true)    // mismo instante: antes
-  assert.equal(S.recepcionYaEnVisor({ recibido_en: '2026-12-04T01:00:00Z' }, reg), false)   // después
-  assert.equal(S.recepcionYaEnVisor({}, reg), true)                                          // sin hora: como antes
-  assert.equal(S.recepcionYaEnVisor({ recibido_en: 'basura' }, reg), true)
-})
-
-test('sql/189: la recepción tardía del día anterior SÍ se espera en el visor del día siguiente (sin «sobran»)', () => {
-  const prev = reg('2026-11-10', { horo_fin: 106, visor_fin: 188, recibido_en: '2026-11-10T20:00:00Z' })
-  const rec = [{ tanque_id: 'T', galones: 40, fecha_hora: '2026-11-11T02:00:00Z', anulado_at: null, recibido_en: '2026-11-11T03:00:00Z' }]   // día 10 (UTC-6), guardada después del registro del 10
-  assert.equal(S.galonesTardios(rec, prev), 40)
-  const dia11 = reg('2026-11-11', { horo_ini: 106, visor_ini: 228, visor_fin: 220, recibido_gal: 0 })   // 188 + 40 que ya se ven en el visor
-  assert.ok(!S.senalesDeRegistro(dia11, prev, [], rec).map((x) => x.codigo).includes('VISOR_SOBRA'))
-  assert.ok(!S.senalesDeRegistro(dia11, prev, [], rec).map((x) => x.codigo).includes('VISOR_FALTA'))
-  assert.equal(S.galonesTardios([], prev), 0)
+test('sql/189: la recepción tardía del día anterior SÍ se espera en el visor del día siguiente (sin «sobran»); la ATRASADA no (194)', () => {
+  const prev = reg('2026-11-10', { horo_fin: 106, visor_fin: 188, orden_visor: String(Date.parse('2026-11-10T20:00:00Z')) })
+  const rec = (orden) => [{ id: 'c1', tanque_id: 'T', galones: 40, fecha_hora: '2026-11-11T02:00:00Z', anulado_at: null, orden_visor: orden }]   // día 10 (UTC-6)
+  const dia11 = reg('2026-11-11', { horo_ini: 106, visor_ini: 228, visor_fin: 220, recibido_gal: 0, orden_visor: String(Date.parse('2026-11-11T20:00:00Z')) })   // 188 + 40
+  const despues = rec(String(Date.parse('2026-11-11T03:00:00Z')))   // guardada después del registro del 10 (y antes del 11)
+  assert.ok(!senales(dia11, prev, [], despues).map((x) => x.codigo).some((c) => c.startsWith('VISOR_')))
+  // 194: guardada cuando el registro del 11 ya existía → atrasada (ya estaba en el visor del 10): el 11 debe seguir en 188
+  const dia11b = { ...dia11, visor_ini: 188 }
+  assert.ok(!senales(dia11b, prev, [], rec('-infinity')).map((x) => x.codigo).some((c) => c.startsWith('VISOR_')))
 })

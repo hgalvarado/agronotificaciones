@@ -64,7 +64,7 @@ select pg_temp.fx_ok(pg_temp.fx_saldo() = 97 and pg_temp.fx_dif() = -13, '5a: la
 select pg_temp.fx_ok((select (datos->>'cambio')::numeric = 10 and (datos->>'ajuste')::numeric = 0 and (datos->>'diferencia')::numeric = -13
                              and (datos->>'saldo_antes')::numeric = 87 and coalesce((datos->>'dentro_visor')::numeric, 0) = 0 from a5),
                      '5b: explicación 87 → 97 (+10), sin ajuste, faltan 13', (select datos::text from a5));
-select pg_temp.fx_ok((select cuerpo like '%tiene 97 gal y el visor dice 110 (faltan 13 gal)%' and char_length(cuerpo) <= 140 from a5), '5c: cuerpo «faltan 13»', (select cuerpo from a5));
+select pg_temp.fx_ok((select cuerpo like '%el sistema dice 97 gal y según el visor debería haber 110 (sobran 13 gal)%' and char_length(cuerpo) <= 140 from a5), '5c: cuerpo con los dos números y «sobran 13» (194: un solo signo)', (select cuerpo from a5));
 select pg_temp.fx_ok(not exists (select 1 from jsonb_array_elements_text((select r->'observaciones' from r5)) o where o like 'CUADRE_AJUSTADO%'),
                      '5d: sin ajuste no hay aviso ámbar');
 

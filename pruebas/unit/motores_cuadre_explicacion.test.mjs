@@ -25,10 +25,10 @@ test('caso 4 (SQL 193): 71 con visor 100, recibe 20 con fecha anterior → 100 (
   )
 })
 
-test('caso 5 (SQL 193): 87 con visor 100, recibe 10 de hoy → 97 (+10), sin ajuste, faltan 13', () => {
+test('caso 5 (SQL 193/194): 87 con visor 100, recibe 10 de hoy → 97 (+10), sin ajuste, sobran 13 en el visor', () => {
   const e = C.explicarRecepcion({ saldoAntes: 87, galones: 10, realinea: false, esperado: 100 })
   assert.deepEqual({ despues: e.saldo_despues, cambio: e.cambio, ajuste: e.ajuste, visor: e.visor, dif: e.diferencia, dentro: e.dentro_visor }, { despues: 97, cambio: 10, ajuste: 0, visor: 110, dif: -13, dentro: 0 })
-  assert.equal(C.textoExplicacion({ ...e, tanque: 'Tanque A', autor: 'Juan Pérez' }), 'Tanque A: tiene 97 gal y el visor dice 110 (faltan 13 gal). Recepción de Juan Pérez.')
+  assert.equal(C.textoExplicacion({ ...e, tanque: 'Tanque A', autor: 'Juan Pérez' }), 'Tanque A: el sistema dice 97 gal y según el visor debería haber 110 (sobran 13 gal). Recepción de Juan Pérez.')
 })
 
 test('caso Espino (SQL 188_hook c): tanque cuadrado, recibe 100 con fecha anterior → sigue en 100, ajuste −100', () => {
@@ -40,12 +40,13 @@ test('caso Espino (SQL 188_hook c): tanque cuadrado, recibe 100 con fecha anteri
 test('la ventana muestra UNA cifra titular y la frase clara (ya no «Se suma al tanque: No»)', () => {
   const r = C.resumenRecepcion({ saldoAntes: 51, galones: 20, fecha: '2026-12-02', ultimoRegistroFecha: '2026-12-03', capacidad: 300, recientes: [], esperadoAntes: 187 })
   assert.equal(r.titulo, 'El tanque pasa de 51 a 187 gal (+136)')
-  assert.deepEqual(r.lineas.map((l) => [l.texto, l.valor]).map(([t]) => t), ['Tenías', 'Recibes', 'Quedarán'])
+  assert.deepEqual(r.lineas.map((l) => [l.texto, l.valor]).map(([t]) => t), ['Tenías', 'Recibes', 'Igualar al visor', 'Quedarán'])
   assert.match(r.lineas[1].valor, /ya en el visor/)
-  assert.match(r.lineas[2].valor, /\(\+136\)/)
+  assert.equal(r.lineas[2].valor, '+ 136 gal')   // 51 + 136 = 187: suma a la vista
+  assert.equal(r.lineas[3].valor, '187 gal')
   assert.ok(!r.lineas.some((l) => l.texto === 'Se suma al tanque'))
   const fecha = r.avisos.find((a) => a.codigo === 'FECHA_ANTERIOR_AL_VISOR')
-  assert.equal(fecha.texto, 'Tus 20 gal ya estaban dentro del visor del 03/12/2026. El tanque se iguala a ese visor.')
+  assert.equal(fecha.texto, 'Tus 20 gal ya estaban dentro del visor del 03/12/2026. El tanque se iguala a ese visor. Se avisará a tu supervisor.')
   assert.ok(!r.avisos.some((a) => /136 gal de menos|116/.test(a.texto)), 'sin otras cifras que confundan')
   assert.equal(r.explicacion.ajuste, 116)   // el ajuste existe, pero solo en el detalle
 })

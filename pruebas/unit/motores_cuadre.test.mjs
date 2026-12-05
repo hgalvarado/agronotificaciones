@@ -79,9 +79,11 @@ test('caso QA: tanque 210, visor 213, recepción de fecha anterior → Quedarán
   assert.equal(r.suma, false)
   assert.equal(r.despues, 213)
   // 193: una sola cifra titular (cuánto cambia el tanque) y la frase clara; sin «Se suma: No» ni otra cifra de descuadre
-  assert.deepEqual(r.lineas.map((l) => l.texto), ['Tenías', 'Recibes', 'Quedarán'])
+  // 194: la cuenta suma a la vista: 210 + (ya en el visor) + 3 (igualar) = 213
+  assert.deepEqual(r.lineas.map((l) => l.texto), ['Tenías', 'Recibes', 'Igualar al visor', 'Quedarán'])
   assert.match(r.lineas[1].valor, /ya en el visor/)
-  assert.match(r.lineas[2].valor, /213 gal \(\+3\)/)
+  assert.equal(r.lineas[2].valor, '+ 3 gal')
+  assert.equal(r.lineas[3].valor, '213 gal')
   assert.equal(r.titulo, 'El tanque pasa de 210 a 213 gal (+3)')
   assert.ok(!r.avisos.some((x) => x.codigo === 'DESCUADRE_PREVIO'))
   assert.ok(!r.lineas.some((l) => /\.00/.test(l.valor)))
@@ -91,7 +93,8 @@ test('fecha normal con tanque descuadrado: suma y avisa que se avisará al super
   const r = resumenRecepcion({ ...base, saldoAntes: 210, galones: 40, fecha: '2026-12-04', esperadoAntes: 213 })
   assert.equal(r.suma, true)
   assert.equal(r.despues, 250)
-  assert.match(r.avisos.find((x) => x.codigo === 'DESCUADRE_PREVIO').texto, /faltan 3 gal\. Se avisará a tu supervisor/)
+  // 194: un solo signo («sobran» = el visor marca MÁS que el sistema) y siempre los dos números
+  assert.equal(r.avisos.find((x) => x.codigo === 'DESCUADRE_PREVIO').texto, 'El sistema dice 250 gal y el visor 253: sobran 3 gal. Se avisará a tu supervisor.')
 })
 
 test('tanque que cuadra con el visor: sin aviso de descuadre previo; sin visor (null) tampoco', () => {

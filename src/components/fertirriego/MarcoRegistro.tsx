@@ -10,6 +10,7 @@
  *   - Sin una de las dos, no se registra (se explica por qué).
  */
 
+import { crearAccionUnica } from '@/lib/ui/accionUnica'
 import { useEffect, useRef, useState } from 'react'
 import { Modal } from '@/components/ui/Modal'
 import { Alerta, AreaTexto, Boton, Campo } from '@/components/ui/Primitivos'
@@ -170,14 +171,20 @@ export function MarcoRegistro({
     return obtenerUbicacion()
   }
 
-  const MENSAJE_OK = 'Guardado en el teléfono. Se envía solo cuando haya señal.'
-  const MENSAJE_SIN_GPS = 'Guardado en el teléfono. Se envía solo cuando haya señal.'
+  // con señal se envía ya; sin señal queda en el teléfono (antes decía siempre «Se envía solo cuando haya señal»)
+  const mensajeGuardado = () => (typeof navigator !== 'undefined' && navigator.onLine === false ? 'Guardado en el teléfono. Se envía solo cuando haya señal.' : 'Guardado. Se está enviando.')
 
-  async function guardar() {
+  // 194: un clic = un registro. La guarda es síncrona: un doble clic ya no arma dos operaciones con UUID distintos (F10)
+  const [accion] = useState(() => crearAccionUnica())
+  function guardar() {
+    return accion.ejecutar(guardarUnaVez)
+  }
+
+  async function guardarUnaVez() {
     setError(null)
     if (!regla.si) return setError(regla.motivo)
     if (regla.porOtro && !porQuien) return setError('Elige a nombre de quién registras.')
-    if (correccion) return void corregir(correccion)
+    if (correccion) return await corregir(correccion)
     setGuardando(true)
     try {
       // La ubicación es OPCIONAL: sin permiso o sin GPS se guarda igual (la base lo anota «sin ubicación»)
@@ -193,7 +200,7 @@ export function MarcoRegistro({
         if (r.length === 0) return
         await registrar(...r)
         borrador?.terminar()
-        onGuardado(u.tipo === 'ok' ? MENSAJE_OK : MENSAJE_SIN_GPS)
+        onGuardado(mensajeGuardado())
         onCerrar()
         return
       }
@@ -246,7 +253,7 @@ export function MarcoRegistro({
       const u = await ubicacionAhora()
       const ubicacion = u.tipo === 'ok' ? u.ubicacion : null
       await registrar(...ops.map((o) => ({ ...o, ubicacion })))
-      onGuardado(u.tipo === 'ok' ? MENSAJE_OK : MENSAJE_SIN_GPS)
+      onGuardado(mensajeGuardado())
     } catch (e) {
       if (borrador) restaurarBorrador(borrador.clave, copia)
       avisarFallido({
@@ -292,7 +299,7 @@ export function MarcoRegistro({
             </span>
             <button
               type="button"
-              className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-sky-800 underline hover:bg-sky-100"
+              className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-bold text-sky-800 underline hover:bg-sky-100"
               data-descartar-borrador
               onClick={() => {
                 borrador.descartar()

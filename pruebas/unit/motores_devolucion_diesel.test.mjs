@@ -8,7 +8,7 @@ import { resolve } from 'node:path'
 
 const cargar = (p) => import(pathToFileURL(resolve(p)).href)
 const { armarDevolucionDiesel } = await cargar('src/lib/motores/devolucionDiesel.ts')
-const { saldoTanqueLocal, devueltoEnRango } = await cargar('src/lib/motores/estado.ts')
+const { saldoTanqueLocal, visorIniEsperado, visorInicialPropuesto, libroConCola } = await cargar('src/lib/motores/cuadre.ts')
 const { senalesDeRegistro } = await cargar('src/lib/motores/senales.ts')
 
 const pend = (tipo, datos, estado_local = 'PENDIENTE') => ({ id: Math.random().toString(36), tipo, datos, estado_local })
@@ -60,8 +60,9 @@ test('saldo local: lo pendiente de devolver sale del tanque; lo de otro tanque o
   assert.equal(saldoTanqueLocal('T1', e, cola), 70)
 })
 
-test('devuelto en rango: [desde, hasta) por día de Honduras, sin anuladas, con lo pendiente', () => {
+test('visor propuesto (194): resta lo devuelto desde el último registro (ese día incluido) y lo de la cola; lo del mismo día del registro nuevo va después', () => {
   const e = estadoBase({
+    registros: [{ id: 'r1', equipo_id: 'M1', estacion_id: 'E1', tanque_id: 'T1', fecha: '2026-11-18', fecha_hora: '2026-11-18T12:00:00-06:00', visor_ini: 110, visor_fin: 100, gastado_gal: 10, anulado_at: null, observaciones: null }],
     devoluciones: [
       { id: 'a', tanque_id: 'T1', estacion_id: 'E1', galones: 20, fecha_hora: '2026-11-18T23:00:00-06:00', anulado_at: null },
       { id: 'b', tanque_id: 'T1', estacion_id: 'E1', galones: 7, fecha_hora: '2026-11-19T10:00:00-06:00', anulado_at: '2026-11-19T11:00:00Z' },
@@ -69,8 +70,8 @@ test('devuelto en rango: [desde, hasta) por día de Honduras, sin anuladas, con 
     ],
   })
   const cola = [pend('diesel_devolver', { tanque_id: 'T1', galones: 5, fecha_hora: '2026-11-19T15:00:00-06:00' })]
-  // desde el 18 (incluido) hasta el 20 (excluido): 20 + 5 (la anulada no cuenta; la del 20 queda fuera)
-  assert.equal(devueltoEnRango('T1', '2026-11-18', '2026-11-20', e, cola), 25)
+  // 100 − 20 − 5 (la anulada no cuenta; la del 20 se hace después de la lectura del 20)
+  assert.equal(visorInicialPropuesto(libroConCola(e, cola).estado, 'T1', '2026-11-20').visor, 75)
 })
 
 test('señal del visor: la devolución entre registros explica la bajada (sin VISOR_FALTA)', () => {
@@ -78,8 +79,9 @@ test('señal del visor: la devolución entre registros explica la bajada (sin VI
   const prev = reg('r1', '2026-11-18', 100, 90)
   const hoy = reg('r2', '2026-11-20', 60, 50)
   const devs = [{ tanque_id: 'T1', galones: 30, fecha_hora: '2026-11-18T18:00:00-06:00', anulado_at: null }]
-  const sin = senalesDeRegistro(hoy, prev, [prev], [])
+  const esp = (dev) => visorIniEsperado({ registros: [{ ...prev, fecha_hora: '2026-11-18T18:00:00Z' }, { ...hoy, fecha_hora: '2026-11-20T18:00:00Z' }], recepciones: [], devoluciones: dev }, { ...hoy, fecha_hora: '2026-11-20T18:00:00Z' })
+  const sin = senalesDeRegistro(hoy, prev, [prev], [], [], undefined, undefined, esp([]))
   assert.ok(sin.some((s) => s.codigo === 'VISOR_FALTA'), 'sin la devolución, faltan 30 gal')
-  const con = senalesDeRegistro(hoy, prev, [prev], [], devs)
+  const con = senalesDeRegistro(hoy, prev, [prev], [], devs, undefined, undefined, esp(devs))
   assert.ok(!con.some((s) => s.codigo === 'VISOR_FALTA' || s.codigo === 'VISOR_SOBRA'), 'con la devolución, cuadra')
 })

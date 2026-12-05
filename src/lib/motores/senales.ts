@@ -100,6 +100,8 @@ export function ayudaLocal(args: {
   horasEstimadas: number
   fechaUltima: string | null
   hoy: string
+  /** sql/194: el tanque no cuadra con el visor (texto ya armado con la frase única); sin él no se avisa. */
+  avisoCuadre?: string | null
 }): AyudaLocal {
   const { motor } = args
   const mantenimiento = semaforoMantenimiento(motor, args.horasDesdeMant, args.horasEstimadas)
@@ -115,6 +117,11 @@ export function ayudaLocal(args: {
     } else {
       tanque = semaforoTanque(args.saldoTanque ?? motor.tanque.saldo_gal, motor.tanque.capacidad_gal)
       if (tanque.nivel !== 'verde') ahora.push({ nivel: tanque.nivel, codigo: 'TANQUE', texto: tanque.texto })
+      // 194: un tanque que no cuadra con el visor nunca se ve «Bien» ni «Todo al día»
+      if (args.avisoCuadre) {
+        if (tanque.nivel === 'verde') tanque = { ...tanque, nivel: 'amarillo', texto: args.avisoCuadre }
+        ahora.push({ nivel: 'amarillo', codigo: 'CUADRE', texto: args.avisoCuadre })
+      }
     }
   }
   const ordenadas = ahora.map((x, i) => ({ x, i })).sort((a, b) => ORDEN_NIVEL[a.x.nivel] - ORDEN_NIVEL[b.x.nivel] || a.i - b.i).map((e) => e.x)
@@ -187,33 +194,6 @@ export function horasMantDetalle(
   return { horas: r2(horas), estimadas: r2(est) }
 }
 
-/**
- * Regla única (sql/186): una recepción del MISMO día de un registro diario ya estaba en el visor de ese registro solo si se guardó
- * ANTES que él; la guardada DESPUÉS suma al tanque y el operador no la conocía. Sin horas de llegada (estado viejo) se asume que sí
- * estaba (como antes).
- */
-export function recepcionYaEnVisor(rec: { recibido_en?: string | null }, registro: { recibido_en?: string | null }): boolean {
-  if (!rec.recibido_en || !registro.recibido_en) return true
-  const a = Date.parse(rec.recibido_en)
-  const b = Date.parse(registro.recibido_en)
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return true
-  return a <= b
-}
-
-/**
- * Galones recibidos el MISMO día de `registro`, en su tanque, guardados DESPUÉS de él: no estaban en su visor (sql/186/189).
- * Sirve (a) para no esperarlos en el visor inicial de ese registro y (b) para sumarlos al visor inicial del registro SIGUIENTE
- * (quien registra al día siguiente ya los ve en el visor).
- */
-export function galonesTardios(
-  recepciones: Pick<RecepcionMotor, 'tanque_id' | 'galones' | 'fecha_hora' | 'anulado_at' | 'recibido_en'>[],
-  registro: { tanque_id: string; fecha: string; recibido_en?: string | null }
-): number {
-  return recepciones
-    .filter((x) => !x.anulado_at && x.tanque_id === registro.tanque_id && diaLocal(x.fecha_hora) === registro.fecha && !recepcionYaEnVisor(x, registro))
-    .reduce((s, x) => s + x.galones, 0)
-}
-
 // ---------------------------------------------------------------- señales por día de registro (§5.2)
 
 type RegSenal = Pick<
@@ -234,7 +214,12 @@ export function senalesDeRegistro(
    * gastó de ese tanque entre medio). Sin pasarlo (undefined) se usa `prev`, como antes.
    */
   prevTanque?: RegSenal | null,
-  codigoMotor?: (equipoId: string) => string | null
+  codigoMotor?: (equipoId: string) => string | null,
+  /**
+   * sql/194: visor inicial que DEBÍA tener este registro (lo calcula `visorIniEsperado` de lib/motores/cuadre.ts con el orden que
+   * guarda la base: la única regla). Sin pasarlo no se compara el visor contra el día anterior.
+   */
+  esperadoIni?: number | null
 ): Aviso[] {
   const out: Aviso[] = []
   const add = (nivel: NivelAviso, codigo: string, texto: string) => out.push({ nivel, codigo, texto })
@@ -246,23 +231,9 @@ export function senalesDeRegistro(
   if (pt && pt.equipo_id !== r.equipo_id && pt.gastado_gal > 0) {
     add('info', 'TANQUE_OTRO_MOTOR', `Antes, este tanque alimentó a ${codigoMotor?.(pt.equipo_id) ?? 'otro motor'}: ${t(pt.gastado_gal)} gal el ${pt.fecha.slice(8, 10)}/${pt.fecha.slice(5, 7)}.`)
   }
-  if (pt && pt.fecha === r.fecha && !r.visor_cambiado) {
-    // el mismo día otro registro del tanque terminó antes: el visor inicial sigue donde ese terminó
-    const d = r.visor_ini - pt.visor_fin
-    if (d < -TOLERANCIA_GAL) add('rojo', 'VISOR_FALTA', `Visor inicial: faltan ${t(-d)} gal.`)
-    else if (d > TOLERANCIA_GAL + Math.max(0, r.recibido_gal)) add('amarillo', 'VISOR_SOBRA', `Visor inicial: sobran ${t(d)} gal. ¿Falta recibir combustible?`)
-  } else if (pt && !r.visor_cambiado) {
-    const prev = pt
-    // suministros entre el día anterior y este día (este incluido): lo recibido en el tanque o lo declarado en el registro
-    const enRango = recepciones.filter((x) => !x.anulado_at && x.tanque_id === r.tanque_id && diaLocal(x.fecha_hora) > prev.fecha && diaLocal(x.fecha_hora) < r.fecha).reduce((s, x) => s + x.galones, 0)
-    const delDia = recepciones.filter((x) => !x.anulado_at && x.tanque_id === r.tanque_id && diaLocal(x.fecha_hora) === r.fecha).reduce((s, x) => s + x.galones, 0)
-    const devuelto = devoluciones.filter((x) => !x.anulado_at && x.tanque_id === r.tanque_id && diaLocal(x.fecha_hora) >= prev.fecha && diaLocal(x.fecha_hora) < r.fecha).reduce((s, x) => s + x.galones, 0)
-    // sql/189: una recepción del mismo día guardada DESPUÉS del registro no la conocía quien registró (no entra en su visor inicial)
-    const tardias = galonesTardios(recepciones, r)
-    // y las del día del registro ANTERIOR guardadas después de él: quien registra hoy ya las ve en el visor
-    const tardiasPrevias = galonesTardios(recepciones, prev)
-    const esperado = prev.visor_fin + enRango + tardiasPrevias + Math.max(delDia - tardias, r.recibido_gal - tardias, 0) - devuelto
-    const d = r.visor_ini - esperado
+  // sql/194: UNA sola regla (la de la base): el visor inicial que debía tener, con el orden guardado de cada entrada
+  if (pt && !r.visor_cambiado && esperadoIni !== null && esperadoIni !== undefined) {
+    const d = r.visor_ini - esperadoIni
     if (d < -TOLERANCIA_GAL) add('rojo', 'VISOR_FALTA', `Visor inicial: faltan ${t(-d)} gal.`)
     else if (d > TOLERANCIA_GAL) add('amarillo', 'VISOR_SOBRA', `Visor inicial: sobran ${t(d)} gal. ¿Falta recibir combustible?`)
   }
@@ -294,7 +265,9 @@ export function senalesPorRegistro(
   registros: RegSenal[],
   recepciones: Pick<RecepcionMotor, 'tanque_id' | 'galones' | 'fecha_hora' | 'anulado_at' | 'recibido_en'>[],
   devoluciones: Pick<RecepcionMotor, 'tanque_id' | 'galones' | 'fecha_hora' | 'anulado_at' | 'recibido_en'>[] = [],
-  codigoMotor?: (equipoId: string) => string | null
+  codigoMotor?: (equipoId: string) => string | null,
+  /** sql/194: visor inicial esperado por registro (`visorIniEsperado` de cuadre.ts). */
+  esperadoIni?: (r: RegSenal) => number | null
 ): Map<string, Aviso[]> {
   const mapa = new Map<string, Aviso[]>()
   const vigentes = registros.filter((r) => !r.anulado_at)
@@ -310,7 +283,7 @@ export function senalesPorRegistro(
     const asc = [...lista].sort(orden)
     asc.forEach((r, i) => {
       const hist = asc.slice(0, i).reverse()
-      mapa.set(r.id, senalesDeRegistro(r, i > 0 ? asc[i - 1] : null, hist, recepciones, devoluciones, anteriorTanque.get(r.id) ?? null, codigoMotor))
+      mapa.set(r.id, senalesDeRegistro(r, i > 0 ? asc[i - 1] : null, hist, recepciones, devoluciones, anteriorTanque.get(r.id) ?? null, codigoMotor, esperadoIni?.(r) ?? null))
     })
   }
   return mapa
@@ -339,11 +312,13 @@ export type EntradaAlertas = {
   suministro: number
   horoCambiado: boolean
   visorCambiado: boolean
-  /** Lectura final del último registro anterior a la fecha (continuidad). */
-  previo: { horoIni: number | null; visorIni: number | null; fechaBase: string | null }
-  /** Saldo del tanque según el libro (con lo pendiente) y lo ya recibido ese día en él; null = no se sabe. */
-  saldoTanque: number | null
-  recibidoHoyTanque: number
+  /**
+   * Continuidad: horómetro final del registro anterior del motor y visor inicial que DEBE tener (sql/194: lo calcula
+   * `visorInicialPropuesto`/`visorIniEsperado` de cuadre.ts con la regla única; ya incluye lo recibido y lo devuelto).
+   */
+  previo: { horoIni: number | null; visorEsperado: number | null; fechaBase: string | null }
+  /** Lo que el sistema tenía en el tanque al empezar este día (saldo − lo que entra después del visor); null = no se compara. */
+  sistemaIni: number | null
   /** Registros ya bajados del motor (para el rendimiento normal y la referencia). */
   registros: RegSenal[]
   equipoId: string
@@ -360,18 +335,17 @@ export function alertasRegistro(e: EntradaAlertas): Aviso[] {
     if (horoIni < p.horoIni - 0.005) out.push({ nivel: 'rojo', codigo: 'HORO_RETROCEDE', texto: `Horómetro retrocede: antes terminó en ${t(p.horoIni, 2)}.` })
     else if (horoIni > p.horoIni + 0.005) out.push({ nivel: 'amarillo', codigo: 'HORO_SALTA', texto: `Horómetro salta ${t(horoIni - p.horoIni, 2)} h.` })
   }
-  // Hueco del visor: debe iniciar donde terminó el último registro más lo recibido ese día (un histórico no suma lo recibido).
-  // Solo informa: no bloquea el guardado.
-  const visorEsperado = p.visorIni !== null ? p.visorIni + (e.historico ? 0 : e.suministro) : null
+  // Hueco del visor: debe iniciar donde terminó el registro anterior del tanque más lo que entró después (solo informa)
+  const visorEsperado = p.visorEsperado
   if (visorIni !== null && visorEsperado !== null && !e.visorCambiado && Math.abs(visorIni - visorEsperado) > 0.005) {
     out.push({ nivel: 'amarillo', codigo: 'VISOR_NO_CONTINUA', texto: `Visor no continúa: debía iniciar en ${t(visorEsperado)}.` })
   }
-  if (!e.historico && visorIni !== null && e.saldoTanque !== null && p.visorIni !== null && !e.visorCambiado) {
-    const extra = Math.max(e.suministro - e.recibidoHoyTanque, 0)
-    const esperado = e.saldoTanque + extra
-    const d = r2(visorIni - esperado)
-    if (d < -TOLERANCIA_GAL) out.push({ nivel: 'rojo', codigo: 'SALDO_FALTA', texto: `Faltan ${t(-d)} gal contra el tanque.` })
-    else if (d > TOLERANCIA_GAL) out.push({ nivel: 'amarillo', codigo: 'SALDO_SOBRA', texto: `Sobran ${t(d)} gal contra el tanque.` })
+  // El visor contra el sistema (lo que la base igualará y avisará al supervisor). Un solo signo: «faltan» = el visor marca menos.
+  if (!e.historico && visorIni !== null && e.sistemaIni !== null && !e.visorCambiado) {
+    const d = r2(visorIni - e.sistemaIni)
+    const txt = `${d < 0 ? 'Faltan' : 'Sobran'} ${t(Math.abs(d))} gal: el visor marca ${t(visorIni)} y el sistema ${t(e.sistemaIni)}.`
+    if (d < -TOLERANCIA_GAL) out.push({ nivel: 'rojo', codigo: 'SALDO_FALTA', texto: txt })
+    else if (d > TOLERANCIA_GAL) out.push({ nivel: 'amarillo', codigo: 'SALDO_SOBRA', texto: txt })
   }
   if (horoIni !== null && horoFin !== null && visorIni !== null && visorFin !== null) {
     const horas = horoFin >= horoIni ? r2(horoFin - horoIni) : 0

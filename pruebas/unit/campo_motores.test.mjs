@@ -9,7 +9,7 @@ const cargar = (p) => import(pathToFileURL(resolve(p)).href)
 const { calcularRegistro, proponerInicial, avisosContinuidad, armarRegistroDiario, armarRecepcionDiesel, armarMovimientoMotor } =
   await cargar('src/lib/motores/registroDiario.ts')
 const { horasParaMantenimiento, estadoMantenimiento, horasDesdeMantLocal } = await cargar('src/lib/motores/mantenimiento.ts')
-const { saldoTanqueLocal } = await cargar('src/lib/motores/estado.ts')
+const { saldoTanqueLocal } = await cargar('src/lib/motores/cuadre.ts')
 const { fichasCampo } = await cargar('src/lib/campo/fichas.ts')
 
 const pend = (tipo, datos, estado_local = 'PENDIENTE') => ({ id: Math.random().toString(36), tipo, datos, estado_local })
@@ -199,7 +199,7 @@ test('horasDesdeMantLocal: suma lo que está en cola; un mantenimiento en cola r
   assert.equal(horasDesdeMantLocal(m, [mant, reg('2026-11-20', 10, 15), reg('2026-11-21', 15, 18)]), 3)
 })
 
-test('saldoTanqueLocal (147): recibir diésel pendiente SÍ sube el tanque; el suministro declarado suma solo lo que falta; consumo = visor inicial − final', () => {
+test('saldoTanqueLocal (194): lo pendiente se aplica con las reglas de la base; el registro diario iguala el tanque a su visor final', () => {
   const estado = estadoBase({
     motores: [{ equipo_id: 'M', tanque: { id: 'T', nombre: 'T', capacidad_gal: 300, saldo_gal: 200 } }],
     tanques_sin_motor: [{ id: 'S', nombre: 'S', estacion_id: 'E', capacidad_gal: null, saldo_gal: 30 }],
@@ -210,11 +210,14 @@ test('saldoTanqueLocal (147): recibir diésel pendiente SÍ sube el tanque; el s
     pend('motor_registro_diario', { equipo_id: 'M', fecha: '2026-11-20', visor_ini: 279, visor_fin: 265, suministro_gal: 140, gastado_local: 14 }),
     pend('diesel_recibir', { estacion_id: 'E', tanque_id: 'T', galones: 999, fecha_hora: '2026-11-20T15:00:00Z' }, 'ACEPTADO'),
   ]
-  assert.equal(saldoTanqueLocal('T', estado, pendientes), 326)
+  // 200 + 140 recibidos = 340; el registro dice visor final 265 → la base iguala al visor (ajuste −61) → 265 (como sql/184/193)
+  assert.equal(saldoTanqueLocal('T', estado, pendientes), 265)
   assert.equal(saldoTanqueLocal('S', estado, pendientes), 30)
   assert.equal(saldoTanqueLocal('Z', estado, pendientes), 0)
-  // sin recepción: el suministro declarado sube el tanque por lo que falta (50) y baja lo gastado (14)
-  assert.equal(saldoTanqueLocal('T', estado, [pend('motor_registro_diario', { equipo_id: 'M', fecha: '2026-11-20', visor_ini: 100, visor_fin: 86, suministro_gal: 50 })]), 236)
+  // un registro diario siempre deja el tanque en su visor final (+ lo que entra después): 86
+  assert.equal(saldoTanqueLocal('T', estado, [pend('motor_registro_diario', { equipo_id: 'M', fecha: '2026-11-20', visor_ini: 100, visor_fin: 86, suministro_gal: 50 })]), 86)
+  // solo recepción pendiente sin registros: suma
+  assert.equal(saldoTanqueLocal('T', estado, [pendientes[0]]), 340)
 })
 
 test('la tarjeta del motor depende solo de funciones puras: sin intervalo no hay error', () => {

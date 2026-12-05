@@ -20,6 +20,7 @@ import { filasDeHoja } from '@/lib/motores/hoja'
 import { resumirRegistros } from '@/lib/motores/resumenTemporada'
 import { descargarHoja } from '@/lib/motores/hojaArchivo'
 import { peorNivel, senalesPorRegistro } from '@/lib/motores/senales'
+import { libroConCola, visorIniEsperado } from '@/lib/motores/cuadre'
 import { DatoHoja, etiquetaMotor, FilaToque, ChipsSenales } from './ElementosMotor'
 import { useModoAcceso } from '@/lib/campo/modoAcceso'
 import { isoDe } from '@/lib/fechas/zona'
@@ -81,11 +82,12 @@ export function PestanaHistorial({
   const [anulando, setAnulando] = useState<AnulableMotor | null>(null)
   const [eliminando, setEliminando] = useState<{ tipo: TipoEliminable; id: string; texto: string } | null>(null)
   // Los registros van POR MOTOR: se abre con un motor elegido (el que pidieron, o el primero). «Todos» sigue disponible.
-  const [motoresSel, setMotoresSel] = useState<string[]>(motorInicial ? [motorInicial] : motores[0] ? [motores[0].equipo_id] : [])
-  // Al cambiar de estación (otros motores) se elige el primero de la nueva
-  useEffect(() => {
-    if (motoresSel.length > 0 && !motoresSel.every((id) => motores.some((m) => m.equipo_id === id))) setMotoresSel(motores[0] ? [motores[0].equipo_id] : [])
-  }, [motores, motoresSel])
+  const [eleccion, setMotoresSel] = useState<string[]>(motorInicial ? [motorInicial] : motores[0] ? [motores[0].equipo_id] : [])
+  // Al cambiar de estación (otros motores) vale el primero de la nueva (se deriva: sin efecto que reescriba el estado)
+  const motoresSel = useMemo(
+    () => (eleccion.length > 0 && !eleccion.every((id) => motores.some((m) => m.equipo_id === id)) ? (motores[0] ? [motores[0].equipo_id] : []) : eleccion),
+    [eleccion, motores]
+  )
   const [soloAlertas, setSoloAlertas] = useState(false)
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
   const [limite, setLimite] = useState(40)
@@ -97,7 +99,12 @@ export function PestanaHistorial({
   const puede = puedeAnular && (modoAcceso.permisos?.anular ?? estacion.permisos.anular)
   const codigoDe = useMemo(() => new Map(estado.motores.map((m) => [m.equipo_id, etiquetaMotor(m.codigo, m.nombre)])), [estado.motores])
   const tanqueNombre = useMemo(() => new Map((estado.tanques ?? []).map((t) => [t.id, t.nombre])), [estado.tanques])
-  const senales = useMemo(() => senalesPorRegistro(estado.registros, estado.recepciones, estado.devoluciones ?? [], (id) => estado.motores.find((m) => m.equipo_id === id)?.codigo ?? null), [estado.registros, estado.recepciones, estado.devoluciones, estado.motores])
+  // sql/194: el visor inicial esperado de cada registro sale de la regla única (orden guardado por la base + lo que está en cola)
+  const libroVisor = useMemo(() => libroConCola(estado, cola).estado, [estado, cola])
+  const senales = useMemo(
+    () => senalesPorRegistro(estado.registros, estado.recepciones, estado.devoluciones ?? [], (id) => estado.motores.find((m) => m.equipo_id === id)?.codigo ?? null, (r) => visorIniEsperado(libroVisor, r as RegistroMotor)),
+    [estado.registros, estado.recepciones, estado.devoluciones, estado.motores, libroVisor]
+  )
   const tanquesDeMotores = useMemo(() => new Map(estado.motores.map((m) => [m.equipo_id, m.tanque?.id ?? null])), [estado.motores])
 
   const acciones = (tipo: AnulableMotor['tipo'], elim: TipoEliminable, id: string, texto: string, anulado: boolean, reg?: RegistroMotor, rec?: RecepcionMotor) => (

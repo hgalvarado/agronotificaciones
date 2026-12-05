@@ -18,6 +18,7 @@ import { MedidorTanque } from './MedidorTanque'
 export function PestanaTanques({
   tanques,
   saldoDe,
+  avisoCuadreDe,
   codigoMotor,
   puedeRecibir,
   puedeConfigurar,
@@ -28,6 +29,8 @@ export function PestanaTanques({
 }: {
   tanques: TanqueFijo[]
   saldoDe: (id: string) => number
+  /** sql/194: «Revisar: no cuadra con el visor (…)» si el tanque no cuadra; null si cuadra. */
+  avisoCuadreDe?: (id: string) => string | null
   codigoMotor: (equipoId: string | null) => string | null
   puedeRecibir: boolean
   puedeConfigurar: boolean
@@ -59,14 +62,15 @@ export function PestanaTanques({
           const saldo = saldoDe(t.id)
           const sem = semaforoTanque(saldo, t.capacidad_gal)
           const motor = codigoMotor(t.motor_equipo_id)
+          const cuadre = avisoCuadreDe?.(t.id) ?? null
           return (
             <FilaToque
               key={t.id}
-              atributos={{ 'data-tanque': t.nombre, 'data-destino': t.id }}
-              nivel={sem.nivel}
+              atributos={{ 'data-tanque': t.nombre, 'data-destino': t.id, ...(cuadre ? { 'data-tanque-descuadre': 'si' } : {}) }}
+              nivel={cuadre && sem.nivel === 'verde' ? 'amarillo' : sem.nivel}
               titulo={t.nombre}
               linea2={<MedidorTanque saldo={saldo} capacidad={t.capacidad_gal} />}
-              linea3={motor ? `Motor ${motor}` : 'Sin motor'}
+              linea3={cuadre ?? (motor ? `Motor ${motor}` : 'Sin motor')}
               onToque={() => onAbrir(t.id)}
             />
           )

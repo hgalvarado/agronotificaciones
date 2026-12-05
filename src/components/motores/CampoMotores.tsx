@@ -25,10 +25,11 @@ import type { Operacion } from '@/lib/fertirriego/tipos'
 import { hoyIso } from '@/lib/fechas/zona'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
 import type { DestinoLeido } from '@/lib/alertas/destinos'
-import { motoresDeEstacion, motoresParaRecibir, reemplazosDeEstacion, saldoTanqueLocal, tanquesDeEstacion, type MotorEstacion } from '@/lib/motores/estado'
+import { motoresDeEstacion, motoresParaRecibir, reemplazosDeEstacion, tanquesDeEstacion, type MotorEstacion } from '@/lib/motores/estado'
+import { libroConCola, saldoLibro } from '@/lib/motores/cuadre'
 import { queTocaAhora } from '@/lib/motores/senales'
 import { useMotores } from '@/lib/motores/useMotores'
-import { vistaMotor } from '@/lib/motores/vistaMotor'
+import { avisoCuadreTanque, vistaMotor } from '@/lib/motores/vistaMotor'
 import { permisoHistoricoDe, useCampoExtras } from '@/lib/campo/useCampoExtras'
 import { AdministrarTanques } from './AdministrarTanques'
 import { FormMantenimiento } from './FormMantenimiento'
@@ -127,7 +128,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
   const puedeReemplazar = puedeRetirar && (puedeRecibirMotor || puedeMover)
   const hoy = hoyIso()
   const motores = useMemo(() => (me && estacion ? motoresDeEstacion(me, estacion.id) : []), [me, estacion])
-  const vistas = useMemo(() => (me ? motores.map((m) => vistaMotor(m, me, cola, hoy)) : []), [me, motores, cola, hoy])
+
   const tanques = useMemo(() => (me && estacion ? tanquesDeEstacion(me, estacion.id) : []), [me, estacion])
   // Historial: los motores de hoy y también los que pasaron por la estación (un sustituto que ya se fue, uno en reparación)
   const motoresHistorial = useMemo(() => {
@@ -144,7 +145,10 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
     return [...motores, ...extra.sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true }))]
   }, [me, estacion, motores])
   const enReparacion = useMemo(() => (me && estacion ? reemplazosDeEstacion(me, estacion.id) : []), [me, estacion])
-  const saldoDe = (id: string): number => (me ? saldoTanqueLocal(id, me, cola) : 0)
+  // sql/194: UN libro (lo bajado + lo que está en cola con las reglas de la base) para saldos, ventanas y cuadre
+  const libro = useMemo(() => (me ? libroConCola(me, cola) : null), [me, cola])
+  const vistas = useMemo(() => (me ? motores.map((m) => vistaMotor(m, me, cola, hoy, libro)) : []), [me, motores, cola, hoy, libro])
+  const saldoDe = (id: string): number => (libro ? saldoLibro(libro, id) : 0)
   const urgentes = useMemo(() => queTocaAhora(vistas.map((v) => ({ motor: v.motor, ayuda: v.ayuda }))).filter((i) => i.nivel === 'rojo').length, [vistas])
   const pendientesHoy = useMemo(() => queTocaAhora(vistas.map((v) => ({ motor: v.motor, ayuda: v.ayuda }))).length, [vistas])
 
@@ -317,6 +321,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
             <PestanaTanques
               tanques={tanques}
               saldoDe={saldoDe}
+              avisoCuadreDe={(id) => (libro ? avisoCuadreTanque(libro, id) : null)}
               codigoMotor={(id) => (id ? (me.motores.find((m) => m.equipo_id === id)?.codigo ?? null) : null)}
               puedeRecibir={puedeRegistrar}
               puedeConfigurar={puedeConfigurar}
@@ -403,6 +408,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
             <FormRecibirDiesel
               tanques={tanques}
               saldoDe={saldoDe}
+              libro={libro}
               corregir={me.recepciones.find((x) => x.id === ventana.recepcionId)}
               motivoOpcional={me.permisos.es_admin === true}
               motores={me}
@@ -420,6 +426,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               tanqueInicial={tanqueInicial(ventana)}
               fechaInicial={ventana.fecha}
               saldoDe={saldoDe}
+              libro={libro}
               motores={me}
               campo={estado}
               estacion={estacion}
@@ -434,6 +441,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               tanques={tanques}
               tanqueInicial={ventana.tanqueId}
               saldoDe={saldoDe}
+              libro={libro}
               motores={me}
               campo={estado}
               estacion={estacion}
