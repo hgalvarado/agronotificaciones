@@ -23,7 +23,8 @@ function leer(yo: string): Pend {
 
 export function useDescartesAviso(yo: string | null | undefined) {
   const supabase = useMemo(() => createClient(), [])
-  const [pend, setPend] = useState<Pend>({})
+  // se lee al montar (la lista de avisos llega después, del estado guardado en el teléfono: no hay diferencia al hidratar)
+  const [pend, setPend] = useState<Pend>(() => (yo && typeof window !== 'undefined' ? leer(yo) : {}))
   const enviando = useRef(false)
 
   const guardar = useCallback((p: Pend) => {
@@ -59,9 +60,7 @@ export function useDescartesAviso(yo: string | null | undefined) {
 
   useEffect(() => {
     if (!yo) return
-    const p = leer(yo)
-    setPend(p)
-    void enviar(p)
+    void enviar(leer(yo))
     const alVolver = () => void enviar(leer(yo))
     window.addEventListener('online', alVolver)
     return () => window.removeEventListener('online', alVolver)
