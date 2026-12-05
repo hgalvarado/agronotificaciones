@@ -73,3 +73,11 @@ select pg_temp.parchar('public.fn_mot_estado_campo(date)',
 $v$from public.estaciones_riego e where public.fn_fert_puede(e.id, 'ver');$v$,
 $v$from public.estaciones_riego e where public.fn_fert_puede(e.id, 'ver') or public._campo_estacion_en_alcance('motores', 'ver', e.id);   -- 187:estado$v$,
 $v$187:estado$v$);
+
+-- 4 · «registrar por otro» con uno mismo (corregir un registro propio) es registrar normal: sin permiso de Fertirriego
+select pg_temp.parchar('public._mot_autorizar(uuid, text, timestamptz, boolean, uuid)',
+$v$    if p_en_nombre is not null then
+        if not public.fn_fert_puede(p_estacion, 'en_nombre_de') then$v$,
+$v$    if p_en_nombre is not null and p_en_nombre is distinct from (select auth.uid()) then   -- 187:mismo
+        if not public.fn_fert_puede(p_estacion, 'en_nombre_de') then$v$,
+$v$187:mismo$v$);

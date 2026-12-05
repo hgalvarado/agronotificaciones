@@ -274,7 +274,7 @@ export function FormRegistroMotor({
         }
         // Corregir: el registro corregido se asienta a nombre de quien lo hizo originalmente (así no exige tener la estación a cargo)
         const silencio = Boolean(corregir) && motivoOpcional && !motivo.trim()   // admin sin motivo: sin huella, ni en la cola
-        const nombreDe = corregir ? (corregir.registrado_por ?? enNombreDe) : enNombreDe
+        const nombreDe = corregir ? (corregir.registrado_por && corregir.registrado_por !== yo.id ? corregir.registrado_por : enNombreDe) : enNombreDe
         const nuevo = crearOperacion('motor_registro_diario', { ...a.datos, ...(esHistorico ? { historica: true } : {}) }, {
           ubicacion,
           enNombreDe: nombreDe,
