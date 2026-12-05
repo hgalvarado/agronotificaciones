@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Modal } from '@/components/ui/Modal'
 import { Alerta, AreaTexto, Boton, Campo } from '@/components/ui/Primitivos'
-import { armarCorreccion, validarMotivo } from '@/lib/fertirriego/corregir'
+import { armarCorreccion, MOTIVO_MINIMO_ADMIN, validarMotivo } from '@/lib/fertirriego/corregir'
 import { useCorreccion, type ContextoCorreccion } from './Correccion'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { obtenerUbicacion, type ResultadoUbicacion } from '@/lib/fertirriego/ubicacion'
@@ -219,7 +219,7 @@ export function MarcoRegistro({
   /** sql/170: arma el registro corregido y lo manda EN LÍNEA (una sola transacción en la base). */
   async function corregir(c: ContextoCorreccion) {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return setError('Necesitas señal para corregir.')
-    const sinMotivo = c.motivoOpcional && !motivoCorreccion.trim() ? null : validarMotivo(motivoCorreccion)
+    const sinMotivo = c.motivoOpcional ? (motivoCorreccion.trim() ? validarMotivo(motivoCorreccion, MOTIVO_MINIMO_ADMIN) : null) : validarMotivo(motivoCorreccion)
     if (sinMotivo) return setError(sinMotivo)
     setGuardando(true)
     try {

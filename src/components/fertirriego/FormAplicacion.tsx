@@ -321,7 +321,7 @@ export function FormAplicacion({
                 setFecha(v)
                 if (elegida === null) setEditadas(null)
               }}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${fecha === v ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200'}`}
+              className={`min-h-11 rounded-full px-4 text-xs font-semibold ring-1 ring-inset ${fecha === v ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200'}`}
             >
               {txt}
             </button>

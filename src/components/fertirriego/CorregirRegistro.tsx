@@ -13,6 +13,7 @@ import { fijosDe, inicialAplicacion, inicialConteo, inicialRecepcion, type Llama
 import { nuevoId } from '@/lib/fertirriego/operaciones'
 import type { Chofer, EstadoCampo, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
 import { ProveedorCorreccion, type ContextoCorreccion } from './Correccion'
+import { useEsAdmin } from '@/lib/fertirriego/useEsAdmin'
 import { FormAplicacion } from './FormAplicacion'
 import { FormConteo } from './FormConteo'
 import { FormEnvases } from './FormEnvases'
@@ -54,15 +55,16 @@ export function CorregirRegistro({
   const conteo = documentoTipo === 'conteo' ? (estado.conteos ?? []).find((c) => c.id === documentoId) : undefined
   const tipo: TipoCorregible | null = aplicacion ? (aplicacion.historica ? 'aplicacion_historica' : 'aplicacion') : recepcion ? 'recepcion' : conteo ? 'conteo' : null
   const doc = aplicacion ?? recepcion ?? conteo
+  const esAdmin = useEsAdmin()
 
   // Se calcula UNA vez al abrir: el formulario guarda lo que se escribe en su propio estado
   const valor = useMemo<ContextoCorreccion | null>(
     () =>
       tipo && doc
-        ? { tipo, documentoId, ejecutor: aplicacion?.ejecutor_id ?? null, fijos: fijosDe(tipo, doc), enviar: corregir }
+        ? { tipo, documentoId, ejecutor: aplicacion?.ejecutor_id ?? null, fijos: fijosDe(tipo, doc), motivoOpcional: esAdmin, enviar: corregir }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tipo, documentoId]
+    [tipo, documentoId, esAdmin]
   )
   const inicial = useMemo(() => {
     if (aplicacion) return { aplicacion: inicialAplicacion(aplicacion, nuevoId) }
