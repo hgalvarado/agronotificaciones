@@ -173,6 +173,7 @@ begin
             delete from public.perfiles where id = p;
         exception when others then
             update public.perfiles set activo = false where id = p;
+            update auth.users set banned_until = 'infinity' where id = p;   -- ya no puede entrar con la contraseña del archivo
             raise notice 'DESACTIVADA % (no se pudo borrar: %)', p, sqlerrm;
         end;
     end loop;
@@ -209,9 +210,14 @@ $avisos = $salida | Where-Object { $_ -cmatch 'DESACTIVADA [0-9a-f]|ROL [0-9]' }
 $avisos | ForEach-Object { Write-Output "  $_" }
 Write-Output $linea
 $limpio = $linea -match 'estaciones=0 tanques=0 motores=0 movimientos=0 operaciones=0 personas_activas=0 personas_desactivadas=0 usuarios_auth=0 roles=0$'
+# regla de la 192: quien tiene registros reales en OTRA parte no se borra, se desactiva (y no puede entrar): es lo esperado
+$soloDesactivadas = $linea -match 'estaciones=0 tanques=0 motores=0 movimientos=0 operaciones=0 personas_activas=0 '
 if ($limpio) {
     Remove-Item $Archivo
     Write-Output 'OK fixture borrado por completo: no quedó nada.'
+} elseif ($soloDesactivadas) {
+    Remove-Item $Archivo
+    Write-Output 'OK fixture borrado. Algunas personas quedaron DESACTIVADAS y bloqueadas (tienen registros reales en otra parte; regla 192): ver arriba.'
 } else {
     Write-Output "ATENCIÓN: quedó algo (ver arriba). El archivo $Archivo se conserva para revisar."
     exit 1

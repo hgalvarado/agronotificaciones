@@ -21,7 +21,7 @@
 --      DATOS: toda columna uuid de public/seguridad cuyos valores coinciden con ids de personas (o con nombre de persona), sin FK a
 --      perfiles/auth y fuera del registro, se informa. Además se registran las que faltaban.
 -- Correr DESPUÉS de 154 y 186–192. Idempotente (marcas «193:»). Orden completo: 154 → … → 186 → 187 → 188 → 189 → 190 → 191 → 192 → 193.
--- Re-correr la 193 si se re-corre: 155/186/188/191 (redefinen realineo, esperado, verificar cuadre o ajustes), 190 (aviso), 130/140/144/
+-- Re-correr la 193 si se re-corre: 154 (fn_alertas_listar, 193:listar), 155/186/188/191 (redefinen realineo, esperado, verificar cuadre o ajustes), 190 (aviso), 130/140/144/
 -- 147/150/153/178/184/189 (redefinen el registro diario), 155/160/165/178/179/181/187/189/191 (redefinen fn_mot_estado_campo), 192.
 -- =====================================================================
 \set ON_ERROR_STOP 1
@@ -199,7 +199,7 @@ returns text language sql immutable as $$ select to_char(p, 'DD/MM/YYYY') $$;
 /**
  * Explicación del cuadre de un tanque tras la operación `p_op` (todos los números salen de aquí):
  *   operacion (recepcion | registro_diario | devolucion | anulacion | correccion_recepcion | correccion_registro | cambio_tanque |
- *   mantenimiento | retiro | alinear | otra), verbo, autor (null = Sistema), autor_id, tanque, saldo_antes, saldo_despues,
+ *   mantenimiento | retiro | alinear | otra), verbo, autor (quien guardó; null = Sistema), autor_id, a_nombre_de (si registró por otra), tanque, saldo_antes, saldo_despues,
  *   cambio (= después − antes: la cifra titular), recibido (lo que la operación declaró que entra; devolución en negativo),
  *   dentro_visor (galones de esa entrada que el visor ya incluía y no se suman), ajuste (lo que el sistema asentó para igualar
  *   al visor), visor (lo que el visor dice que debe haber), visor_fecha, diferencia (lo que queda sin cuadrar).
@@ -254,10 +254,12 @@ begin
         when 'devolucion' then 'Devolución' when 'anulacion' then 'Anulación' when 'cambio_tanque' then 'Cambio de tanque'
         when 'mantenimiento' then 'Mantenimiento' when 'retiro' then 'Retiro del motor' when 'alinear' then 'Alinear con el visor'
         else 'Operación' end;
-    v_autor := coalesce(o.en_nombre_de, nullif(o.perfil_id, '00000000-0000-0000-0000-000000000000'::uuid));
+    -- autor = quien GUARDÓ (el aviso ámbar le llega a esa persona); si registró a nombre de otra, va aparte
+    v_autor := nullif(o.perfil_id, '00000000-0000-0000-0000-000000000000'::uuid);
     return jsonb_strip_nulls(jsonb_build_object(
         'operacion', v_oper, 'verbo', v_verbo,
         'autor_id', v_autor, 'autor', (select pf.nombre from public.perfiles pf where pf.id = v_autor),
+        'a_nombre_de', case when o.en_nombre_de is distinct from o.perfil_id then (select pf.nombre from public.perfiles pf where pf.id = o.en_nombre_de) end,
         'tanque_id', p_tanque, 'tanque', v_nombre,
         'saldo_antes', round(c.saldo - v_cambio, 2), 'saldo_despues', round(c.saldo, 2), 'cambio', round(v_cambio, 2),
         'recibido', round(v_entra, 2), 'dentro_visor', round(v_dentro, 2), 'ajuste', round(v_ajuste, 2),
@@ -270,7 +272,8 @@ create or replace function public._mot_cuadre_texto(e jsonb)
 returns text language plpgsql immutable as $$
 declare
     v_t     text := coalesce(e->>'tanque', 'Tanque');
-    v_quien text := coalesce(e->>'verbo', 'Operación') || ' de ' || coalesce(e->>'autor', 'Sistema');
+    v_quien text := coalesce(e->>'verbo', 'Operación') || ' de ' || coalesce(e->>'autor', 'Sistema')
+                    || coalesce(' (a nombre de ' || (e->>'a_nombre_de') || ')', '');
     v_cab   text;
     v_vis   text := '';
     v_dentro text := '';
@@ -429,7 +432,7 @@ returns jsonb language sql stable security definer set search_path = public, pg_
                    case when m.documento_tipo = 'motor_realineo' and coalesce(o.datos->>'motivo', '') <> 'Alinear con el visor' then null
                         else pf.nombre end as quien,
                    case when m.documento_tipo = 'motor_realineo' and o.tipo <> 'motor_realineo'
-                        then (select p2.nombre from public.perfiles p2 where p2.id = coalesce(o.en_nombre_de, o.perfil_id)) end as por,
+                        then (select p2.nombre from public.perfiles p2 where p2.id = o.perfil_id) end as por,   -- quien guardó
                    case when m.documento_tipo = 'motor_realineo' and o.tipo <> 'motor_realineo' then o.tipo end as por_tipo,
                    row_number() over (partition by m.tanque_id order by m.fecha_hora desc, m.id desc) as n
               from public.mot_movimientos m

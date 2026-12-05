@@ -38,11 +38,11 @@ begin
 end $$;
 
 -- enviar UNA operación por el camino real; devuelve el resultado {id, estado, mensaje, observaciones}
-create or replace function pg_temp.fx_enviar(p_tipo text, p_datos jsonb, p_id uuid default gen_random_uuid())
+create or replace function pg_temp.fx_enviar(p_tipo text, p_datos jsonb, p_id uuid default gen_random_uuid(), p_en_nombre uuid default null)
 returns jsonb language sql as $$
-    select public.fn_fert_sincronizar(jsonb_build_array(jsonb_build_object(
-        'id', p_id, 'tipo', p_tipo, 'creado_en', now(), 'enviado_en', now(), 'inmediato', true,
-        'ubicacion', jsonb_build_object('lat', 13.3, 'lon', -87.2), 'datos', p_datos)))->0
+    select public.fn_fert_sincronizar(jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(
+        'id', p_id, 'tipo', p_tipo, 'creado_en', now(), 'enviado_en', now(), 'inmediato', true, 'en_nombre_de', p_en_nombre,
+        'ubicacion', jsonb_build_object('lat', 13.3, 'lon', -87.2), 'datos', p_datos))))->0
 $$;
 
 -- datos de un registro diario (estación A salvo que se indique la letra)

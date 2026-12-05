@@ -196,6 +196,7 @@ function ExplicacionAlerta({ datos, cuerpo }: { datos: unknown; cuerpo: string }
       {fraseDentroVisor(e, false) && <p>{fraseDentroVisor(e, false)}</p>}
       <p>
         {e.verbo ?? 'Operación'} de {autorTxt(e.autor)}
+        {e.a_nombre_de ? ` (a nombre de ${e.a_nombre_de})` : ''}
         {e.recibido ? ` · ${numTxt(Math.abs(e.recibido))} gal` : ''}
       </p>
     </div>

@@ -78,4 +78,17 @@ select pg_temp.fx_ok(exists (select 1 from jsonb_array_elements(public.fn_mot_es
                              where e->>'tanque_id' = (select tanque::text from fx) and e->>'origen' = 'AUTO'
                                and e->>'por' = (select nombre from perfiles where id = (select noex from fx)) and e->>'por_tipo' = 'diesel_recibir'),
                      '7: ajuste automático con «por» = quien recibió');
+
+-- 8) corregir el registro de OTRA persona (187:autor): la alerta nombra a quien guardó y «a nombre de» la otra
+update mot_registros set registrado_por = (select exento from fx) where id = (select (r->>'id')::uuid from c2);
+select pg_temp.fx_descuadrar(-4);
+create temp table c8 as select pg_temp.fx_enviar('motor_registro_diario', pg_temp.fx_registro((select hoy - 1 from fx), 1005, 1010, 90, 75,
+    jsonb_build_object('rpm', 1500, 'corrige_id', (select (r->>'id')::uuid from c2), 'motivo', 'Corrección: rpm mal anotado ese día')),
+    gen_random_uuid(), (select exento from fx)) as r;
+create temp table a8 as select datos, cuerpo from alertas where clave = 'cuadre|' || (select tanque from fx);
+select pg_temp.fx_ok((select r->>'estado' from c8) like 'ACEPTADO%', '8a: noex corrige el registro de otra persona', (select r::text from c8));
+select pg_temp.fx_ok((select datos->>'autor' = (select nombre from perfiles where id = (select noex from fx))
+                             and datos->>'a_nombre_de' = (select nombre from perfiles where id = (select exento from fx))
+                             and datos->>'operacion' = 'correccion_registro' from a8),
+                     '8b: autor = quien guardó (noex), a nombre de la otra persona', (select datos::text from a8));
 rollback;

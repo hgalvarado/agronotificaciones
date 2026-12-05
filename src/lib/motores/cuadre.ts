@@ -16,7 +16,8 @@ const diaLocal = (iso: string) => {
   return Number.isFinite(t) ? new Date(t - 6 * 3600_000).toISOString().slice(0, 10) : iso.slice(0, 10)
 }
 const r2 = (n: number) => Math.round(n * 100) / 100
-const gal = (n: number) => `${r2(n).toLocaleString('es-HN', { maximumFractionDigits: 2 })} gal`
+/** Mismo formato de número en toda la ventana y en la base (`_mot_num_txt`): sin «.00» ni separador de miles. */
+const gal = (n: number) => `${r2(n)} gal`
 
 /** Administrador o rol con «Registrar sin alertas de cuadre»: no ven la ventana ni disparan la alerta (decisión 2026-12-04). */
 export function exentoDeAlertasCuadre(estado: EstadoMotores | null | undefined): boolean {
@@ -165,7 +166,10 @@ export type OperacionCuadre =
 export type ExplicacionCuadre = {
   operacion?: OperacionCuadre
   verbo?: string
+  /** quien guardó (null = Sistema) */
   autor?: string | null
+  /** si guardó a nombre de otra persona */
+  a_nombre_de?: string | null
   tanque?: string
   saldo_antes: number
   saldo_despues: number
@@ -247,7 +251,7 @@ export function autorTxt(autor?: string | null): string {
 /** Texto corto (mismo que arma la base en `_mot_cuadre_texto`), para mostrar si no hay cuerpo. */
 export function textoExplicacion(e: ExplicacionCuadre): string {
   const t = e.tanque ?? 'Tanque'
-  const quien = `${e.verbo ?? 'Operación'} de ${autorTxt(e.autor)}.`
+  const quien = `${e.verbo ?? 'Operación'} de ${autorTxt(e.autor)}${e.a_nombre_de ? ` (a nombre de ${e.a_nombre_de})` : ''}.`
   if (Math.abs(e.ajuste) > 0.005) {
     const cab = Math.abs(e.cambio) < 0.005
       ? `${t}: sigue en ${numTxt(e.saldo_despues)} gal.`
@@ -274,6 +278,7 @@ export function leerExplicacion(x: unknown): ExplicacionCuadre | null {
     operacion: o.operacion as OperacionCuadre | undefined,
     verbo: typeof o.verbo === 'string' ? o.verbo : undefined,
     autor: typeof o.autor === 'string' ? o.autor : null,
+    a_nombre_de: typeof o.a_nombre_de === 'string' ? o.a_nombre_de : null,
     tanque: typeof o.tanque === 'string' ? o.tanque : undefined,
     saldo_antes: antes as number,
     saldo_despues: despues as number,
