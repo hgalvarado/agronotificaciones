@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { Alerta, Boton, Insignia } from '@/components/ui/Primitivos'
 import { formatearFechaHora } from '@/lib/estados'
 import { explicarEnvio } from '@/lib/fertirriego/errorEnvio'
-import { NOMBRE_OBSERVACION, observacionesVisibles } from '@/lib/fertirriego/operaciones'
+import { nombreObservacion, observacionesVisibles } from '@/lib/fertirriego/operaciones'
 import type { EstadoCampo, Operacion } from '@/lib/fertirriego/tipos'
 
 export const NOMBRE_TIPO: Record<string, string> = {
@@ -212,7 +212,7 @@ export function VistaEnvios({
                 <p className="text-sm font-semibold text-slate-800">
                   {NOMBRE_TIPO[o.tipo] ?? o.tipo} · {formatearFechaHora(o.recibido_en)}
                 </p>
-                <p className="text-xs text-amber-700">{observacionesVisibles(o.observaciones).map((x) => NOMBRE_OBSERVACION[x] ?? x).join(' · ')}</p>
+                <p className="text-xs text-amber-700">{observacionesVisibles(o.observaciones).map((x) => nombreObservacion(x)).join(' · ')}</p>
               </li>
             ))}
           </ul>

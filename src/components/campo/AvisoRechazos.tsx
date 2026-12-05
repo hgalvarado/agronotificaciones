@@ -5,10 +5,29 @@
  * volvía sin explicación). Dice qué fue y por qué; el registro queda en «Envíos» para reintentarlo o pedir ayuda.
  */
 
-export function AvisoRechazos({ rechazos, onCerrar }: { rechazos: { id: string; resumen: string; mensaje: string }[]; onCerrar: (id: string) => void }) {
-  if (rechazos.length === 0) return null
+export function AvisoRechazos({
+  rechazos,
+  onCerrar,
+  avisos = [],
+  onCerrarAviso,
+}: {
+  rechazos: { id: string; resumen: string; mensaje: string }[]
+  onCerrar: (id: string) => void
+  /** 190: avisos informativos (no son error): p. ej. «Se ajustó el tanque X: −N gal.» */
+  avisos?: { id: string; texto: string }[]
+  onCerrarAviso?: (id: string) => void
+}) {
+  if (rechazos.length === 0 && avisos.length === 0) return null
   return (
     <div className="flex flex-col gap-2" data-aviso-rechazos>
+      {avisos.map((a) => (
+        <div key={a.id} role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-inset ring-amber-600/30" data-aviso-cuadre={a.id}>
+          <p className="font-semibold">{a.texto}</p>
+          <button type="button" className="mt-2 min-h-11 w-full rounded-xl border border-amber-400 bg-white px-4 text-sm font-semibold text-amber-900" onClick={() => onCerrarAviso?.(a.id)}>
+            Entendido
+          </button>
+        </div>
+      ))}
       {rechazos.map((r) => (
         <div key={r.id} role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-600/20" data-rechazo={r.id}>
           <p className="font-semibold">No se aceptó: {r.resumen}</p>

@@ -39,6 +39,7 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
   const [conexion, setConexion] = useState<Conexion>('en_linea')
   const [error, setError] = useState<string | null>(null)
   const [rechazos, setRechazos] = useState<{ id: string; resumen: string; mensaje: string }[]>([])
+  const [avisos, setAvisos] = useState<{ id: string; texto: string }[]>([])
   const [llaves, setLlaves] = useState<LlavePersona[]>([])
   // Reintento con espera creciente (118): tras una falla no se insiste cada minuto, se espera 5 s, 10 s, 20 s… (tope 5 min)
   const fallos = useRef(0)
@@ -75,6 +76,7 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     }
     setConexion(r.sinRed ? 'sin_senal' : 'en_linea')
     setError(r.error)
+    if (r.nuevosAvisos.length) setAvisos((p) => [...p, ...r.nuevosAvisos.filter((n) => !p.some((x) => x.id === n.id))])
     if (r.nuevosRechazos.length) setRechazos((p) => [...p, ...r.nuevosRechazos.filter((n) => !p.some((x) => x.id === n.id))])
     if (r.error || r.sinRed) {
       fallos.current++
@@ -278,6 +280,8 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     pedirAyuda,
     sincronizarAhora,
     rechazos,
+    avisos,
+    cerrarAviso: (id: string) => setAvisos((p) => p.filter((x) => x.id !== id)),
     cerrarRechazo: (id: string) => setRechazos((p) => p.filter((x) => x.id !== id)),
     quitarDocumento,
     preferencia,

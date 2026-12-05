@@ -14,6 +14,7 @@ import { ahoraIso } from '@/lib/fechas/zona'
 import type { AlmacenLocal } from './almacenLocal'
 import { registrarFallaSync } from '@/lib/errores/registrador'
 import { CLAVE_BODEGA_GENERAL } from './bodegaGeneral'
+import { leerCuadreAjustado, textoCuadreAjustado } from '@/lib/campo/cuadreAjustado'
 import { importarLlave, type LlavePersona } from './codigo'
 import type { EstadoCampo, Operacion } from './tipos'
 import { faltaFuncion, fusionarLiviano, liviandadPosible, type ModuloLiviano } from './liviano'
@@ -31,6 +32,8 @@ export type ResultadoSincronizacion = {
   error: string | null
   /** Los que la base rechazó en ESTA sincronización (la persona debe verlo, no solo «1 con error»). */
   nuevosRechazos: { id: string; resumen: string; mensaje: string }[]
+  /** 190: avisos informativos para quien registró (el sistema ajustó su tanque). Una vez por operación. */
+  nuevosAvisos: { id: string; texto: string }[]
 }
 
 type Respuesta = { id: string; estado: string; mensaje: string | null; observaciones: string[] | null }
@@ -71,7 +74,7 @@ async function sincronizarUnaVez(
   alEstado?: (e: EstadoCampo) => void | Promise<void>,
   modulo?: ModuloLiviano
 ): Promise<ResultadoSincronizacion> {
-  const r: ResultadoSincronizacion = { enviados: 0, rechazados: 0, estado: null, sinRed: false, error: null, nuevosRechazos: [] }
+  const r: ResultadoSincronizacion = { enviados: 0, rechazados: 0, estado: null, sinRed: false, error: null, nuevosRechazos: [], nuevosAvisos: [] }
   // 165: se baja lo liviano solo si todo lo enviado es de lo que el liviano deja al día
   let liviano = Boolean(modulo)
 
@@ -113,7 +116,13 @@ async function sincronizarUnaVez(
       if (rechazado) {
         r.rechazados++
         if (o.estado_local !== 'RECHAZADO') r.nuevosRechazos.push({ id: o.id, resumen: o.resumen, mensaje: mensajeComprensible(o, x.mensaje) ?? 'La base no aceptó este registro.' })
-      } else r.enviados++
+      } else {
+        r.enviados++
+        for (const ob of observaciones) {
+          const c = leerCuadreAjustado(ob)
+          if (c) r.nuevosAvisos.push({ id: `${o.id}:${c.tanque}`, texto: textoCuadreAjustado(c) })
+        }
+      }
     }
   }
 
@@ -210,7 +219,7 @@ export function sincronizar(
       .catch((e: unknown) => {
         const mensaje = e instanceof Error ? e.message : String(e)
         if (!esFallaDeRed(mensaje)) registrarFallaSync(e, { fase: 'inesperado' })
-        return { enviados: 0, rechazados: 0, estado: null, sinRed: esFallaDeRed(mensaje), error: esFallaDeRed(mensaje) ? null : mensaje, nuevosRechazos: [] }
+        return { enviados: 0, rechazados: 0, estado: null, sinRed: esFallaDeRed(mensaje), error: esFallaDeRed(mensaje) ? null : mensaje, nuevosRechazos: [], nuevosAvisos: [] }
       })
       .finally(() => {
         enCurso = null

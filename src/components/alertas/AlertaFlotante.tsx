@@ -54,7 +54,8 @@ export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; 
     const nueva = filas.some((a) => !vistas.current.has(`${a.id}|${a.creada_at}`))
     for (const a of filas) vistas.current.add(`${a.id}|${a.creada_at}`)
     setAlertas(filas)
-    if (nueva) setMinimizada(false)
+    // si la persona ya tiene otra ventana abierta (p. ej. «Revisa antes de guardar»), no se le monta encima: queda el botón rojo
+    if (nueva) setMinimizada(typeof document !== 'undefined' && document.querySelector('[role="dialog"][aria-modal="true"]') !== null)
   }, [supabase])
 
   // bucle-ok: una carga al abrir la app; después solo cuando Realtime avisa (con freno) o al volver a la ventana
@@ -95,7 +96,7 @@ export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; 
         <button
           type="button"
           onClick={() => setMinimizada(false)}
-          className="fixed inset-x-3 bottom-20 z-40 mx-auto flex min-h-11 max-w-md items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white shadow-lg"
+          className="fixed inset-x-3 bottom-20 z-30 mx-auto flex min-h-11 max-w-md items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white shadow-lg"
           data-alerta-flotante-chip
         >
           Revisar urgente · {alertas.length}

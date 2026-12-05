@@ -132,17 +132,17 @@ export function PanelEstacion({
         {/* ---- Relevo ---- */}
         <div className="mt-2 flex flex-wrap gap-2">
           {estacion.permisos.relevo && estacion.custodio_id === yo.id && estacion.custodia_estado === 'ACTIVA' && (
-            <Boton tamano="sm" variante="secundario" onClick={() => onAccion('entregar')} data-entregar-estacion>
+            <Boton tamano="md" variante="secundario" onClick={() => onAccion('entregar')} data-entregar-estacion>
               Entregar estación{borradores.has('relevo') ? ' (borrador)' : ''}
             </Boton>
           )}
           {estacion.custodio_id === yo.id && estacion.custodia_estado === 'EN_ENTREGA' && (
-            <Boton tamano="sm" onClick={() => onAccion('codigo')} data-ver-codigo>
+            <Boton tamano="md" onClick={() => onAccion('codigo')} data-ver-codigo>
               Mostrar mi código de entrega
             </Boton>
           )}
           {estacion.permisos.relevo && estacion.custodio_id !== yo.id && (
-            <Boton tamano="sm" onClick={() => onAccion('recibir_relevo')} data-recibir-estacion>
+            <Boton tamano="md" onClick={() => onAccion('recibir_relevo')} data-recibir-estacion>
               {tieneEntregaPendiente ? 'Recibir la estación (te la entregaron)' : 'Recibir estación'}
             </Boton>
           )}
@@ -197,7 +197,7 @@ export function PanelEstacion({
             <strong>Registro histórico</strong> para lo que ya se aplicó antes de usar el sistema (no mueve el inventario).{' '}
             {permisoHistorico.dias_restantes <= 0 ? 'Vence hoy.' : `Te quedan ${permisoHistorico.dias_restantes} día(s) (hasta el ${permisoHistorico.hasta}).`}
           </p>
-          <Boton tamano="sm" variante="secundario" className="mt-2" onClick={() => onAccion('historico')} data-accion="historico">
+          <Boton tamano="md" variante="secundario" className="mt-2" onClick={() => onAccion('historico')} data-accion="historico">
             Registrar histórico
             {borradores.has('aplicacion_historica') ? ' (borrador)' : ''}
           </Boton>

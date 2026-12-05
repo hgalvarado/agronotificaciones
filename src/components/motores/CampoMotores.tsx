@@ -239,7 +239,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
           {aviso}
         </div>
       )}
-      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} />
+      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} avisos={campo.avisos} onCerrarAviso={campo.cerrarAviso} />
       {fallo && (
         <div role="alert" data-guardado-fallido className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-600/20">
           <p className="font-medium">No se guardó «{fallo.formulario}» ({fallo.estacion}, {fallo.hora}).</p>

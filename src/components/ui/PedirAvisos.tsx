@@ -50,7 +50,9 @@ export function PedirAvisos() {
     try {
       await activarPush()
     } catch (e) {
-      setError((e as Error).message)
+      // solo se muestran los mensajes propios (en español); un error técnico del navegador se cambia por uno claro
+      const m = (e as Error).message ?? ''
+      setError(/^(Los avisos|No diste|No se pudo guardar)/.test(m) ? m : 'No se pudieron activar los avisos. Intenta de nuevo.')
     }
     setOcupado(false)
     await revisar()

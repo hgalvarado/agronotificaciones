@@ -335,16 +335,16 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
           </div>
         </div>
       )}
-      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} />
+      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} avisos={campo.avisos} onCerrarAviso={campo.cerrarAviso} />
       {fallos.map((f) => (
         <div key={f.id} role="alert" data-guardado-fallido className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-300">
           <p className="font-bold">No se pudo guardar «{f.formulario}» ({f.estacion}, {f.hora}).</p>
           <p className="mt-0.5 text-xs">Lo que escribiste quedó como borrador. Error: {f.error}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Boton tamano="sm" onClick={() => reintentar(f)} data-reintentar-guardado>
+            <Boton tamano="md" onClick={() => reintentar(f)} data-reintentar-guardado>
               Reintentar
             </Boton>
-            <Boton tamano="sm" variante="secundario" onClick={() => void compartirFallo(f)} data-avisar-fallo>
+            <Boton tamano="md" variante="secundario" onClick={() => void compartirFallo(f)} data-avisar-fallo>
               Avisar
             </Boton>
             <button type="button" className="ml-auto text-xs font-semibold text-red-800 underline" onClick={() => setFallos((x) => x.filter((y) => y.id !== f.id))}>

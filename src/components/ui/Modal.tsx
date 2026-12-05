@@ -17,6 +17,9 @@ const anchos = {
   ancho: 'sm:max-w-3xl',
 } as const
 
+/** Ventanas abiertas, la última arriba: Esc cierra SOLO la de arriba (antes cerraba todas las apiladas a la vez). */
+const pila: symbol[] = []
+
 export function Modal({
   abierto,
   onCerrar,
@@ -34,14 +37,18 @@ export function Modal({
 }) {
   useEffect(() => {
     if (!abierto) return
+    const yo = Symbol('modal')
+    pila.push(yo)
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onCerrar()
+      if (e.key === 'Escape' && pila[pila.length - 1] === yo) onCerrar()
     }
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
+      pila.splice(pila.indexOf(yo), 1)
+      // si queda otra ventana abierta, el fondo sigue sin desplazarse
+      document.body.style.overflow = pila.length ? 'hidden' : ''
     }
   }, [abierto, onCerrar])
 

@@ -4,6 +4,7 @@
  */
 
 import { ahoraIso } from '@/lib/fechas/zona'
+import { leerCuadreAjustado, textoCuadreAjustado } from '@/lib/campo/cuadreAjustado'
 import type { Operacion, TipoOperacion, Ubicacion } from './tipos'
 
 export function nuevoId(): string {
@@ -69,4 +70,11 @@ export const NOMBRE_OBSERVACION: Record<string, string> = {
   MOTOR_RETIRADO_EN_FECHA: 'el motor estaba retirado en esa fecha',
   ACEPTADO_POR_ADMIN: 'lo aceptó el administrador aunque la base lo había rechazado',
   REGISTRO_HISTORICO: 'registro histórico (no movió el inventario ni el diésel)',
+  CUADRE_AJUSTADO: 'el sistema ajustó el tanque para que cuadre con el visor',
+}
+
+/** Nombre legible de una observación (acepta las que traen datos tras «|»). */
+export function nombreObservacion(o: string): string {
+  const c = leerCuadreAjustado(o)
+  return c ? textoCuadreAjustado(c) : (NOMBRE_OBSERVACION[o] ?? o)
 }
