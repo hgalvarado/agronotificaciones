@@ -48,6 +48,8 @@ export function Modal({
     const yo = Symbol('modal')
     pila.push(yo)
     const previo = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null
+    // ventana de abajo (si el botón que abrió esta estaba dentro de otra): respaldo si el botón ya no puede recibir el foco
+    const padre = previo?.closest?.('[role="dialog"]') as HTMLElement | null
     const arriba = () => pila[pila.length - 1] === yo
     // foco al abrir: a la ventana (se lee su título); Tab recorre solo lo de adentro
     const t = setTimeout(() => {
@@ -87,8 +89,10 @@ export function Modal({
       pila.splice(pila.indexOf(yo), 1)
       // si queda otra ventana abierta, el fondo sigue sin desplazarse
       document.body.style.overflow = pila.length ? 'hidden' : ''
-      // el foco vuelve a donde estaba (si sigue en la página)
+      // el foco vuelve a donde estaba; si ese botón ya no existe o quedó deshabilitado (p. ej. «Guardar» mientras se confirma),
+      // vuelve a la ventana de abajo para que Tab no se vaya al fondo de la página
       if (previo && document.contains(previo)) previo.focus({ preventScroll: true })
+      if ((!previo || document.activeElement !== previo) && padre && document.contains(padre)) padre.focus({ preventScroll: true })
     }
   }, [abierto])
 
