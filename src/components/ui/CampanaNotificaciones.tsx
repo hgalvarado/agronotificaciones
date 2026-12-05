@@ -8,6 +8,8 @@ import { crearSondeo } from '@/lib/datos/frenos'
 import { IconCampana, IconTicket, IconX } from './Icons'
 import { formatearFechaHora } from '@/lib/estados'
 import { anclarA, type Anclaje } from '@/lib/ui/anclaje'
+import { haceCuanto, urlDeAlerta, type DestinoAlerta } from '@/lib/alertas/destinos'
+import { textoAlerta } from '@/lib/motores/cuadre'
 
 type Aviso = {
   id: number
@@ -16,6 +18,21 @@ type Aviso = {
   ticket_id: string | null
   created_at: string
 }
+
+/** Alerta de Campo tal como la devuelve fn_alertas_listar (solo lo que la campana muestra). */
+type AlertaCampana = {
+  id: string
+  gravedad: string
+  titulo: string
+  cuerpo: string
+  url: string
+  destino: DestinoAlerta | null
+  datos?: unknown
+  creada_at: string
+  actualizada_at?: string
+  estado_usuario: 'nueva' | 'leida' | 'atendida'
+}
+const BORDE_ALERTA: Record<string, string> = { alta: 'border-l-red-500', media: 'border-l-amber-500', baja: 'border-l-slate-300' }
 
 const TONOS: Record<Aviso['tipo'], { etiqueta: string; clase: string }> = {
   TICKET_CERRADO: { etiqueta: 'Cerrado', clase: 'bg-slate-100 text-slate-600' },
@@ -55,6 +72,7 @@ export function CampanaNotificaciones({ compacta = false }: { compacta?: boolean
   const [alertas, setAlertas] = useState(ultimoAlertas)
   const [abierto, setAbierto] = useState(false)
   const [avisos, setAvisos] = useState<Aviso[] | null>(null)
+  const [listaAlertas, setListaAlertas] = useState<AlertaCampana[]>([])
   const contenedor = useRef<HTMLDivElement>(null)
   const boton = useRef<HTMLButtonElement>(null)
   /** Dónde cae el panel de escritorio. Se calcula al abrir, no al pintar. */
@@ -167,6 +185,15 @@ export function CampanaNotificaciones({ compacta = false }: { compacta?: boolean
       .limit(30)
     setAvisos((data as Aviso[] | null) ?? [])
 
+    // Alertas de Campo: se ven AQUÍ (ya no hay un módulo «Alertas» en el menú). Solo las abiertas, las más nuevas primero.
+    if (alertas > 0) {
+      const r = await supabase.rpc('fn_alertas_listar', { p: { limite: 12 } })
+      const filas = !r.error && Array.isArray(r.data) ? (r.data as AlertaCampana[]) : []
+      setListaAlertas(filas.filter((f) => f.estado_usuario !== 'atendida').slice(0, 6))
+    } else {
+      setListaAlertas([])
+    }
+
     // Abrir el panel cuenta como haberlas visto. La marca se guarda por
     // usuario en la base, así que si las ves en la computadora el puntito
     // tampoco vuelve a salir en el teléfono.
@@ -201,10 +228,31 @@ export function CampanaNotificaciones({ compacta = false }: { compacta?: boolean
         </div>
 
         {alertas > 0 && (
-          <Link href="/alertas" onClick={() => setAbierto(false)} data-campana-alertas className="flex min-h-11 items-center justify-between gap-2 border-b border-slate-100 bg-red-50 px-4 py-2 text-sm font-bold text-red-700">
-            <span>Alertas de Campo sin leer</span>
-            <span>{alertas}</span>
-          </Link>
+          <div data-campana-alertas className="border-b border-slate-100 bg-red-50/60">
+            <p className="px-4 pt-2 text-[11px] font-bold uppercase tracking-wide text-red-700">Alertas de Campo · {alertas}</p>
+            {listaAlertas.length === 0 ? (
+              <p className="px-4 py-2 text-sm text-slate-500">Cargando…</p>
+            ) : (
+              listaAlertas.map((f) => (
+                <Link
+                  key={`${f.id}|${f.actualizada_at ?? f.creada_at}`}
+                  href={urlDeAlerta(f)}
+                  onClick={() => {
+                    setAbierto(false)
+                    if (f.estado_usuario === 'nueva') void supabase.rpc('fn_alertas_marcar', { p_ids: [f.id], p_accion: 'leida', p_nota: null })
+                  }}
+                  className={`block min-h-11 border-l-4 px-4 py-2 text-sm transition-colors hover:bg-red-50 ${BORDE_ALERTA[f.gravedad] ?? BORDE_ALERTA.baja}`}
+                >
+                  <span className="block font-semibold text-slate-900">{f.titulo}</span>
+                  <span className="mt-0.5 block text-slate-600">{textoAlerta(f)}</span>
+                  <span className="mt-1 block text-[11px] text-slate-500">{haceCuanto(f.actualizada_at ?? f.creada_at)} · Toca para ir al registro</span>
+                </Link>
+              ))
+            )}
+            <Link href="/alertas" onClick={() => setAbierto(false)} className="flex min-h-11 items-center px-4 text-sm font-semibold text-red-700 underline">
+              Ver todas, atender y configurar avisos
+            </Link>
+          </div>
         )}
         <div
           className="overflow-y-auto overscroll-contain"
