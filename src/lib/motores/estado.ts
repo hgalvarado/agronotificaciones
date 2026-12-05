@@ -98,6 +98,8 @@ export type RecepcionMotor = {
   orden_visor?: string | null
   /** sql/189: corregida con motivo por alguien que no es el administrador (insignia «Corregido»). */
   corregida?: boolean
+  /** sql/198: motor instalado en el tanque cuando se recibió (null = no había motor: solo del tanque). */
+  motor_equipo_id?: string | null
   anulado_at: string | null
   motivo_anulacion: string | null
 }
@@ -126,6 +128,8 @@ export type DevolucionMotor = {
   motivo_anulacion: string | null
   lat: number | null
   lon: number | null
+  /** sql/198: motor instalado en el tanque cuando se devolvió (null = solo del tanque). */
+  motor_equipo_id?: string | null
 }
 
 /**
@@ -145,6 +149,17 @@ export type AjusteTanque = {
   por?: string | null
   /** 193: tipo de esa operación (diesel_recibir, motor_registro_diario, …) */
   por_tipo?: string | null
+}
+
+/** sql/198: aviso descartable de un ajuste del tanque contra el visor (no es alerta ni push). */
+export type AvisoAjuste = {
+  /** 'aj|<operación>|<tanque>' */
+  clave: string
+  tanque_id: string
+  estacion_id: string
+  tanque: string
+  cantidad: number
+  fecha_hora: string
 }
 
 export type MantenimientoMotor = {
@@ -245,8 +260,12 @@ export type EstadoMotores = {
   asignaciones: AsignacionMotor[]
   /** sql/155 (opcional: sin la 155 o con datos viejos no viene). */
   devoluciones?: DevolucionMotor[]
-  /** sql/191 (opcional: sin la 191 no viene). */
+  /** sql/191 (opcional: sin la 191 no viene). Ya no se muestran en el historial (sql/198: solo como avisos vigentes). */
   ajustes?: AjusteTanque[]
+  /** sql/198: ajustes del tanque VIGENTES (neto ≠ 0, sin compensar) que la persona no ha descartado. */
+  avisos_ajuste?: AvisoAjuste[]
+  /** sql/198: motores que pasaron por las estaciones (aunque hoy estén en otra o retirados): solo para el historial. */
+  motores_hist?: { equipo_id: string; codigo: string; nombre: string }[]
   /** sql/147 (todo opcional: un teléfono con datos viejos no los trae). */
   ayuda?: AyudaMotor[]
   senales?: SenalRegistro[]
@@ -372,21 +391,31 @@ export function normalizarEstado(e: EstadoMotores): EstadoMotores {
     registros: (e.registros ?? []).map((r) =>
       conNulos(r, ['comentario', 'rpm', 'rendimiento_gal_h', 'caudal_ini', 'caudal_fin', 'operador', 'dif_visor_gal', 'horas_estimadas', 'rend_ref_gal_h', 'registrado_por', 'anulado_at', 'motivo_anulacion', 'observaciones'])
     ),
-    recepciones: (e.recepciones ?? []).map((r) => conNulos(r, ['tanque_id', 'chofer_id', 'vehiculo_id', 'comentario', 'registrado_por', 'anulado_at', 'motivo_anulacion'])),
+    recepciones: (e.recepciones ?? []).map((r) => conNulos(r, ['tanque_id', 'chofer_id', 'vehiculo_id', 'comentario', 'registrado_por', 'anulado_at', 'motivo_anulacion', 'motor_equipo_id'])),
     mantenimientos: e.mantenimientos ?? [],
     asignaciones: (e.asignaciones ?? []).map((a) =>
       conNulos(a, ['estacion_origen', 'estacion_destino', 'tanque_id', 'motivo_codigo', 'destino_saldo', 'destino_devolucion', 'saldo_gal', 'anulado_at'])
     ),
     devoluciones: (e.devoluciones ?? []).map((x) =>
-      conNulos(x, ['chofer_id', 'vehiculo_id', 'chofer', 'vehiculo', 'vehiculo_tipo', 'saldo_antes', 'saldo_despues', 'registrado_por', 'registrado_por_nombre', 'anulado_at', 'anulado_por_nombre', 'motivo_anulacion', 'lat', 'lon'])
+      conNulos(x, ['chofer_id', 'vehiculo_id', 'chofer', 'vehiculo', 'vehiculo_tipo', 'saldo_antes', 'saldo_despues', 'registrado_por', 'registrado_por_nombre', 'anulado_at', 'anulado_por_nombre', 'motivo_anulacion', 'lat', 'lon', 'motor_equipo_id'])
     ),
     ajustes: (e.ajustes ?? []).map((x) => conNulos(x, ['quien', 'registrado_por'])),
+    avisos_ajuste: e.avisos_ajuste ?? [],
+    motores_hist: e.motores_hist ?? [],
     ayuda: e.ayuda ?? [],
     senales: e.senales ?? [],
     tanques: (e.tanques ?? []).map((t) => conNulos(t, ['zona_id', 'estacion_id', 'capacidad_gal', 'motor_equipo_id'])),
     tramos: (e.tramos ?? []).map((t) => conNulos(t, ['estacion_id', 'tanque_id', 'hasta', 'horo_entrada', 'horo_salida'])),
     personas: e.personas ?? {},
     reemplazos: (e.reemplazos ?? []).map((r) => conNulos(r, ['danado_codigo', 'danado_nombre', 'sustituto_codigo', 'origen_estacion_id', 'origen_estacion', 'motivo'])),
+  }
+}
+
+/** sql/198: un motor que ya no está en las estaciones de la persona, solo para nombrar y filtrar su historial. */
+export function motorSoloHistorial(h: { equipo_id: string; codigo: string; nombre: string }): MotorEstacion {
+  return {
+    equipo_id: h.equipo_id, codigo: h.codigo, nombre: h.nombre, modelo: null, estado: 'RETIRADO', estacion_id: null, tanque: null,
+    horo_ultimo: null, visor_ultimo: null, fecha_ultimo: null, intervalo_horas: null, aviso_horas: null, horas_desde_mant: 0, horas_para_mant: null,
   }
 }
 
