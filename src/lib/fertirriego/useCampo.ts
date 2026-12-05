@@ -17,7 +17,7 @@ import { enviarLatido, registrarError } from '@/lib/errores/registrador'
 import { quitarDocumentoDelEstado } from './eliminar'
 import { ocultarCorregidos, type LlamadaCorregir } from './corregir'
 import { nuevoId } from './operaciones'
-import { guardarRechazos, leerRechazos } from '@/lib/campo/rechazosGuardados'
+import { guardarRechazos, juntarRechazos, leerRechazos, podarRechazos } from '@/lib/campo/rechazosGuardados'
 import { sincronizar, type ModuloLiviano } from './sincronizador'
 import type { LlavePersona } from './codigo'
 import type { EstadoCampo, Operacion } from './tipos'
@@ -52,7 +52,11 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
 
   const recargarCola = useCallback(async () => {
     if (almacen.current) {
-      setCola(await almacen.current.listarCola())
+      const c = await almacen.current.listarCola()
+      setCola(c)
+      // 193: un aviso «No se aceptó» vive mientras su envío siga rechazado en el teléfono (llave = id de la operación).
+      // Reintentar (id nuevo), descartar o que el administrador lo resuelva lo quita; nunca queda un aviso viejo.
+      setRechazos((p) => podarRechazos(p, c))
       // El indicador del encabezado global (IndicadorConexion) cuenta lo pendiente leyendo la misma cola
       if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENTO_COLA_CAMBIO))
     }
@@ -77,7 +81,8 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     setConexion(r.sinRed ? 'sin_senal' : 'en_linea')
     setError(r.error)
     if (r.nuevosAvisos.length) setAvisos((p) => [...p, ...r.nuevosAvisos.filter((n) => !p.some((x) => x.id === n.id))])
-    if (r.nuevosRechazos.length) setRechazos((p) => [...p, ...r.nuevosRechazos.filter((n) => !p.some((x) => x.id === n.id))])
+    // el mismo envío rechazado otra vez: se reemplaza su aviso (mensaje nuevo), no se duplica
+    if (r.nuevosRechazos.length) setRechazos((p) => juntarRechazos(p, r.nuevosRechazos))
     if (r.error || r.sinRed) {
       fallos.current++
       proximo.current = Date.now() + Math.max(esperaMs(fallos.current), 60_000 * Math.min(fallos.current - 1, 4))

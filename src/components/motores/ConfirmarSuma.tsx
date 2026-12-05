@@ -25,6 +25,9 @@ export function useConfirmarSuma() {
   /** `pausa` (del formulario): mientras la ventana está abierta el botón de guardar NO dice «Guardando…». */
   const pedir = useCallback((p: PedidoSuma, pausa?: (enPausa: boolean) => void) => {
     return new Promise<boolean>((res) => {
+      // Si el teclado del teléfono está abierto (campo de galones con el foco), el primer toque solo lo cerraba y la ventana
+      // se movía: el toque caía fuera de «Sí, es correcto». Se quita el foco ANTES de abrirla.
+      if (typeof document !== 'undefined') (document.activeElement as HTMLElement | null)?.blur?.()
       pausa?.(true)
       resolver.current = (v) => {
         pausa?.(false)

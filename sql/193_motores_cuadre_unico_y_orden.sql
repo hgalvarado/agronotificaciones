@@ -192,9 +192,9 @@ $p$193:orden-rec$p$);
 -- ---------------------------------------------------------------- A1 · la explicación única
 alter table public.alertas add column if not exists datos jsonb;   -- 193:datos · campos de la explicación (la app los muestra)
 
-/** Fecha corta dd/mm. */
+/** Fecha dd/mm/aaaa. */
 create or replace function public._mot_dm(p date)
-returns text language sql immutable as $$ select to_char(p, 'DD/MM') $$;
+returns text language sql immutable as $$ select to_char(p, 'DD/MM/YYYY') $$;
 
 /**
  * Explicación del cuadre de un tanque tras la operación `p_op` (todos los números salen de aquí):
@@ -377,7 +377,7 @@ end $$;
 revoke execute on function public._mot_verificar_cuadre(uuid, uuid) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- A3 · aviso ámbar al autor con los MISMOS números
--- Observación: CUADRE_AJUSTADO|<tanque>|<cambio>|<antes>|<después>|<dd/mm del visor>|<gal dentro del visor>  (la app lee también el formato viejo de 3 partes)
+-- Observación: CUADRE_AJUSTADO|<tanque>|<cambio>|<antes>|<después>|<dd/mm/aaaa del visor>|<gal dentro del visor>  (la app lee también el formato viejo de 3 partes)
 create or replace function public._mot_obs_cuadre_ajustado(p_op uuid, p_datos jsonb default '{}'::jsonb)
 returns text[] language plpgsql security definer set search_path = public, pg_temp as $$
 -- 193:aviso · reemplaza la versión de la 190 (misma regla de quién lo recibe)
@@ -502,3 +502,9 @@ begin
     end loop;
 end $fn$;
 revoke all on function seguridad.fn_perfil_columnas_sin_registrar() from public, anon, authenticated;
+
+-- ---------------------------------------------------------------- A5 · la lista de alertas trae `datos` (la app muestra la explicación)
+select pg_temp.parchar('public.fn_alertas_listar(jsonb)',
+$p$a.cuerpo, a.url, a.destino,$p$,
+$p$a.cuerpo, a.url, a.destino, a.datos /* 193:listar */,$p$,
+$p$193:listar$p$);

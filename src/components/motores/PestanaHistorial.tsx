@@ -283,7 +283,7 @@ export function PestanaHistorial({
           <FilaToque
             key={clave}
             atributos={{ 'data-ajuste-tanque': String(x.id), 'data-destino': clave }}
-            nivel="info"
+            nivel={Math.abs(x.cantidad) >= 3 ? 'info' : 'gris'}
             titulo={`Ajuste del tanque ${tanqueNombre.get(x.tanque_id) ?? ''} · ${signo}`.replace('  ', ' ')}
             linea2={`${textoAjuste(x)} · ${quienAjuste(x)}`}
             onToque={() => alternar(clave)}

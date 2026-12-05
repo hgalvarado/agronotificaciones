@@ -171,7 +171,9 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
   const destinoEstacion = alerta.destino.estacion
 
   const estaciones = estado?.estaciones ?? []
-  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones, pestanasValidas: clavesVisibles, pestanaPorDefecto: pestanaPorDefectoFert, setEstacionId, setPestana: ponerPestana, alListo })
+  const { sincronizarAhora } = campo
+  const refrescarDestino = useCallback(() => void sincronizarAhora(), [sincronizarAhora])
+  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones, pestanasValidas: clavesVisibles, pestanaPorDefecto: pestanaPorDefectoFert, setEstacionId, setPestana: ponerPestana, alListo, refrescar: refrescarDestino })
   useResaltarDestino(alerta, { listo: preparado, ids: [alerta.destino.registro, alerta.destino.fecha] })
   const estacionServidor = estaciones.find((e) => e.id === estacionId) ?? estaciones[0] ?? null
   // La custodia como la ve ESTE teléfono (incluye los relevos que aún no se envían)

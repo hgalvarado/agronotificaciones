@@ -12,6 +12,21 @@ const clave = (usuarioId: string) => `campo-rechazos:${usuarioId}`
 
 type Almacen = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
+/**
+ * 193: deja solo los avisos cuyo envío sigue RECHAZADO en el teléfono (la llave es el id de la operación). Devuelve la MISMA
+ * lista si no cambia nada (para no repintar).
+ */
+export function podarRechazos<T extends { id: string }>(rechazos: T[], cola: { id: string; estado_local: string }[]): T[] {
+  const vivos = new Set(cola.filter((o) => o.estado_local === 'RECHAZADO').map((o) => o.id))
+  return rechazos.every((x) => vivos.has(x.id)) ? rechazos : rechazos.filter((x) => vivos.has(x.id))
+}
+
+/** El mismo envío rechazado otra vez reemplaza su aviso (mensaje nuevo); los nuevos van al final. */
+export function juntarRechazos<T extends { id: string }>(previos: T[], nuevos: T[]): T[] {
+  if (nuevos.length === 0) return previos
+  return [...previos.filter((x) => !nuevos.some((n) => n.id === x.id)), ...nuevos]
+}
+
 /** Lee los rechazos vigentes (descarta lo caducado o dañado). */
 export function leerRechazos(almacen: Almacen, usuarioId: string, ahora = Date.now()): Rechazo[] {
   try {

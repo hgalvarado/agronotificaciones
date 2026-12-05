@@ -53,7 +53,7 @@ select pg_temp.fx_ok((select char_length(cuerpo) <= 140 and cuerpo like '%71 →
                      '4e: cuerpo corto, completo y con verbo correcto', (select cuerpo from a4));
 select pg_temp.fx_ok((select titulo from a4) like 'Descuadre en %', '4f: título con mayúscula', (select titulo from a4));
 select pg_temp.fx_ok((select r->'observaciones' from r4) @> jsonb_build_array('CUADRE_AJUSTADO|' || (select nombre from mot_tanques where id = (select tanque from fx))
-                         || '|29.00|71.00|100.00|' || to_char((select hoy - 1 from fx), 'DD/MM') || '|20.00'),
+                         || '|29.00|71.00|100.00|' || to_char((select hoy - 1 from fx), 'DD/MM/YYYY') || '|20.00'),
                      '4g: aviso ámbar al autor con los mismos números', (select r::text from r4));
 
 -- 5) sin igualar: tanque 87 frente a visor 100 (−13); recepción de HOY 10 (después del visor) suma → 97 frente a 110.

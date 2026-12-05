@@ -97,7 +97,7 @@ export function FilaToque({
 }
 
 /** Hasta dos chips de señal y «+N»; el texto completo de cada señal se lee en el detalle. */
-export function ChipsSenales({ avisos, maximo = 2 }: { avisos: Pick<Aviso, 'nivel' | 'codigo'>[]; maximo?: number }) {
+export function ChipsSenales({ avisos, maximo = 2 }: { avisos: (Pick<Aviso, 'nivel' | 'codigo'> & { texto?: string })[]; maximo?: number }) {
   if (avisos.length === 0) return null
   const orden = { rojo: 0, amarillo: 1, info: 2 } as const
   const lista = [...avisos].sort((a, b) => orden[a.nivel] - orden[b.nivel])
@@ -105,12 +105,20 @@ export function ChipsSenales({ avisos, maximo = 2 }: { avisos: Pick<Aviso, 'nive
     <span className="mt-1 flex flex-wrap gap-1" data-senales>
       {lista.slice(0, maximo).map((a) => (
         <Insignia key={a.codigo} tono={TONO_DE_NIVEL[a.nivel]}>
-          {NOMBRE_CORTO[a.codigo] ?? a.codigo}
+          {nombreCortoSenal(a)}
         </Insignia>
       ))}
       {lista.length > maximo && <Insignia tono="gris">+{lista.length - maximo}</Insignia>}
     </span>
   )
+}
+
+/** Nombre corto del chip; los de galones llevan el número («Visor: faltan 5 gal»), sacado del texto de la señal. */
+export function nombreCortoSenal(a: { codigo: string; texto?: string }): string {
+  const base = NOMBRE_CORTO[a.codigo] ?? a.codigo
+  if (!/^(VISOR|SALDO)_(FALTA|SOBRA)$/.test(a.codigo) || !a.texto) return base
+  const n = a.texto.match(/(\d+(?:[.,]\d+)?)\s*gal/)
+  return n ? `${base} ${n[1]} gal` : base
 }
 
 export const NOMBRE_CORTO: Record<string, string> = {

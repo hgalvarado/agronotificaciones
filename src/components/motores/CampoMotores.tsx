@@ -198,7 +198,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
     []
   )
   const pestanasValidasMot = useMemo(() => ['hoy', 'motores', 'historial', 'tanques', ...(puedeGeneral ? ['general'] : [])], [puedeGeneral])
-  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones, pestanasValidas: pestanasValidasMot, pestanaPorDefecto: pestanaPorDefectoMot, setEstacionId, setPestana: ponerPestana, alListo })
+  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones, pestanasValidas: pestanasValidasMot, pestanaPorDefecto: pestanaPorDefectoMot, setEstacionId, setPestana: ponerPestana, alListo, refrescar: actualizar })
   useResaltarDestino(alerta, { listo: preparado, ids: [dest.registro, dest.tanque, dest.motor, dest.fecha] })
 
   if (campo.cargando && !estado) return <ListaEsqueleto filas={4} />

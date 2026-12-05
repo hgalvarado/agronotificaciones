@@ -111,17 +111,20 @@ export function DetalleTanque({
   onCerrar: () => void
 }) {
   const sem = semaforoTanque(saldo, tanque.capacidad_gal)
-  // Últimas entradas: recepciones y ajustes contra el visor, lo más nuevo primero (dd/mm/aaaa hh:mm, Honduras)
+  // Últimas entradas: recepciones y ajustes contra el visor. Orden: lo último GUARDADO primero (193: una recepción con fecha
+  // anterior también se ve arriba al guardarla); cada una muestra la fecha del hecho (dd/mm/aaaa hh:mm, Honduras).
   const recientes = [
     ...estado.recepciones
       .filter((r) => r.tanque_id === tanque.id && !r.anulado_at)
-      .map((r) => ({ id: `r${r.id}`, ts: r.fecha_hora, linea: `+${cantidad(r.galones)} gal`, quien: nombreQuien(estado, r.registrado_por) ?? 'Sistema', nota: null as string | null })),
+      .map((r) => ({ id: `r${r.id}`, ts: r.fecha_hora, orden: r.recibido_en ?? r.fecha_hora, linea: `+${cantidad(r.galones)} gal`, quien: nombreQuien(estado, r.registrado_por) ?? '', nota: null as string | null })),
     ...(estado.ajustes ?? [])
       .filter((a) => a.tanque_id === tanque.id)
-      .map((a) => ({ id: `j${a.id}`, ts: a.fecha_hora, linea: `${a.cantidad > 0 ? '+' : '−'}${cantidad(Math.abs(a.cantidad))} gal`, quien: quienAjuste(a), nota: textoAjuste(a) as string | null })),
+      .map((a) => ({ id: `j${a.id}`, ts: a.fecha_hora, orden: a.fecha_hora, linea: `${a.cantidad > 0 ? '+' : '−'}${cantidad(Math.abs(a.cantidad))} gal`, quien: quienAjuste(a), nota: textoAjuste(a) as string | null })),
   ]
-    .sort((x, y) => y.ts.localeCompare(x.ts))
+    .sort((x, y) => Date.parse(y.orden) - Date.parse(x.orden))
     .slice(0, 6)
+    // guardada más de una hora después de su fecha (p. ej. una recepción de ayer anotada hoy): se dice cuándo se guardó
+    .map((r) => ({ ...r, guardadoDespues: Date.parse(r.orden) - Date.parse(r.ts) > 3_600_000 }))
   return (
     <Modal abierto titulo={`Tanque ${tanque.nombre}`} onCerrar={onCerrar}>
       <div className="flex flex-col gap-2" data-detalle-tanque={tanque.nombre}>
@@ -130,7 +133,8 @@ export function DetalleTanque({
         {recientes.length === 0 && <p className="text-sm text-slate-500">Sin entradas en 45 días.</p>}
         {recientes.map((r) => (
           <p key={r.id} className="text-sm text-slate-700" data-entrada-tanque={r.id}>
-            <strong className="tabular-nums text-slate-900">{r.linea}</strong> · {formatearFechaHoraCorta(r.ts)} · {r.quien}
+            <strong className="tabular-nums text-slate-900">{r.linea}</strong> · {formatearFechaHoraCorta(r.ts)}{r.quien ? ` · ${r.quien}` : ''}
+            {r.guardadoDespues ? <span className="block text-xs text-slate-500">Guardado el {formatearFechaHoraCorta(r.orden)}</span> : null}
             {r.nota ? <span className="block text-xs text-slate-500">{r.nota}</span> : null}
           </p>
         ))}

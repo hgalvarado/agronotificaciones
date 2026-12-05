@@ -28,11 +28,16 @@ export function useInyeccion(usuarioId: string) {
   const fallos = useRef(0)
   const proximo = useRef(0)
   const enCurso = useRef(false)
+  /** 193: bajada manual pedida mientras otra corría (p. ej. el enlace de una alerta): al terminar se hace UNA más. */
+  const otraVuelta = useRef(false)
 
   /** `manual` = el botón o el fin de un envío: no se frena, solo se anota para el disyuntor. */
   const bajar = useCallback(
     async (manual: boolean) => {
-      if (enCurso.current) return
+      if (enCurso.current) {
+        if (manual) otraVuelta.current = true
+        return
+      }
       const ahora = Date.now()
       if (manual) freno.current.anotar(ahora)
       else {
@@ -63,10 +68,18 @@ export function useInyeccion(usuarioId: string) {
       } finally {
         enCurso.current = false
         setCargando(false)
+        if (otraVuelta.current) {
+          otraVuelta.current = false
+          setTimeout(() => void bajarRef.current(true), 0)
+        }
       }
     },
     [supabase]
   )
+  const bajarRef = useRef(bajar)
+  useEffect(() => {
+    bajarRef.current = bajar
+  }, [bajar])
 
   // Abrir el almacén de ESTA persona, mostrar lo guardado y bajar lo nuevo
   useEffect(() => {

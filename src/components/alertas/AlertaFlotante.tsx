@@ -16,6 +16,7 @@ import { AvisoFlotante, useAvisoFlotante } from '@/components/ui/AvisoFlotante'
 import { AlinearVisor } from '@/components/motores/AlinearVisor'
 import { useAvisosCambios } from '@/lib/datos/useAvisosCambios'
 import { haceCuanto, urlDeAlerta, type DestinoAlerta } from '@/lib/alertas/destinos'
+import { autorTxt, fraseCambio, fraseDentroVisor, leerExplicacion, numTxt } from '@/lib/motores/cuadre'
 
 type AlertaUrgente = {
   id: string
@@ -23,6 +24,8 @@ type AlertaUrgente = {
   cuerpo: string
   url: string
   destino: DestinoAlerta | null
+  /** 193: la explicación única del cuadre (mismos números que el aviso al autor y la ventana) */
+  datos?: unknown
   creada_at: string
   estado_usuario: 'nueva' | 'leida' | 'atendida'
 }
@@ -108,8 +111,8 @@ export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; 
       <Modal abierto={!minimizada && !alinear} titulo="Revisar urgente" onCerrar={() => setMinimizada(true)}>
         <div className="flex flex-col gap-3" data-alerta-flotante={actual.id}>
           <div className="rounded-xl bg-red-50 p-3 ring-1 ring-inset ring-red-600/20" role="alert">
-            <p className="text-base font-semibold text-red-900">{actual.titulo.replace(/^Revisar urgente:\s*/i, '')}</p>
-            <p className="mt-1 text-sm text-red-900">{actual.cuerpo}</p>
+            <p className="text-base font-semibold text-red-900">{tituloAlerta(actual.titulo)}</p>
+            <ExplicacionAlerta datos={actual.datos} cuerpo={actual.cuerpo} />
             <p className="mt-1 text-xs text-red-800">
               {haceCuanto(actual.creada_at)}
               {alertas.length > 1 ? ` · 1 de ${alertas.length}` : ''}
@@ -169,5 +172,32 @@ export function AlertaFlotante({ puedeVer, puedeAlinear }: { puedeVer: boolean; 
       )}
       <AvisoFlotante aviso={aviso} />
     </>
+  )
+}
+
+/** «Revisar urgente: descuadre en X» (alertas viejas) → «Descuadre en X»: sin el prefijo y con mayúscula. */
+export function tituloAlerta(t: string): string {
+  const x = t.replace(/^Revisar urgente:\s*/i, '')
+  return x.charAt(0).toLocaleUpperCase('es') + x.slice(1)
+}
+
+/** Cifra titular (cuánto cambió el tanque) y el detalle, de `alertas.datos`; si la alerta es vieja, su texto. */
+function ExplicacionAlerta({ datos, cuerpo }: { datos: unknown; cuerpo: string }) {
+  const e = leerExplicacion(datos)
+  if (!e) return <p className="mt-1 text-sm text-red-900">{cuerpo}</p>
+  const sinCuadrar = Math.abs(e.ajuste) < 0.005 && e.diferencia !== undefined && Math.abs(e.diferencia) > 0.005
+  return (
+    <div className="mt-1 flex flex-col gap-1 text-sm text-red-900" data-alerta-explicacion>
+      <p className="text-base font-bold" data-alerta-cambio={e.cambio}>
+        {sinCuadrar
+          ? `Tiene ${numTxt(e.saldo_despues)} gal y el visor dice ${numTxt(e.visor ?? 0)} (${(e.diferencia ?? 0) < 0 ? 'faltan' : 'sobran'} ${numTxt(Math.abs(e.diferencia ?? 0))}).`
+          : `El tanque ${fraseCambio(e)}.`}
+      </p>
+      {fraseDentroVisor(e, false) && <p>{fraseDentroVisor(e, false)}</p>}
+      <p>
+        {e.verbo ?? 'Operación'} de {autorTxt(e.autor)}
+        {e.recibido ? ` · ${numTxt(Math.abs(e.recibido))} gal` : ''}
+      </p>
+    </div>
   )
 }

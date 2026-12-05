@@ -137,6 +137,10 @@ export type AjusteTanque = {
   origen: 'MANUAL' | 'AUTO' | 'REGISTRO' | 'CAMBIO_TANQUE' | 'OTRO'
   quien: string | null
   registrado_por: string | null
+  /** 193: persona cuya operación hizo que el sistema ajustara (solo ajustes automáticos) */
+  por?: string | null
+  /** 193: tipo de esa operación (diesel_recibir, motor_registro_diario, …) */
+  por_tipo?: string | null
 }
 
 export type MantenimientoMotor = {
@@ -478,9 +482,18 @@ export function textoAjuste(a: Pick<AjusteTanque, 'origen' | 'cantidad'>): strin
   }
 }
 
-/** Nombre de quien hizo el ajuste: la persona o «Sistema». */
-export function quienAjuste(a: Pick<AjusteTanque, 'quien'>): string {
-  return a.quien?.trim() || 'Sistema'
+const NOMBRE_OPERACION: Record<string, string> = {
+  diesel_recibir: 'recepción', motor_registro_diario: 'registro', diesel_devolver: 'devolución', anulacion: 'anulación',
+  motor_asignar: 'cambio de tanque', motor_mantenimiento: 'mantenimiento', motor_retiro: 'retiro',
+}
+
+/** Quién hizo el ajuste: la persona; «Sistema (por recepción de X)» si lo originó la operación de alguien; «Sistema» solo si no hay autor. */
+export function quienAjuste(a: Pick<AjusteTanque, 'quien'> & Partial<Pick<AjusteTanque, 'por' | 'por_tipo'>>): string {
+  const q = a.quien?.trim()
+  if (q) return q
+  const por = a.por?.trim()
+  if (por) return `Sistema (por ${NOMBRE_OPERACION[a.por_tipo ?? ''] ?? 'registro'} de ${por})`
+  return 'Sistema'
 }
 
 /** Nombre de quien registró (los nombres bajan una sola vez en `personas`). */

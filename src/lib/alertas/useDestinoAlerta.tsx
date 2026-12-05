@@ -128,6 +128,8 @@ export function AvisoDestinoPerdido({ alerta, onListado }: { alerta: EstadoDesti
  * Aplica el enlace profundo UNA vez cuando ya hay datos: elige la estación y la pestaña, y avisa (`alListo`) para que
  * `useResaltarDestino` busque el elemento. Si la estación del enlace no es de la persona: «Ese registro ya no existe».
  * `pestanaPorDefecto`: qué pestaña abrir cuando el enlace trae registro/fecha/tanque/motor pero no pestana.
+ * `refrescar` (193): baja de nuevo los datos del módulo UNA vez por enlace (la alerta dice que algo cambió en la base: sin
+ * esto el supervisor veía el saldo viejo hasta tocar «Actualizar»).
  * Las funciones que se pasan deben ser estables (setters de useState o useCallback).
  */
 export function useAplicarDestino(o: {
@@ -139,9 +141,17 @@ export function useAplicarDestino(o: {
   setEstacionId: (id: string) => void
   setPestana: (p: string) => void
   alListo: () => void
+  refrescar?: () => void
 }) {
-  const { alerta, hayEstado, estaciones, pestanasValidas, pestanaPorDefecto, setEstacionId, setPestana, alListo } = o
+  const { alerta, hayEstado, estaciones, pestanasValidas, pestanaPorDefecto, setEstacionId, setPestana, alListo, refrescar } = o
   const { activo, terminar, destino, clave: claveEnlace, descartar } = alerta
+  const refrescado = useRef<string | null>(null)
+  // bucle-ok: una sola bajada por enlace (refrescado guarda la clave del enlace ya refrescado)
+  useEffect(() => {
+    if (!activo || !refrescar || refrescado.current === claveEnlace) return
+    refrescado.current = claveEnlace
+    refrescar()
+  }, [activo, claveEnlace, refrescar])
   const aplicada = useRef<string | null>(null)
   const hayEstacion = Boolean(destino.estacion && estaciones.some((e) => e.id === destino.estacion))
   const validas = pestanasValidas.join('|')

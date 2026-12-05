@@ -100,7 +100,13 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
     },
     [elegirEstacion, elegirZona, estacionesIny]
   )
-  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones: estacionesFert, pestanasValidas: clavesVisibles, pestanaPorDefecto: pestanaPorDefectoIny, setEstacionId: irAEstacion, setPestana: ponerPestana, alListo })
+  const { actualizar: actualizarIny } = iny
+  const { sincronizarAhora } = campo
+  const refrescarDestino = useCallback(() => {
+    actualizarIny()
+    void sincronizarAhora()
+  }, [actualizarIny, sincronizarAhora])
+  useAplicarDestino({ alerta, hayEstado: Boolean(estado), estaciones: estacionesFert, pestanasValidas: clavesVisibles, pestanaPorDefecto: pestanaPorDefectoIny, setEstacionId: irAEstacion, setPestana: ponerPestana, alListo, refrescar: refrescarDestino })
   useResaltarDestino(alerta, { listo: preparado, ids: [alerta.destino.registro, alerta.destino.fecha] })
 
   // Saldo por estación: si el teléfono tiene la estación en Fertirriego, con lo pendiente de enviar; si no, el del servidor

@@ -6,7 +6,7 @@ select set_config('fx.estaciones', 'AC', true);
 -- noex: recepción de 100 con fecha anterior al visor → no suma, ajuste −100 → aviso «sigue en 80», 100 ya en el visor
 create temp table r1 as select pg_temp.fx_enviar('diesel_recibir', pg_temp.fx_recepcion((select hoy - 2 from fx), 100)) as r;
 select pg_temp.fx_ok((select r->'observaciones' from r1) @> jsonb_build_array('CUADRE_AJUSTADO|' || (select nombre from mot_tanques where id = (select tanque from fx))
-                       || '|0.00|80.00|80.00|' || to_char((select hoy - 1 from fx), 'DD/MM') || '|100.00'), '1: noex recibe el aviso (cambio 0, 100 ya en el visor)', (select r::text from r1));
+                       || '|0.00|80.00|80.00|' || to_char((select hoy - 1 from fx), 'DD/MM/YYYY') || '|100.00'), '1: noex recibe el aviso (cambio 0, 100 ya en el visor)', (select r::text from r1));
 -- exento: mismo caso en su estación C → sin aviso
 select pg_temp.fx_como('exento');
 create temp table r2 as select pg_temp.fx_enviar('diesel_recibir', pg_temp.fx_recepcion((select hoy - 2 from fx), 100, '{}'::jsonb, 'C')) as r;
