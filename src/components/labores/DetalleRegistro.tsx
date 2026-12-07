@@ -14,9 +14,11 @@ import { anularRegistro, eliminarCompleto, mensajeError } from '@/lib/labores/la
 type Paso = 'ver' | 'anular' | 'eliminar'
 const num = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',')
 
-export function DetalleRegistro({ registro: r, laborNombre, onCerrar, onCorregir, onHecho }: {
+export function DetalleRegistro({ registro: r, laborNombre, esAdmin, onCerrar, onCorregir, onHecho }: {
   registro: RegistroLabor
   laborNombre: string
+  /** El administrador puede eliminar por completo sin escribir motivo (la base lo decide igual). */
+  esAdmin?: boolean
   onCerrar: () => void
   onCorregir: () => void
   onHecho: (mensaje: string) => void
@@ -26,7 +28,7 @@ export function DetalleRegistro({ registro: r, laborNombre, onCerrar, onCorregir
   const [trabajando, setTrabajando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const letras = motivo.trim().length
-  const ok = letras >= 10
+  const ok = letras >= 10 || (paso === 'eliminar' && Boolean(esAdmin))
 
   async function ejecutar() {
     if (!ok || trabajando) return
@@ -65,7 +67,7 @@ export function DetalleRegistro({ registro: r, laborNombre, onCerrar, onCorregir
             <Alerta tono={paso === 'eliminar' ? 'rojo' : 'ambar'}>
               {paso === 'anular' ? 'El registro dejará de contar, pero queda guardado como anulado.' : 'Se borra del todo y NO se puede deshacer. Queda una copia de auditoría en AGL.'}
             </Alerta>
-            <Campo etiqueta="Motivo" requerido ayuda={`Mínimo 10 letras (${letras}/10)`} ayudaVisible>
+            <Campo etiqueta="Motivo" requerido ayuda={paso === 'eliminar' && esAdmin ? 'Como administrador puedes dejarlo vacío.' : `Mínimo 10 letras (${letras}/10)`} ayudaVisible>
               <Entrada value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} data-motivo />
             </Campo>
             <div className="flex justify-end gap-2">

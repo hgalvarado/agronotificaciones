@@ -55,14 +55,14 @@ export function CronogramaLote({ lote, estado, hoy, puede, onCambio }: {
       </ul>
 
       {viendo && (
-        <DetalleRegistro registro={viendo} laborNombre={estado.catalogo.find((l) => l.id === viendo.labor_id)?.nombre ?? viendo.labor_id}
+        <DetalleRegistro registro={viendo} laborNombre={estado.catalogo.find((l) => l.id === viendo.labor_id)?.nombre ?? viendo.labor_id} esAdmin={estado.permisos?.es_admin}
           onCerrar={() => setViendo(null)}
           onCorregir={() => { setRegistrando({ laborId: viendo.labor_id, corrigiendo: viendo }); setViendo(null) }}
           onHecho={(m) => { setViendo(null); onCambio(m) }} />
       )}
 
       {registrando && (
-        <FormRegistro lote={lote} estado={estado} hoy={hoy} laborInicial={registrando.laborId} corrigiendo={registrando.corrigiendo}
+        <FormRegistro lote={lote} estado={estado} hoy={hoy} laborInicial={registrando.laborId} corrigiendo={registrando.corrigiendo} esAdmin={estado.permisos?.es_admin}
           onCerrar={() => setRegistrando(null)}
           onGuardado={(m) => { setRegistrando(null); onCambio(m) }} />
       )}

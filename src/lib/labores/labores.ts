@@ -13,7 +13,7 @@ export interface EstadoLabores {
   lotes: LoteTurno[]
   registros: RegistroLabor[]
   /** sql/200: permisos globales de la persona (los botones se ocultan si no tiene ninguno). */
-  permisos?: { anular?: boolean; corregir?: boolean; eliminar_completo?: boolean }
+  permisos?: { anular?: boolean; corregir?: boolean; eliminar_completo?: boolean; es_admin?: boolean }
 }
 
 export const MSG_SIN_SENAL = 'Necesitas señal para esta pantalla.'

@@ -14,13 +14,14 @@ import { corregirRegistro, guardarRegistro, mensajeError, type EstadoLabores } f
 
 const COLOR = { verde: 'text-brand-800', ambar: 'text-amber-700', rojo: 'text-red-700' } as const
 
-export function FormRegistro({ lote, estado, hoy, laborInicial, corrigiendo, onCerrar, onGuardado }: {
+export function FormRegistro({ lote, estado, hoy, laborInicial, corrigiendo, esAdmin, onCerrar, onGuardado }: {
   lote: LoteTurno
   estado: EstadoLabores
   hoy: string
   laborInicial: string | null
   /** Registro a corregir (mismo formulario lleno + motivo). */
   corrigiendo?: RegistroLabor | null
+  esAdmin?: boolean
   onCerrar: () => void
   onGuardado: (mensaje: string) => void
 }) {
@@ -45,7 +46,8 @@ export function FormRegistro({ lote, estado, hoy, laborInicial, corrigiendo, onC
   const q = p !== null && a !== null ? qpm(p, a) : null
   const plan = labor?.jornal_mz ?? 0
   const sem = semaforo(q, plan)
-  const listo = Boolean(laborId && fecha && fecha <= hoy && p !== null && a !== null && a > 0)
+  const motivoOk = !corrigiendo || esAdmin || motivo.trim().length >= 10
+  const listo = Boolean(laborId && fecha && fecha <= hoy && p !== null && a !== null && a > 0 && motivoOk)
 
   async function guardar() {
     if (!listo || guardando || p === null || a === null) return
