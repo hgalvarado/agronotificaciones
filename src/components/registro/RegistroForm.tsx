@@ -386,6 +386,17 @@ export function RegistroForm({
         : `El horómetro dio ${horasMaquina} h, así que esta labor no puede llevar más de ${horasDisponibles} h.`
     }
 
+    // Emplasticado: la etapa y el proveedor de plástico son obligatorios (sql/208 también lo exige en la base).
+    if (pideEtapa && !etapa) return 'Elige la etapa del plan (1, 2 o 3).'
+    if (pidePlastico) {
+      for (const [loteId, lineas] of Object.entries(seleccion)) {
+        if (lineas.some((l) => !l.plastico)) {
+          const lote = lotes.find((l) => l.lote_temporada_id === loteId)
+          return `En ${lote?.nomenclatura ?? 'un lote'} falta el proveedor de plástico.`
+        }
+      }
+    }
+
     // Si un lote se partió en varias líneas es porque cada una lleva su
     // proveedor; sin área, la repartición no significa nada.
     for (const [loteId, lineas] of Object.entries(seleccion)) {
@@ -669,12 +680,9 @@ export function RegistroForm({
         </Campo>
 
         {pideEtapa && (
-          <Campo
-            etiqueta="Etapa del plan"
-            ayuda="Déjalo así y el avance se imputa a la etapa en que el lote está planificado."
-          >
+          <Campo etiqueta="Etapa del plan" requerido ayuda="Un lote puede hacerse en dos etapas: elige la de hoy.">
             <Selector value={etapa} onChange={(e) => setEtapa(e.target.value)}>
-              <option value="">Según el plan</option>
+              <option value="">Elige la etapa</option>
               {ETAPAS.map((e) => (
                 <option key={e} value={e}>
                   Etapa {e}
@@ -857,7 +865,7 @@ export function RegistroForm({
                                 onChange={(e) => cambiarLinea(id, i, { plastico: e.target.value })}
                                 className="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm focus:border-brand-600 focus:outline-none"
                               >
-                                <option value="">Sin proveedor</option>
+                                <option value="">Elige el plástico</option>
                                 {plasticos.map((p) => (
                                   <option key={p.id} value={p.id}>
                                     {p.nombre}
