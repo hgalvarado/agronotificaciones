@@ -291,6 +291,14 @@ select pg_temp.ok((select (r->>'desactivadas')::int >= 3 from r1), 'reemplazar: 
 select pg_temp.ok((select activo from lab_catalogo where id = 'L199-DES') and (select not activo from lab_catalogo where id = 'L199-AMA'), 'DES sigue activa, AMA inactiva');
 select pg_temp.ok((select count(*) = 1 from lab_registros where id = '199a0000-0000-4000-8000-0000000000aa'), 'los registros no se pierden al desactivar');
 
+-- DDT negativo: labores ANTES del trasplante (-7 = 7 días antes)
+select pg_temp.como((select agl from k));
+create temp table pn as select fn_lab_publicar_catalogo(jsonb_build_object('reemplazar', false, 'labores', jsonb_build_array(
+    jsonb_build_object('codigo', 'L199-PRE', 'nombre', 'Preparacion', 'ddt', -7, 'jornal_mz', 2),
+    jsonb_build_object('codigo', 'L199-FAR', 'nombre', 'Muy lejos', 'ddt', -500, 'jornal_mz', 1)))) as r;
+select pg_temp.ok((select (r->>'publicadas')::int = 1 and jsonb_array_length(r->'omitidos') = 1 from pn), 'DDT -7 se publica; -500 se rechaza');
+select pg_temp.ok((select ddt = -7 from lab_catalogo where id = 'L199-PRE'), 'el DDT negativo se guarda tal cual');
+
 -- _lab_k = _k de AGL
 select pg_temp.ok((select _lab_k(' Melón-Piel  de_Sapo ') = 'melonpieldesapo' and _lab_k('Ciclo 1') = _lab_k('ciclo-1') and _lab_k('Niño') = 'nino'), '_lab_k: sin tildes, mayúsculas, espacios ni guiones');
 

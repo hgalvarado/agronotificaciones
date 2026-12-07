@@ -63,7 +63,7 @@ update public.pantallas
 create table if not exists public.lab_catalogo (
     id             text primary key,                         -- código de la labor (AGL)
     nombre         text not null,
-    ddt            integer not null check (ddt between 0 and 400),
+    ddt            integer not null,                          -- DDT negativo = antes del trasplante (ej. -7)
     jornal_mz      numeric(12,4) not null default 0 check (jornal_mz >= 0),
     ciclos         text[] not null default '{}',
     variedades     text[] not null default '{}',
@@ -94,6 +94,9 @@ create table if not exists public.lab_registros (
 create index if not exists idx_lab_reg_turno_fecha on public.lab_registros (turno_ciclo_id, fecha);
 create index if not exists idx_lab_reg_lote on public.lab_registros (turno_ciclo_id, lote, labor_id, fecha);
 
+-- DDT de -400 a 400 (negativo = antes del trasplante). Reemplaza el límite 0..400 de la primera versión.
+alter table public.lab_catalogo drop constraint if exists lab_catalogo_ddt_check;
+alter table public.lab_catalogo add constraint lab_catalogo_ddt_check check (ddt between -400 and 400);
 alter table public.lab_catalogo  enable row level security;
 alter table public.lab_registros enable row level security;
 revoke all on public.lab_catalogo, public.lab_registros from anon, authenticated;
@@ -201,8 +204,8 @@ begin
                 v_inv := v_inv || jsonb_build_object('dato', x, 'error', 'Falta código o nombre.');
                 continue;
             end if;
-            if not (coalesce(x ->> 'ddt', '') ~ '^[0-9]+$') or (x ->> 'ddt')::integer > 400 then
-                v_inv := v_inv || jsonb_build_object('dato', v_cod, 'error', 'DDT inválido (0 a 400).');
+            if not (coalesce(x ->> 'ddt', '') ~ '^-?[0-9]+$') or abs((x ->> 'ddt')::integer) > 400 then
+                v_inv := v_inv || jsonb_build_object('dato', v_cod, 'error', 'DDT inválido (-400 a 400).');
                 continue;
             end if;
             v_ddt := (x ->> 'ddt')::integer;
