@@ -3,7 +3,7 @@
 --
 --   Pedido del usuario (2026-12-07): las notificaciones son excesivas. La alerta de aplicación pendiente (197) se abría el MISMO
 --   día del plan (atraso 0). Ahora solo se abre cuando el atraso llega al mínimo configurable
---   `alertas_config.aplicacion_atraso_min_dias` (por defecto 2: lo que no se aplicó hace 2 días o más). Para cambiarlo:
+--   `alertas_config.aplicacion_atraso_min_dias` (por defecto 3: lo que no se aplicó hace 3 días o más). Para cambiarlo:
 --       update public.alertas_config set aplicacion_atraso_min_dias = N where id;
 --   Las alertas abiertas que no llegan al mínimo se resuelven solas en la siguiente revisión (ya no están «pendientes»).
 --
@@ -13,7 +13,7 @@
 \set ON_ERROR_STOP 1
 set client_min_messages = warning;
 
-alter table public.alertas_config add column if not exists aplicacion_atraso_min_dias integer not null default 2
+alter table public.alertas_config add column if not exists aplicacion_atraso_min_dias integer not null default 3
     check (aplicacion_atraso_min_dias between 0 and 30);
 
 create or replace function pg_temp.parchar(p_fn text, p_viejo text, p_nuevo text, p_marca text)
