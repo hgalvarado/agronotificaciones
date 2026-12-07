@@ -173,6 +173,13 @@ export type MantenimientoMotor = {
   horas_antes: number | null
 }
 
+/** sql/204: un mantenimiento del historial del motor (también los anulados). */
+export type MantenimientoHist = MantenimientoMotor & {
+  registrado_por: string | null
+  anulado_at: string | null
+  motivo_anulacion: string | null
+}
+
 export type AsignacionMotor = {
   id: string
   equipo_id: string
@@ -257,6 +264,8 @@ export type EstadoMotores = {
   registros: RegistroMotor[]
   recepciones: RecepcionMotor[]
   mantenimientos: MantenimientoMotor[]
+  /** sql/204 (opcional: sin la 204 o con datos viejos no viene): todos los mantenimientos, para el historial de cada motor. */
+  mantenimientos_hist?: MantenimientoHist[]
   asignaciones: AsignacionMotor[]
   /** sql/155 (opcional: sin la 155 o con datos viejos no viene). */
   devoluciones?: DevolucionMotor[]
@@ -393,6 +402,7 @@ export function normalizarEstado(e: EstadoMotores): EstadoMotores {
     ),
     recepciones: (e.recepciones ?? []).map((r) => conNulos(r, ['tanque_id', 'chofer_id', 'vehiculo_id', 'comentario', 'registrado_por', 'anulado_at', 'motivo_anulacion', 'motor_equipo_id'])),
     mantenimientos: e.mantenimientos ?? [],
+    mantenimientos_hist: (e.mantenimientos_hist ?? []).map((m) => conNulos(m, ['estacion_id', 'horometro', 'nota', 'horas_antes', 'registrado_por', 'anulado_at', 'motivo_anulacion'])),
     asignaciones: (e.asignaciones ?? []).map((a) =>
       conNulos(a, ['estacion_origen', 'estacion_destino', 'tanque_id', 'motivo_codigo', 'destino_saldo', 'destino_devolucion', 'saldo_gal', 'anulado_at'])
     ),

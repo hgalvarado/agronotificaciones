@@ -8,7 +8,7 @@
  * Los ajustes del tanque contra el visor NO son eventos: se ven como avisos vigentes (`avisosAjusteVisibles`).
  */
 
-import type { AsignacionMotor, AvisoAjuste, DevolucionMotor, EstadoMotores, RecepcionMotor, RegistroMotor } from './estado'
+import type { AsignacionMotor, AvisoAjuste, DevolucionMotor, EstadoMotores, MantenimientoHist, MantenimientoMotor, RecepcionMotor, RegistroMotor } from './estado'
 
 /** Día en Honduras (UTC-6), como `diaLocal` de estado.ts (aquí sin importar valores para poder probarlo con node --test). */
 function diaLocal(iso: string): string {
@@ -16,15 +16,16 @@ function diaLocal(iso: string): string {
   return Number.isFinite(t) ? new Date(t - 6 * 3600_000).toISOString().slice(0, 10) : iso.slice(0, 10)
 }
 
-export type TipoEvento = 'registro' | 'recepcion' | 'devolucion' | 'movimiento'
+export type TipoEvento = 'registro' | 'recepcion' | 'devolucion' | 'movimiento' | 'mantenimiento'
 
 export type EventoBase =
   | { tipo: 'registro'; clave: string; dia: string; ts: string; motorId: string | null; tanqueId: string | null; anulado: boolean; galones: number; ref: RegistroMotor }
   | { tipo: 'recepcion'; clave: string; dia: string; ts: string; motorId: string | null; tanqueId: string | null; anulado: boolean; galones: number; ref: RecepcionMotor }
   | { tipo: 'devolucion'; clave: string; dia: string; ts: string; motorId: string | null; tanqueId: string | null; anulado: boolean; galones: number; ref: DevolucionMotor }
+  | { tipo: 'mantenimiento'; clave: string; dia: string; ts: string; motorId: string | null; tanqueId: string | null; anulado: boolean; galones: number; ref: MantenimientoHist }
   | { tipo: 'movimiento'; clave: string; dia: string; ts: string; motorId: string | null; tanqueId: string | null; anulado: boolean; galones: number; ref: AsignacionMotor }
 
-type Fuente = Pick<EstadoMotores, 'registros' | 'recepciones' | 'devoluciones' | 'asignaciones'>
+type Fuente = Pick<EstadoMotores, 'registros' | 'recepciones' | 'devoluciones' | 'asignaciones'> & { mantenimientos?: MantenimientoMotor[]; mantenimientos_hist?: MantenimientoHist[]; motores?: { equipo_id: string; estacion_id: string | null }[] }
 
 /** Todos los eventos de una estación, del más reciente al más viejo (día del hecho, luego hora del hecho). */
 export function eventosEstacion(estado: Fuente, estacionId: string): EventoBase[] {
@@ -40,6 +41,13 @@ export function eventosEstacion(estado: Fuente, estacionId: string): EventoBase[
   for (const x of estado.devoluciones ?? []) {
     if (x.estacion_id !== estacionId) continue
     lista.push({ tipo: 'devolucion', clave: `v${x.id}`, dia: diaLocal(x.fecha_hora), ts: x.fecha_hora, motorId: x.motor_equipo_id ?? null, tanqueId: x.tanque_id, anulado: Boolean(x.anulado_at), galones: -x.galones, ref: x })
+  }
+  // sql/204: todos los mantenimientos del motor. Sin la 204 (datos viejos) solo llega el último: se muestra ese.
+  const mants: MantenimientoHist[] = estado.mantenimientos_hist ?? (estado.mantenimientos ?? []).map((m) => ({ ...m, registrado_por: null, anulado_at: null, motivo_anulacion: null }))
+  const aqui = new Set((estado.motores ?? []).filter((m) => m.estacion_id === estacionId).map((m) => m.equipo_id))
+  for (const m of mants) {
+    if (m.estacion_id !== estacionId && !(m.estacion_id === null && aqui.has(m.equipo_id))) continue
+    lista.push({ tipo: 'mantenimiento', clave: `t${m.id}`, dia: diaLocal(m.fecha_hora), ts: m.fecha_hora, motorId: m.equipo_id, tanqueId: null, anulado: Boolean(m.anulado_at), galones: 0, ref: m })
   }
   for (const a of estado.asignaciones) {
     if (a.estacion_origen !== estacionId && a.estacion_destino !== estacionId) continue
