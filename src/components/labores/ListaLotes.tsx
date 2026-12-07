@@ -56,7 +56,7 @@ export function ListaLotes({ lotes, resumenes, llave, onElegir }: {
                   <span className="text-lg font-semibold text-slate-900">{l.nombre ?? l.lote}</span>
                   <span className="text-sm text-slate-600">{l.area_mz ?? '—'} mz</span>
                 </span>
-                <span className="text-sm text-slate-600">{[l.lote !== l.nombre ? l.lote : null, l.turno, l.variedad, l.zona].filter(Boolean).join(' · ')}</span>
+                <span className="text-sm text-slate-600">{[l.nombre ? null : l.lote, l.turno ? `Turno ${l.turno}` : null, l.variedad ? `Variedad ${l.variedad}` : null, l.zona].filter(Boolean).join(' · ')}</span>
                 <span className="flex flex-wrap gap-1.5">
                   {r && r.atrasadas > 0 && <Insignia tono="rojo">{r.atrasadas} atrasada{r.atrasadas === 1 ? '' : 's'}</Insignia>}
                   {r && r.hoy > 0 && <Insignia tono="ambar">{r.hoy} para hoy</Insignia>}

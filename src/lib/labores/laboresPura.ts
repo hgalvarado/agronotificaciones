@@ -68,6 +68,10 @@ export function semanaIso(iso: string): number {
 
 const redondear = (n: number, d = 2) => Math.round(n * 10 ** d) / 10 ** d
 
+/** «día 10 desde la siembra», «7 días antes de la siembra», «el día de la siembra»: sin la sigla DDT para quien no la usa. */
+export const textoDdt = (ddt: number): string =>
+  ddt === 0 ? 'el día de la siembra' : ddt > 0 ? `día ${ddt} desde la siembra` : `${-ddt} día${ddt === -1 ? '' : 's'} antes de la siembra`
+
 export const qpm = (personas: number, area: number): number | null => (area > 0 ? redondear(personas / area) : null)
 
 export function semaforo(real: number | null, plan: number): Semaforo {
@@ -192,7 +196,7 @@ export function resumenGlobal(lotes: LoteTurno[], catalogo: Labor[], registros: 
           debidas += f.areaPlan; z.debidas += f.areaPlan
           const h = Math.min(f.hechas, f.areaPlan); hechasDebidas += h; z.hechas += h
         }
-        if (f.fecha && f.estado !== 'completa') sem(f.fecha).necesarios += f.qpmPlan * f.pendientes
+        if (f.fecha) sem(f.fecha).necesarios += f.qpmPlan * f.areaPlan   // lo que pide el plan esa semana (también en semanas pasadas)
       }
       if (f.hechas > 0) {
         personasT += f.personas; hechasT += f.hechas; jornalPlanPonderado += f.qpmPlan * f.hechas

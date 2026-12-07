@@ -7,7 +7,7 @@
 
 import { useMemo, useState } from 'react'
 import { Boton, Insignia, type Tono } from '@/components/ui/Primitivos'
-import { ordenPrioridad, planDeLote, type EstadoLabor, type FilaPlan, type LoteTurno, type RegistroLabor } from '@/lib/labores/laboresPura'
+import { ordenPrioridad, planDeLote, textoDdt, type EstadoLabor, type FilaPlan, type LoteTurno, type RegistroLabor } from '@/lib/labores/laboresPura'
 import type { EstadoLabores } from '@/lib/labores/labores'
 import { FormRegistro } from './FormRegistro'
 import { DetalleRegistro } from './DetalleRegistro'
@@ -86,7 +86,7 @@ function Tarjeta({ f, puedeRegistrar, onTocar, onDia }: { f: FilaPlan; puedeRegi
           <span className="min-w-0">
             <span className="block text-lg font-semibold leading-tight text-slate-900">{f.labor.nombre}</span>
             <span className="text-sm text-slate-600">
-              {f.fueraDePlan ? 'Fuera de plan' : `${f.dia ?? ''} ${corta(f.fecha)} · DDT ${f.labor.ddt}`}
+              {f.fueraDePlan ? (f.diasTrabajados.length ? `Hecha el ${corta(f.diasTrabajados[f.diasTrabajados.length - 1].fecha)}` : 'Registrada') : `${f.dia ?? ''} ${corta(f.fecha)} · ${textoDdt(f.labor.ddt)}`}
             </span>
           </span>
           <span className="flex flex-col items-end gap-1">
@@ -97,11 +97,11 @@ function Tarjeta({ f, puedeRegistrar, onTocar, onDia }: { f: FilaPlan; puedeRegi
           <span className={`block h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
         </span>
         <span className="flex flex-wrap justify-between gap-x-3 text-sm text-slate-700">
-          <span>{f.fueraDePlan ? `${num(f.hechas)} mz hechas` : `${num(f.hechas)} de ${num(f.areaPlan)} mz`}</span>
-          {!f.fueraDePlan && f.estado !== 'completa' && <span>Faltan {num(f.qpmPlan * f.pendientes)} jornales</span>}
+          <span>{f.fueraDePlan ? `${num(f.hechas)} mz hechas` : `${num(f.hechas)} de ${num(f.areaPlan)} mz${f.hechas > f.areaPlan + 0.005 ? ' (pasó del área)' : ''}`}</span>
+          {!f.fueraDePlan && f.estado !== 'completa' && <span>Faltan {num(f.qpmPlan * f.pendientes)} personas-día</span>}
           {f.qpmReal !== null && (
             <span className={f.semaforo === 'rojo' ? 'font-semibold text-red-700' : f.semaforo === 'ambar' ? 'font-semibold text-amber-700' : 'font-semibold text-brand-800'}>
-              QPM {num(f.qpmReal)} (plan {num(f.qpmPlan)})
+              {num(f.qpmReal)} personas por mz (plan {num(f.qpmPlan)})
             </span>
           )}
         </span>

@@ -104,3 +104,14 @@ test('resumen: cumplimiento, atrasadas, QPM, zonas y semanas', () => {
   assert.equal(lunesDe('2026-12-06'), '2026-11-30')
   assert.equal(r.semanas.reduce((s, x) => s + x.usados, 0), 120)
 })
+
+import { textoDdt } from '../../src/lib/labores/laboresPura.ts'
+test('semanas pasadas muestran lo que pedía el plan; DDT en palabras', () => {
+  const r = resumenGlobal([LOTE], [L('A', 3, 0.8)], [R('1', 'A', '2026-12-04', 8, 10)], '2026-12-20')
+  const s = r.semanas.find((x) => x.desde === '2026-11-30')
+  assert.equal(s.necesarios, 8)
+  assert.equal(s.usados, 8)
+  assert.equal(textoDdt(-7), '7 días antes de la siembra')
+  assert.equal(textoDdt(0), 'el día de la siembra')
+  assert.equal(textoDdt(10), 'día 10 desde la siembra')
+})

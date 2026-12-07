@@ -68,7 +68,7 @@ const FICHAS: FichaConPantalla[] = [
     // sql/199: pantalla propia, alcance por zona
     pantalla: 'labores_culturales',
     nombre: 'Labores culturales',
-    descripcion: 'Qué toca hacer en cada lote y registrar lo hecho: personas, manzanas y QPM.',
+    descripcion: 'Qué toca hacer en cada lote y anotar lo hecho.',
     ruta: '/labores-culturales',
     icono: 'tractor',
     tambien: ['registrar', 'anular', 'corregir', 'eliminar_completo'],

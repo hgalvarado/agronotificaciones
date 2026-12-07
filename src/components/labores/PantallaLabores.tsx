@@ -22,7 +22,7 @@ export interface PuedeLabores { ver: boolean; registrar: boolean; anular: boolea
 export function PantallaLabores({ puede, usuarioId }: { puede: PuedeLabores; usuarioId: string }) {
   const [estado, setEstado] = useState<EstadoLabores | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [clave, setClave] = useMemoria<string>('labores:lote', '')
+  const [clave, setClave] = useState('')   // siempre se abre en la lista de lotes (no en el último lote visto)
   const [vista, setVista] = useMemoria<'lotes' | 'resumen'>('labores:vista', 'lotes')
   const { aviso, mostrar } = useAvisoFlotante()
 
@@ -65,8 +65,8 @@ export function PantallaLabores({ puede, usuarioId }: { puede: PuedeLabores; usu
   return (
     <div className="campo-legible flex flex-col gap-3" data-labores>
       {lote
-        ? <Boton type="button" variante="secundario" className="self-start" onClick={() => setClave('')} data-volver-lotes>← Todos los lotes</Boton>
-        : <BotonLink href="/campo" variante="secundario" tamano="md" className="self-start">← Regresar a Campo</BotonLink>}
+        ? <Boton type="button" variante="secundario" className="self-start" onClick={() => setClave('')} data-volver-lotes>← Atrás</Boton>
+        : <BotonLink href="/campo" variante="secundario" tamano="md" className="self-start">← Atrás</BotonLink>}
       <EncabezadoModulo titulo="Labores culturales" icono="tractor" subtitulo={lote ? `${lote.nombre ?? lote.lote} · ${lote.turno ?? ''}` : 'Qué toca hacer en cada lote'} />
 
       {error && (

@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react'
 import { Alerta, Boton, Campo, Entrada } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
-import { fraseQpm, numeroDe, planDeLote, qpm, semaforo, sumarDiasIso, type LoteTurno, type RegistroLabor } from '@/lib/labores/laboresPura'
+import { fraseQpm, textoDdt, numeroDe, planDeLote, qpm, semaforo, sumarDiasIso, type LoteTurno, type RegistroLabor } from '@/lib/labores/laboresPura'
 import { corregirRegistro, guardarRegistro, mensajeError, type EstadoLabores } from '@/lib/labores/labores'
 
 const COLOR = { verde: 'text-brand-800', ambar: 'text-amber-700', rojo: 'text-red-700' } as const
@@ -39,9 +39,12 @@ export function FormRegistro({ lote, estado, hoy, laborInicial, corrigiendo, esA
   const fila = filas.find((f) => f.labor.id === laborId) ?? null
   const labor = estado.catalogo.find((l) => l.id === laborId) ?? null
   const opciones = useMemo(() => estado.catalogo.filter((l) => l.activo !== false)
-    .map((l) => ({ id: l.id, titulo: l.nombre, subtitulo: `DDT ${l.ddt}`, grupo: filas.some((f) => f.labor.id === l.id && !f.fueraDePlan) ? 'En el plan del lote' : 'Otras labores' }))
+    .map((l) => ({ id: l.id, titulo: l.nombre, subtitulo: textoDdt(l.ddt), grupo: filas.some((f) => f.labor.id === l.id && !f.fueraDePlan) ? 'En el plan del lote' : 'Otras labores' }))
     .sort((a, b) => a.grupo.localeCompare(b.grupo) || a.titulo.localeCompare(b.titulo)), [estado.catalogo, filas])
 
+  // Al corregir, lo que ya tenía ese mismo registro no cuenta como «hecho» para saber cuánto falta
+  const propio = corrigiendo && corrigiendo.labor_id === laborId ? Number(corrigiendo.area_mz) : 0
+  const pendientesReales = fila && !fila.fueraDePlan ? fila.pendientes + propio : 0
   const p = numeroDe(personas), a = numeroDe(area)
   const q = p !== null && a !== null ? qpm(p, a) : null
   const plan = labor?.jornal_mz ?? 0
@@ -102,20 +105,26 @@ export function FormRegistro({ lote, estado, hoy, laborInicial, corrigiendo, esA
           </Campo>
         </div>
 
-        {a !== null && fila && !fila.fueraDePlan && a > fila.pendientes + 0.005 && (
-          <Alerta tono="ambar" data-mas-de-lo-que-falta>Es más de lo que falta ({String(fila.pendientes).replace('.', ',')} mz). Revisa el número.</Alerta>
+        {a !== null && fila && !fila.fueraDePlan && a > pendientesReales + 0.005 && (
+          <Alerta tono="ambar" data-mas-de-lo-que-falta>Pasaste del área del lote ({String(lote.area_mz ?? '').replace('.', ',')} mz). ¿Está bien?</Alerta>
         )}
 
         {q !== null && labor && (
           <p className={`rounded-xl bg-slate-50 px-3 py-2 text-base font-semibold ${sem ? COLOR[sem] : 'text-slate-800'}`} data-qpm>
-            QPM {String(q).replace('.', ',')} · plan {String(plan).replace('.', ',')}{sem ? ` · ${fraseQpm(q, plan)}` : ''}
+            {String(q).replace('.', ',')} personas por mz · plan {String(plan).replace('.', ',')}{sem ? ` · ${fraseQpm(q, plan)}` : ''}
           </p>
         )}
 
         {corrigiendo && (
-          <Campo etiqueta="Motivo del cambio" ayuda="Escribe por qué corriges (mínimo 10 letras). El administrador puede dejarlo vacío." ayudaVisible>
+          <Campo etiqueta="Motivo del cambio" ayuda={esAdmin ? 'Como administrador puedes dejarlo vacío.' : 'Cuenta por qué corriges (mínimo 10 letras).'} ayudaVisible>
             <Entrada value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} data-motivo-corregir />
           </Campo>
+        )}
+
+        {!listo && !guardando && (
+          <p className="text-sm text-slate-600" data-falta>
+            Falta: {[!laborId && 'la labor', p === null && 'personas', (a === null || a <= 0) && 'manzanas', !motivoOk && 'el motivo'].filter(Boolean).join(', ') || 'revisar la fecha'}.
+          </p>
         )}
 
         <Campo etiqueta="Nota (si quieres)">

@@ -73,12 +73,12 @@ export function ResumenLabores({ estado }: { estado: EstadoLabores }) {
         <Tarjeta titulo="Al día" valor={r.cumplimiento === null ? '—' : `${num(r.cumplimiento, 0)} %`} tono={r.cumplimiento === null ? 'neutro' : nivel(r.cumplimiento)}
           pie="de lo que ya tocaba hacer" />
         <Tarjeta titulo="Atrasadas" valor={String(r.atrasadas)} tono={r.atrasadas > 0 ? 'rojo' : 'verde'} pie={`${r.hoy} para hoy · ${r.enCurso} en curso`} />
-        <Tarjeta titulo="QPM real" valor={num(r.qpmReal, 2)} tono={r.semaforoQpm ?? 'neutro'}
+        <Tarjeta titulo="Personas por mz" valor={num(r.qpmReal, 2)} tono={r.semaforoQpm ?? 'neutro'}
           pie={r.qpmPlan ? `plan ${num(r.qpmPlan, 2)} · ${fraseQpm(r.qpmReal, r.qpmPlan)}` : 'sin registros aún'} />
         <Tarjeta titulo="Lotes" valor={String(r.lotes)} pie={zona || 'todas tus zonas'} tono="neutro" />
       </div>
 
-      <Bloque titulo="Cómo va cada zona" ayuda="Barra = lo hecho de lo que ya tocaba.">
+      {r.porZona.length > 1 && <Bloque titulo="Cómo va cada zona" ayuda="Barra = lo hecho de lo que ya tocaba.">
         <ul className="flex flex-col gap-3" data-grafica="zonas">
           {r.porZona.map((z) => (
             <li key={z.zona} className="flex flex-col gap-1">
@@ -95,15 +95,15 @@ export function ResumenLabores({ estado }: { estado: EstadoLabores }) {
             </li>
           ))}
         </ul>
-      </Bloque>
+      </Bloque>}
 
-      <Bloque titulo="Gente por semana" ayuda="Gris = jornales que hacen falta. Verde = jornales que ya se usaron.">
+      <Bloque titulo="Gente por semana" ayuda="Gris = gente que pide el plan. Verde = gente que ya trabajó (personas-día).">
         <ul className="flex flex-col gap-2" data-grafica="semanas">
-          {semanas.map((s) => (
+          {semanas.filter((s) => s.necesarios > 0 || s.usados > 0 || s.desde === lunesDe(estado.hoy)).map((s) => (
             <li key={s.desde} className={`flex flex-col gap-1 ${s.desde === lunesDe(estado.hoy) ? 'rounded-xl bg-slate-50 p-1.5' : ''}`}>
               <div className="flex justify-between text-sm text-slate-700">
                 <span>{s.desde === lunesDe(estado.hoy) ? 'Esta semana' : `Semana del ${corta(s.desde)}`}</span>
-                <span>{num(s.necesarios, 0)} necesarios · {num(s.usados, 0)} usados</span>
+                <span>{num(s.necesarios, 0)} plan · {num(s.usados, 0)} trabajaron</span>
               </div>
               <div className="flex flex-col gap-1" aria-hidden>
                 <div className="h-2.5 rounded-full bg-slate-400" style={{ width: `${(s.necesarios / maxSem) * 100}%`, minWidth: s.necesarios > 0 ? 4 : 0 }} />
@@ -114,7 +114,7 @@ export function ResumenLabores({ estado }: { estado: EstadoLabores }) {
         </ul>
       </Bloque>
 
-      <Bloque titulo="Dónde se gasta más gente de la prevista" ayuda="QPM real contra el del plan. Menos es mejor.">
+      <Bloque titulo="Dónde se gasta más gente de la prevista" ayuda="Personas por mz contra el plan (QPM). Menos es mejor.">
         {r.porLabor.length === 0 ? <p className="text-slate-600">Todavía no hay labores registradas.</p> : (
           <ul className="flex flex-col gap-3" data-grafica="qpm">
             {r.porLabor.slice(0, 6).map((l) => {
