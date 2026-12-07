@@ -9,15 +9,17 @@ import { useMemo, useState } from 'react'
 import { Alerta, Boton, Campo, Entrada } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
-import { fraseQpm, textoDdt, numeroDe, planDeLote, qpm, semaforo, sumarDiasIso, type LoteTurno, type RegistroLabor } from '@/lib/labores/laboresPura'
-import { corregirRegistro, guardarRegistro, mensajeError, type EstadoLabores } from '@/lib/labores/labores'
+import { fraseQpm, parteParaRegistrar, textoDdt, numeroDe, planDeLote, qpm, semaforo, sumarDiasIso, type LoteTurno, type RegistroLabor } from '@/lib/labores/laboresPura'
+import { corregirRegistro, guardarRegistro, huboFalloDeRed, mensajeError, type EstadoLabores } from '@/lib/labores/labores'
+import { encolar } from '@/lib/labores/cola'
 
 const COLOR = { verde: 'text-brand-800', ambar: 'text-amber-700', rojo: 'text-red-700' } as const
 
-export function FormRegistro({ lote, estado, hoy, laborInicial, corrigiendo, esAdmin, onCerrar, onGuardado }: {
+export function FormRegistro({ lote, estado, hoy, usuarioId, laborInicial, corrigiendo, esAdmin, onCerrar, onGuardado }: {
   lote: LoteTurno
   estado: EstadoLabores
   hoy: string
+  usuarioId: string
   laborInicial: string | null
   /** Registro a corregir (mismo formulario lleno + motivo). */
   corrigiendo?: RegistroLabor | null
@@ -61,10 +63,20 @@ export function FormRegistro({ lote, estado, hoy, laborInicial, corrigiendo, esA
         onGuardado(c.ya_existia ? 'Ya estaba corregido.' : 'Corregido.')
         return
       }
-      const r = await guardarRegistro({ id, turno_ciclo_id: lote.turno_ciclo_id, lote: lote.lote, labor_id: laborId, fecha, personas: p, area_mz: a, nota: nota.trim() || undefined })
-      onGuardado(r.ya_existia ? 'Ya estaba guardado.' : 'Guardado.')
+      // El lote puede juntar varias partes (UT y variedades): se anota en la parte a la que le toca esa labor
+      const parte = parteParaRegistrar(lote, laborId, estado.catalogo)
+      const datos = { id, ciclo: parte.ciclo ?? lote.ciclo ?? '', variedad: parte.variedad ?? null, lote: parte.lote, labor_id: laborId, fecha, personas: p, area_mz: a, nota: nota.trim() || undefined }
+      try {
+        const r = await guardarRegistro(datos)
+        onGuardado(r.ya_existia ? 'Ya estaba guardado.' : 'Guardado.')
+      } catch (e) {
+        // Sin señal: queda en el teléfono (con su UUID: reenviar no duplica) y se envía solo al volver la señal
+        if (!huboFalloDeRed(e)) throw e
+        if (!encolar(usuarioId, datos)) throw new Error('No hay espacio en el teléfono para guardar sin señal. Libera espacio o espera tener señal.')
+        onGuardado('Guardado en el teléfono. Se envía cuando haya señal.')
+      }
     } catch (e) {
-      setError(mensajeError(e)); setGuardando(false)
+      setError(corrigiendo && huboFalloDeRed(e) ? 'Necesitas señal para corregir un registro.' : mensajeError(e)); setGuardando(false)
     }
   }
 
@@ -76,7 +88,7 @@ export function FormRegistro({ lote, estado, hoy, laborInicial, corrigiendo, esA
       </div>}>
       <div className="flex flex-col gap-3" data-form-labor>
         {error && <Alerta tono="rojo">{error}</Alerta>}
-        <p className="text-base font-semibold text-slate-900">{lote.nombre ?? lote.lote} · {lote.area_mz ?? '—'} mz</p>
+        <p className="text-base font-semibold text-slate-900">{lote.nombre ?? lote.lote} · {lote.area_mz ?? '—'} mz{lote.nombre && lote.nombre !== lote.lote ? <span className="font-normal text-slate-600"> · {lote.lote}</span> : null}</p>
 
         <Campo etiqueta="Labor" requerido>
           <SelectorBuscable valor={laborId} onCambiar={setLaborId} opciones={opciones} permitirVacio={false}
