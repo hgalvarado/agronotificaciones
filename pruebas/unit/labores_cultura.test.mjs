@@ -115,3 +115,63 @@ test('semanas pasadas muestran lo que pedía el plan; DDT en palabras', () => {
   assert.equal(textoDdt(0), 'el día de la siembra')
   assert.equal(textoDdt(10), 'día 10 desde la siembra')
 })
+
+import { agruparLotes, validarSiembras, parteParaRegistrar } from '../../src/lib/labores/laboresPura.ts'
+import { procesarCola, agregarPorId } from '../../src/lib/labores/colaPura.ts'
+
+const P = (tc, variedad, area, siembra) => ({ turno_ciclo_id: tc, turno: 'T-' + tc, lote: '1002-030', nombre: 'Espino-1', variedad, zona: 'Zona-1', area_mz: area, fecha_siembra: siembra, ciclo: 'Ciclo 1', puede_registrar: true })
+const PARTES = [P('a', 'Valentina', 8.86, '2026-12-02'), P('b', 'Valentina', 10.61, '2026-12-03'), P('c', 'Palo Verde', 9.63, '2026-12-03')]
+
+test('sin sublotes: un lote por lote+ciclo con el área sumada y sin turno', () => {
+  const g = agruparLotes(PARTES, false)
+  assert.equal(g.length, 1)
+  assert.equal(g[0].area_mz, 29.1)
+  assert.equal(g[0].fecha_siembra, '2026-12-02')
+  assert.equal(g[0].variedad, 'Valentina, Palo Verde')
+  assert.equal(agruparLotes(PARTES, true).length, 3)
+})
+
+test('lote agrupado: la labor suma solo las partes a las que aplica y se completa con lo de cualquier parte', () => {
+  const cat = [L('H', 0, 1), L('PV', 5, 1, { variedades: ['Palo Verde'] })]
+  const g = agruparLotes(PARTES, false)[0]
+  const p = planDeLote(g, cat, [R2('1', 'a', 'H', '2026-12-03', 10, 15), R2('2', 'c', 'H', '2026-12-04', 14, 14.1)], '2026-12-10')
+  const h = p.find((f) => f.labor.id === 'H')
+  assert.equal(h.areaPlan, 29.1)
+  assert.equal(h.hechas, 29.1)
+  assert.equal(h.estado, 'completa')
+  const pv = p.find((f) => f.labor.id === 'PV')
+  assert.equal(pv.areaPlan, 9.63)
+  assert.equal(pv.fecha, '2026-12-08')
+  assert.equal(parteParaRegistrar(g, 'PV', cat).turno_ciclo_id, 'c')
+  assert.equal(parteParaRegistrar(g, 'H', cat).turno_ciclo_id, 'a')
+})
+const R2 = (id, tc, labor_id, fecha, personas, area_mz) => ({ id, turno_ciclo_id: tc, lote: '1002-030', labor_id, fecha, personas, area_mz })
+
+test('siembra fuera de la temporada (error de digitación) no marca nada como atrasado', () => {
+  const malo = { ...LOTE, lote: '1003-090', fecha_siembra: '2026-01-05' }
+  const [v] = validarSiembras([malo], '2026-08-01', '2027-07-31')
+  assert.equal(v.fecha_siembra, null)
+  assert.equal(v.siembra_dudosa, '2026-01-05')
+  const filas = planDeLote(v, CAT, [], '2026-12-07')
+  assert.equal(filas.filter((f) => f.estado === 'atrasada').length, 0)
+  const [ok] = validarSiembras([{ ...LOTE, fecha_siembra: '2027-01-05' }], '2026-08-01', '2027-07-31')
+  assert.equal(ok.fecha_siembra, '2027-01-05')
+  assert.equal(validarSiembras([malo], null, null)[0].fecha_siembra, '2026-01-05')
+  // una siembra futura (29/12) deja las labores como próximas, no atrasadas
+  const fut = planDeLote({ ...LOTE, fecha_siembra: '2026-12-29' }, CAT, [], '2026-12-07')
+  assert.equal(fut.filter((f) => f.estado === 'atrasada').length, 0)
+})
+
+test('cola sin señal: reenviar no duplica, se detiene sin señal y rechaza lo definitivo', async () => {
+  const d = (id) => ({ id, turno_ciclo_id: 't', lote: 'l', labor_id: 'x', fecha: '2026-12-07', personas: 1, area_mz: 1 })
+  const lista = [{ id: 'a', datos: d('a'), creado_en: '' }, { id: 'b', datos: d('b'), creado_en: '' }, { id: 'c', datos: d('c'), creado_en: '' }]
+  assert.equal(agregarPorId(lista, lista[0]).length, 3)
+  const quitados = [], rech = []
+  const n = await procesarCola(lista, {
+    enviar: async (x) => { if (x.id === 'b') throw Object.assign(new Error('No tienes permiso'), { codigo: '42501' }); if (x.id === 'c') throw Object.assign(new Error('x'), { red: true }) },
+    quitar: (id) => quitados.push(id), rechazar: (r) => rech.push(r),
+  })
+  assert.equal(n, 2)
+  assert.deepEqual(quitados, ['a', 'b'])
+  assert.equal(rech[0].mensaje, 'No tienes permiso')
+})

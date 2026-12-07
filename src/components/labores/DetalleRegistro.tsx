@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { Alerta, Boton, Campo, Entrada } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
 import type { RegistroLabor } from '@/lib/labores/laboresPura'
-import { anularRegistro, eliminarCompleto, mensajeError } from '@/lib/labores/labores'
+import { anularRegistro, eliminarCompleto, huboFalloDeRed, mensajeError } from '@/lib/labores/labores'
 
 type Paso = 'ver' | 'anular' | 'eliminar'
 const num = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',')
@@ -28,7 +28,7 @@ export function DetalleRegistro({ registro: r, laborNombre, esAdmin, onCerrar, o
   const [trabajando, setTrabajando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const letras = motivo.trim().length
-  const ok = letras >= 10 || (paso === 'eliminar' && Boolean(esAdmin))
+  const ok = letras >= 10 || (paso !== 'ver' && Boolean(esAdmin))
 
   async function ejecutar() {
     if (!ok || trabajando) return
@@ -37,7 +37,7 @@ export function DetalleRegistro({ registro: r, laborNombre, esAdmin, onCerrar, o
       if (paso === 'anular') { await anularRegistro(r.id, motivo.trim()); onHecho('Anulado.') }
       else { await eliminarCompleto(r.id, motivo.trim()); onHecho('Eliminado por completo.') }
     } catch (e) {
-      setError(mensajeError(e)); setTrabajando(false)
+      setError(huboFalloDeRed(e) ? 'Necesitas señal para esto.' : mensajeError(e)); setTrabajando(false)
     }
   }
 
@@ -51,9 +51,11 @@ export function DetalleRegistro({ registro: r, laborNombre, esAdmin, onCerrar, o
           {r.nota && <p className="text-sm text-slate-600">{r.nota}</p>}
           {r.creado_por_nombre && <p className="text-sm text-slate-600">Registró: {r.creado_por_nombre}</p>}
           {r.corregido && <p className="text-sm font-semibold text-amber-700">Corregido</p>}
+          {r.pendiente && <p className="text-sm font-semibold text-sky-700" data-pendiente>Guardado en el teléfono: se envía cuando haya señal.</p>}
         </div>
 
-        {paso === 'ver' && (
+        {paso === 'ver' && r.pendiente && <p className="text-center text-slate-600">Cuando se envíe podrás corregirlo o anularlo.</p>}
+        {paso === 'ver' && !r.pendiente && (
           <div className="flex flex-col gap-2">
             {r.puede_corregir && <Boton type="button" tamano="lg" onClick={onCorregir} data-corregir>Corregir</Boton>}
             {r.puede_anular && <Boton type="button" tamano="lg" variante="secundario" onClick={() => setPaso('anular')} data-anular>Anular</Boton>}
@@ -67,7 +69,7 @@ export function DetalleRegistro({ registro: r, laborNombre, esAdmin, onCerrar, o
             <Alerta tono={paso === 'eliminar' ? 'rojo' : 'ambar'}>
               {paso === 'anular' ? 'El registro dejará de contar, pero queda guardado como anulado.' : 'Se borra del todo y NO se puede deshacer. Queda una copia de auditoría en AGL.'}
             </Alerta>
-            <Campo etiqueta="Motivo" requerido ayuda={paso === 'eliminar' && esAdmin ? 'Como administrador puedes dejarlo vacío.' : `Mínimo 10 letras (${letras}/10)`} ayudaVisible>
+            <Campo etiqueta="Motivo" requerido ayuda={esAdmin ? 'Como administrador puedes dejarlo vacío.' : `Mínimo 10 letras (${letras}/10)`} ayudaVisible>
               <Entrada value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} data-motivo />
             </Campo>
             <div className="flex justify-end gap-2">

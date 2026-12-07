@@ -6,7 +6,7 @@
  */
 
 import { useMemo, useState } from 'react'
-import { Boton, Insignia, type Tono } from '@/components/ui/Primitivos'
+import { Alerta, Boton, Insignia, type Tono } from '@/components/ui/Primitivos'
 import { ordenPrioridad, planDeLote, textoDdt, type EstadoLabor, type FilaPlan, type LoteTurno, type RegistroLabor } from '@/lib/labores/laboresPura'
 import type { EstadoLabores } from '@/lib/labores/labores'
 import { FormRegistro } from './FormRegistro'
@@ -24,10 +24,11 @@ const ESTADO: Record<EstadoLabor, { texto: string; tono: Tono }> = {
 const corta = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '—')
 const num = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',')
 
-export function CronogramaLote({ lote, estado, hoy, puede, onCambio }: {
+export function CronogramaLote({ lote, estado, hoy, usuarioId, puede, onCambio }: {
   lote: LoteTurno
   estado: EstadoLabores
   hoy: string
+  usuarioId: string
   puede: PuedeLabores
   onCambio: (mensaje: string) => void
 }) {
@@ -41,9 +42,15 @@ export function CronogramaLote({ lote, estado, hoy, puede, onCambio }: {
       <div className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 text-center">
         <Dato t="Área" v={`${lote.area_mz ?? '—'} mz`} />
         <Dato t="Siembra" v={corta(lote.fecha_siembra)} />
-        <Dato t="Variedad" v={lote.variedad ?? '—'} />
+        <Dato t={lote.partes && lote.partes.length > 1 ? `Variedades (${lote.partes.length} partes)` : 'Variedad'} v={lote.variedad ?? '—'} />
       </div>
 
+      {lote.siembra_dudosa && (
+        <Alerta tono="ambar"><span data-siembra-dudosa>Falta la fecha de siembra correcta: el turno dice {lote.siembra_dudosa.slice(8, 10)}/{lote.siembra_dudosa.slice(5, 7)}/{lote.siembra_dudosa.slice(0, 4)}, que está fuera de la temporada. Pide corregirla en AGL (turnos); mientras tanto no se marcan labores atrasadas.</span></Alerta>
+      )}
+      {!lote.siembra_dudosa && !lote.fecha_siembra && (
+        <Alerta tono="ambar"><span data-sin-siembra>Este lote todavía no tiene fecha de siembra: las fechas de las labores se calculan cuando la tenga.</span></Alerta>
+      )}
       {puedeRegistrar && (
         <Boton type="button" tamano="lg" onClick={() => setRegistrando({ laborId: null })} data-otra-labor>Hice otra labor</Boton>
       )}
@@ -62,7 +69,7 @@ export function CronogramaLote({ lote, estado, hoy, puede, onCambio }: {
       )}
 
       {registrando && (
-        <FormRegistro lote={lote} estado={estado} hoy={hoy} laborInicial={registrando.laborId} corrigiendo={registrando.corrigiendo} esAdmin={estado.permisos?.es_admin}
+        <FormRegistro lote={lote} estado={estado} hoy={hoy} usuarioId={usuarioId} laborInicial={registrando.laborId} corrigiendo={registrando.corrigiendo} esAdmin={estado.permisos?.es_admin}
           onCerrar={() => setRegistrando(null)}
           onGuardado={(m) => { setRegistrando(null); onCambio(m) }} />
       )}
@@ -111,7 +118,7 @@ function Tarjeta({ f, puedeRegistrar, onTocar, onDia }: { f: FilaPlan; puedeRegi
           {f.diasTrabajados.map((d) => (
             <button key={d.registro.id} type="button" onClick={() => onDia(d.registro)} data-dia-registro={d.registro.id}
               className="min-h-11 rounded-lg bg-slate-100 px-3 text-sm text-slate-800 active:bg-slate-200">
-              {corta(d.fecha)} · {num(d.personas)} pers · {num(d.area)} mz{d.registro.corregido ? ' · corregido' : ''}
+              {corta(d.fecha)} · {num(d.personas)} pers · {num(d.area)} mz{d.registro.corregido ? ' · corregido' : ''}{d.registro.pendiente ? ' · sin enviar' : ''}
             </button>
           ))}
         </span>

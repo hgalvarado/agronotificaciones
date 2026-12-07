@@ -14,6 +14,9 @@ export interface EstadoLabores {
   registros: RegistroLabor[]
   /** sql/200: permisos globales de la persona (los botones se ocultan si no tiene ninguno). */
   permisos?: { anular?: boolean; corregir?: boolean; eliminar_completo?: boolean; es_admin?: boolean }
+  /** sql/201: ventana de la temporada; una siembra fuera de ella es un error de digitación del turno. */
+  temporada_inicio?: string | null
+  temporada_fin?: string | null
 }
 
 export const MSG_SIN_SENAL = 'Necesitas señal para esta pantalla.'
@@ -25,10 +28,26 @@ export function mensajeError(e: unknown): string {
   return m
 }
 
+/** Error de una llamada: `red` = no llegó a la base (sin señal), se puede reintentar; `codigo` = el de Postgres si lo hay. */
+export type ErrorLabores = Error & { red: boolean; codigo?: string }
+
+const esRed = (m: string) => !m || /failed to fetch|network|load failed|fetch/i.test(m)
+
+export const huboFalloDeRed = (e: unknown): boolean => Boolean(e && typeof e === 'object' && (e as { red?: boolean }).red)
+
 async function rpc<T>(nombre: string, args?: Record<string, unknown>): Promise<T> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error(MSG_SIN_SENAL)
-  const { data, error } = await createClient().rpc(nombre, args ?? {})
-  if (error) throw new Error(mensajeError(error))
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw Object.assign(new Error(MSG_SIN_SENAL), { red: true })
+  let res
+  try {
+    res = await createClient().rpc(nombre, args ?? {})
+  } catch (e) {
+    throw Object.assign(new Error(MSG_SIN_SENAL), { red: esRed(e instanceof Error ? e.message : ''), codigo: undefined })
+  }
+  const { data, error } = res
+  if (error) {
+    const crudo = (error as { message?: string }).message ?? ''
+    throw Object.assign(new Error(mensajeError(error)), { red: esRed(crudo), codigo: (error as { code?: string }).code })
+  }
   return data as T
 }
 
@@ -45,7 +64,7 @@ export async function leerEstado(): Promise<EstadoLabores> {
   }
 }
 
-export const guardarRegistro = (p: { id: string; turno_ciclo_id: string; lote: string; labor_id: string; fecha: string; personas: number; area_mz: number; nota?: string }) =>
+export const guardarRegistro = (p: NuevoRegistro) =>
   rpc<{ ya_existia?: boolean }>('fn_lab_guardar', { p })
 
 export const corregirRegistro = (p: { id: string; nuevo_id: string; fecha: string; personas: number; area_mz: number; labor_id?: string; nota?: string; motivo?: string }) =>
@@ -54,6 +73,8 @@ export const corregirRegistro = (p: { id: string; nuevo_id: string; fecha: strin
 export const eliminarCompleto = (id: string, motivo: string) => rpc<{ id: string }>('fn_lab_eliminar_completo', { p: { id, motivo } })
 
 export const anularRegistro = (id: string, motivo: string) => rpc<{ id: string }>('fn_lab_anular', { p: { id, motivo } })
+
+export type NuevoRegistro = { id: string; turno_ciclo_id: string; lote: string; labor_id: string; fecha: string; personas: number; area_mz: number; nota?: string }
 
 // ---- carga inmediata: lo último bueno queda en el teléfono (por persona) y se muestra al abrir mientras se actualiza ----
 const clavaCache = (u: string) => `labores:estado:${u}`

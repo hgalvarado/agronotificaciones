@@ -10,10 +10,16 @@ export interface Labor { id: string; nombre: string; ddt: number; jornal_mz: num
 export interface LoteTurno {
   turno_ciclo_id: string; turno?: string; lote: string; nombre?: string | null; variedad?: string | null; zona?: string | null
   area_mz: number | null; fecha_siembra: string | null; ciclo?: string | null; puede_registrar?: boolean
+  /** Lote agrupado (sublotes apagados): las partes (una por turno/variedad) que lo forman. Sin esto = una sola parte. */
+  partes?: LoteTurno[]
+  /** Fecha de siembra del turno descartada por caer fuera de la temporada (error de digitación): se muestra para corregirla. */
+  siembra_dudosa?: string | null
 }
 export interface RegistroLabor { id: string; turno_ciclo_id: string; lote: string; labor_id: string; fecha: string; personas: number; area_mz: number; fuera_plan?: boolean; nota?: string | null; creado_por_nombre?: string | null
   /** sql/200: lo que ESTA persona puede hacer con el registro (la base lo calcula con la matriz de permisos). */
-  puede_anular?: boolean; puede_corregir?: boolean; puede_eliminar?: boolean; corregido?: boolean }
+  puede_anular?: boolean; puede_corregir?: boolean; puede_eliminar?: boolean; corregido?: boolean
+  /** Guardado en el teléfono, aún sin enviar (sin señal). */
+  pendiente?: boolean }
 export type EstadoLabor = 'completa' | 'hoy' | 'atrasada' | 'en_curso' | 'proxima'
 export type Semaforo = 'verde' | 'ambar' | 'rojo' | null
 
@@ -89,16 +95,73 @@ export function fraseQpm(real: number | null, plan: number): string {
 
 const TOL = 0.005
 
+/** Fechas de siembra que caen fuera de la temporada (p. ej. 2026-01-05 en la 2026-27) son errores de digitación: no se usan. */
+export function validarSiembras(lotes: LoteTurno[], inicio?: string | null, fin?: string | null): LoteTurno[] {
+  if (!inicio && !fin) return lotes
+  return lotes.map((l) => {
+    const f = l.fecha_siembra
+    if (!f || ((!inicio || f >= inicio) && (!fin || f <= fin))) return l
+    return { ...l, fecha_siembra: null, siembra_dudosa: f }
+  })
+}
+
+/**
+ * Lotes para la pantalla. Con sublotes: cada parte (turno/variedad) por separado. Sin sublotes (lo normal): UN lote por
+ * lote+ciclo, con el área de todas sus partes sumada. El turno es del riego: aquí no cuenta.
+ */
+export function agruparLotes(lotes: LoteTurno[], conSublotes: boolean): LoteTurno[] {
+  if (conSublotes) return lotes
+  const grupos = new Map<string, LoteTurno[]>()
+  for (const l of lotes) {
+    const k = `${l.lote}|${l.ciclo ?? ''}`
+    grupos.set(k, [...(grupos.get(k) ?? []), l])
+  }
+  return [...grupos.values()].map((partes) => {
+    if (partes.length === 1) return { ...partes[0], partes }
+    const primera = partes[0]
+    const variedades = [...new Set(partes.map((p) => p.variedad).filter(Boolean) as string[])]
+    const fechas = partes.map((p) => p.fecha_siembra).filter(Boolean) as string[]
+    const dudosa = partes.map((p) => p.siembra_dudosa).filter(Boolean) as string[]
+    return {
+      ...primera, partes, variedad: variedades.join(', ') || null,
+      area_mz: redondear(partes.reduce((s, p) => s + Number(p.area_mz ?? 0), 0), 4),
+      fecha_siembra: fechas.sort()[0] ?? null,
+      siembra_dudosa: fechas.length === 0 && dudosa.length ? dudosa.sort()[0] : null,
+      puede_registrar: partes.some((p) => p.puede_registrar !== false),
+    }
+  })
+}
+
+const partesDe = (l: LoteTurno): LoteTurno[] => (l.partes && l.partes.length ? l.partes : [l])
+
+/** Parte del lote a la que se anota lo hecho de una labor: la primera a la que le toca (por fecha), si no la primera. */
+export function parteParaRegistrar(lote: LoteTurno, laborId: string, catalogo: Labor[]): LoteTurno {
+  const partes = partesDe(lote)
+  const labor = catalogo.find((l) => l.id === laborId)
+  const tocan = labor ? partes.filter((p) => aplica(labor, p)) : []
+  return (tocan.sort((a, b) => (a.fecha_siembra ?? '9999').localeCompare(b.fecha_siembra ?? '9999'))[0]) ?? partes.find((p) => p.puede_registrar !== false) ?? partes[0]
+}
+
 /** Cronograma del lote: una fila por labor del catálogo que le toca, más lo registrado que no estaba en su plan. */
 export function planDeLote(lote: LoteTurno, catalogo: Labor[], registros: RegistroLabor[], hoy: string): FilaPlan[] {
-  const area = lote.area_mz ?? 0
-  const propios = registros.filter((r) => r.turno_ciclo_id === lote.turno_ciclo_id && r.lote === lote.lote)
+  const partes = partesDe(lote)
+  const ids = new Set(partes.map((p) => p.turno_ciclo_id))
+  const propios = registros.filter((r) => ids.has(r.turno_ciclo_id) && r.lote === lote.lote)
   const porLabor = new Map<string, RegistroLabor[]>()
   for (const r of propios) porLabor.set(r.labor_id, [...(porLabor.get(r.labor_id) ?? []), r])
 
+  /** Qué parte del lote le toca a la labor: su área y su fecha (la más temprana). Sin partes que apliquen = no está en el plan. */
+  const alcance = (labor: Labor) => {
+    const tocan = partes.filter((p) => aplica(labor, p))
+    const fechas = tocan.filter((p) => p.fecha_siembra).map((p) => sumarDiasIso(p.fecha_siembra as string, labor.ddt)).sort()
+    return { aplica: tocan.length > 0, area: redondear(tocan.reduce((s, p) => s + Number(p.area_mz ?? 0), 0), 4), fecha: fechas[0] ?? null }
+  }
+
   const armar = (labor: Labor, enPlan: boolean): FilaPlan => {
-    const rs = (porLabor.get(labor.id) ?? []).slice().sort((a, b) => a.fecha.localeCompare(b.fecha))
-    const fecha = lote.fecha_siembra ? sumarDiasIso(lote.fecha_siembra, labor.ddt) : null
+    const a = enPlan ? alcance(labor) : { area: 0, fecha: null as string | null }
+    const area = a.area
+    const rs = (porLabor.get(labor.id) ?? []).slice().sort((x, y) => x.fecha.localeCompare(y.fecha))
+    const fecha = a.fecha
     const hechas = redondear(rs.reduce((s, r) => s + Number(r.area_mz), 0))
     const personas = rs.reduce((s, r) => s + Number(r.personas), 0)
     const completa = enPlan ? area > 0 && hechas >= area - TOL : hechas > 0
@@ -119,9 +182,9 @@ export function planDeLote(lote: LoteTurno, catalogo: Labor[], registros: Regist
     }
   }
 
-  const enPlan = catalogo.filter((l) => aplica(l, lote)).map((l) => armar(l, true))
-  const ids = new Set(enPlan.map((f) => f.labor.id))
-  const extra = [...porLabor.keys()].filter((id) => !ids.has(id))
+  const enPlan = catalogo.filter((l) => alcance(l).aplica).map((l) => armar(l, true))
+  const enIds = new Set(enPlan.map((f) => f.labor.id))
+  const extra = [...porLabor.keys()].filter((id) => !enIds.has(id))
     .map((id) => catalogo.find((l) => l.id === id)).filter((l): l is Labor => Boolean(l)).map((l) => armar(l, false))
   return [...enPlan.sort((a, b) => (a.fecha ?? '9999').localeCompare(b.fecha ?? '9999') || a.labor.nombre.localeCompare(b.labor.nombre)), ...extra]
 }

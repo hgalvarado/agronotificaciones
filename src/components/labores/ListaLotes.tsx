@@ -21,7 +21,7 @@ export function ListaLotes({ lotes, resumenes, llave, onElegir }: {
   const visibles = useMemo(() => {
     const t = norm(texto)
     return lotes
-      .filter((l) => (!zona || l.zona === zona) && (!t || norm(`${l.lote} ${l.nombre ?? ''} ${l.turno ?? ''}`).includes(t)))
+      .filter((l) => (!zona || l.zona === zona) && (!t || norm(`${l.lote} ${l.nombre ?? ''} ${l.variedad ?? ''} ${l.zona ?? ''}`).includes(t)))
       .sort((a, b) => {
         const ra = resumenes.get(llave(a)), rb = resumenes.get(llave(b))
         return (rb?.atrasadas ?? 0) - (ra?.atrasadas ?? 0) || (rb?.hoy ?? 0) - (ra?.hoy ?? 0) || a.lote.localeCompare(b.lote)
@@ -34,7 +34,7 @@ export function ListaLotes({ lotes, resumenes, llave, onElegir }: {
 
   return (
     <div className="flex flex-col gap-3" data-lista-lotes>
-      <Entrada type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar lote…" aria-label="Buscar lote" data-buscar-lote />
+      <Entrada type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nombre o código del lote…" aria-label="Buscar lote" data-buscar-lote />
       {zonas.length > 1 && (
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Zona">
           {['', ...zonas].map((z) => (
@@ -56,18 +56,19 @@ export function ListaLotes({ lotes, resumenes, llave, onElegir }: {
                   <span className="text-lg font-semibold text-slate-900">{l.nombre ?? l.lote}</span>
                   <span className="text-sm text-slate-600">{l.area_mz ?? '—'} mz</span>
                 </span>
-                <span className="text-sm text-slate-600">{[l.nombre ? null : l.lote, l.turno ? `Turno ${l.turno}` : null, l.variedad ? `Variedad ${l.variedad}` : null, l.zona].filter(Boolean).join(' · ')}</span>
+                <span className="text-sm text-slate-600">{[l.nombre && l.nombre !== l.lote ? l.lote : null, l.variedad, l.zona].filter(Boolean).join(' · ')}</span>
                 <span className="flex flex-wrap gap-1.5">
                   {r && r.atrasadas > 0 && <Insignia tono="rojo">{r.atrasadas} atrasada{r.atrasadas === 1 ? '' : 's'}</Insignia>}
                   {r && r.hoy > 0 && <Insignia tono="ambar">{r.hoy} para hoy</Insignia>}
                   {r && r.enCurso > 0 && <Insignia tono="azul">{r.enCurso} en curso</Insignia>}
-                  {r && r.atrasadas + r.hoy + r.enCurso === 0 && <Insignia tono="verde">Al día</Insignia>}
+                  {l.siembra_dudosa && <Insignia tono="ambar">Revisar fecha de siembra</Insignia>}
+                  {r && r.atrasadas + r.hoy + r.enCurso === 0 && !l.siembra_dudosa && <Insignia tono="verde">Al día</Insignia>}
                 </span>
               </button>
             </li>
           )
         })}
-        {visibles.length === 0 && <li className="p-3 text-center text-slate-600">Ningún lote con ese nombre.</li>}
+        {visibles.length === 0 && <li className="p-3 text-center text-slate-600">Ningún lote con ese nombre o código.</li>}
       </ul>
     </div>
   )
