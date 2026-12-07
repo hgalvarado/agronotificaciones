@@ -14,7 +14,7 @@ export interface EstadoLabores {
   registros: RegistroLabor[]
   /** sql/200: permisos globales de la persona (los botones se ocultan si no tiene ninguno). */
   permisos?: { anular?: boolean; corregir?: boolean; eliminar_completo?: boolean; es_admin?: boolean }
-  /** sql/201: ventana de la temporada; una siembra fuera de ella es un error de digitación del turno. */
+  /** sql/201: ventana de la temporada; una siembra fuera de ella es un error de digitación del plan. */
   temporada_inicio?: string | null
   temporada_fin?: string | null
 }
@@ -74,10 +74,10 @@ export const eliminarCompleto = (id: string, motivo: string) => rpc<{ id: string
 
 export const anularRegistro = (id: string, motivo: string) => rpc<{ id: string }>('fn_lab_anular', { p: { id, motivo } })
 
-export type NuevoRegistro = { id: string; turno_ciclo_id: string; lote: string; labor_id: string; fecha: string; personas: number; area_mz: number; nota?: string }
+export type NuevoRegistro = { id: string; ciclo: string; variedad?: string | null; lote: string; labor_id: string; fecha: string; personas: number; area_mz: number; nota?: string }
 
 // ---- carga inmediata: lo último bueno queda en el teléfono (por persona) y se muestra al abrir mientras se actualiza ----
-const clavaCache = (u: string) => `labores:estado:${u}`
+const clavaCache = (u: string) => `labores:estado2:${u}`
 
 export function leerCache(usuarioId: string): EstadoLabores | null {
   try {

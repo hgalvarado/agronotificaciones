@@ -63,8 +63,9 @@ export function FormRegistro({ lote, estado, hoy, usuarioId, laborInicial, corri
         onGuardado(c.ya_existia ? 'Ya estaba corregido.' : 'Corregido.')
         return
       }
-      // El lote puede juntar varias partes (turnos/variedades): se anota en la parte a la que le toca esa labor
-      const datos = { id, turno_ciclo_id: parteParaRegistrar(lote, laborId, estado.catalogo).turno_ciclo_id, lote: lote.lote, labor_id: laborId, fecha, personas: p, area_mz: a, nota: nota.trim() || undefined }
+      // El lote puede juntar varias partes (UT y variedades): se anota en la parte a la que le toca esa labor
+      const parte = parteParaRegistrar(lote, laborId, estado.catalogo)
+      const datos = { id, ciclo: parte.ciclo ?? lote.ciclo ?? '', variedad: parte.variedad ?? null, lote: parte.lote, labor_id: laborId, fecha, personas: p, area_mz: a, nota: nota.trim() || undefined }
       try {
         const r = await guardarRegistro(datos)
         onGuardado(r.ya_existia ? 'Ya estaba guardado.' : 'Guardado.')

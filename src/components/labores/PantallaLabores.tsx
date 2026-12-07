@@ -75,7 +75,7 @@ export function PantallaLabores({ puede, usuarioId }: { puede: PuedeLabores; usu
   }, [base, espera, sublotes])
 
   const hoy = estado?.hoy ?? hoyIso()
-  const llave = (l: LoteTurno) => `${l.turno_ciclo_id}|${l.lote}`
+  const llave = (l: LoteTurno) => l.clave ?? `${l.lote}|${l.ciclo ?? ''}`
   const lote = estado?.lotes.find((l) => llave(l) === clave) ?? null
 
   const resumenes = useMemo(() => {

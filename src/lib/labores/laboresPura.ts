@@ -1,5 +1,6 @@
 /**
- * Labores Culturales: lógica pura (sin React ni red). El plan NO se guarda: se calcula = catálogo × lotes del turno.
+ * Labores Culturales: lógica pura (sin React ni red). El plan NO se guarda: se calcula = catálogo × lotes del Plan de Siembra
+ * (o del Trasplante real si el lote está Terminado). Los turnos de riego no cuentan.
  *  - aplica: ¿la labor toca a este lote? (listas vacías = todas; comparación sin tildes/mayúsculas/espacios/guiones).
  *  - planDeLote: cronograma del lote (fecha = siembra + DDT, jornales necesarios, avance, estado) + lo hecho fuera de plan.
  *  - qpm / semaforo: QPM = personas ÷ mz (menor es mejor): verde ≤110 % del plan, ámbar ≤125 %, rojo más.
@@ -7,15 +8,24 @@
  */
 
 export interface Labor { id: string; nombre: string; ddt: number; jornal_mz: number; ciclos: string[]; variedades: string[]; zonas: string[]; activo?: boolean }
+/** Una parte del Plan de Siembra: UT (lote o sublote) × ciclo × variedad. Agrupada = lote para la pantalla (ver agruparLotes). */
 export interface LoteTurno {
-  turno_ciclo_id: string; turno?: string; lote: string; nombre?: string | null; variedad?: string | null; zona?: string | null
+  lote: string; nombre?: string | null; variedad?: string | null; zona?: string | null
+  /** UT del lote principal si esta UT es un sublote. */
+  lote_padre?: string | null; padre_nombre?: string | null
   area_mz: number | null; fecha_siembra: string | null; ciclo?: string | null; puede_registrar?: boolean
-  /** Lote agrupado (sublotes apagados): las partes (una por turno/variedad) que lo forman. Sin esto = una sola parte. */
+  /** De dónde sale la fecha y el área: «trasplante» = real (lote Terminado en Trasplante), «plan» = Plan de Siembra. */
+  origen?: 'plan' | 'trasplante'; terminado?: boolean
+  /** Llave de la pantalla (lote + ciclo). */
+  clave?: string
+  /** UT que junta este lote agrupado (el principal y sus sublotes). */
+  uts?: string[]
+  /** Lote agrupado: las partes (una por UT y variedad) que lo forman. Sin esto = una sola parte. */
   partes?: LoteTurno[]
-  /** Fecha de siembra del turno descartada por caer fuera de la temporada (error de digitación): se muestra para corregirla. */
+  /** Fecha de siembra descartada por caer fuera de la temporada (error de digitación del plan): se muestra para corregirla. */
   siembra_dudosa?: string | null
 }
-export interface RegistroLabor { id: string; turno_ciclo_id: string; lote: string; labor_id: string; fecha: string; personas: number; area_mz: number; fuera_plan?: boolean; nota?: string | null; creado_por_nombre?: string | null
+export interface RegistroLabor { id: string; ciclo?: string | null; variedad?: string | null; lote: string; labor_id: string; fecha: string; personas: number; area_mz: number; fuera_plan?: boolean; nota?: string | null; creado_por_nombre?: string | null
   /** sql/200: lo que ESTA persona puede hacer con el registro (la base lo calcula con la matriz de permisos). */
   puede_anular?: boolean; puede_corregir?: boolean; puede_eliminar?: boolean; corregido?: boolean
   /** Guardado en el teléfono, aún sin enviar (sin señal). */
@@ -106,28 +116,33 @@ export function validarSiembras(lotes: LoteTurno[], inicio?: string | null, fin?
 }
 
 /**
- * Lotes para la pantalla. Con sublotes: cada parte (turno/variedad) por separado. Sin sublotes (lo normal): UN lote por
- * lote+ciclo, con el área de todas sus partes sumada. El turno es del riego: aquí no cuenta.
+ * Lotes para la pantalla (por lote, nunca por turno). Con sublotes: cada UT por separado. Sin sublotes (lo normal): el lote
+ * principal junta el área de sus sublotes (UT con «Lote Padre»). En los dos casos las variedades de una UT van juntas.
  */
 export function agruparLotes(lotes: LoteTurno[], conSublotes: boolean): LoteTurno[] {
-  if (conSublotes) return lotes
   const grupos = new Map<string, LoteTurno[]>()
   for (const l of lotes) {
-    const k = `${l.lote}|${l.ciclo ?? ''}`
+    const principal = conSublotes ? l.lote : (l.lote_padre || l.lote)
+    const k = `${principal}|${l.ciclo ?? ''}`
     grupos.set(k, [...(grupos.get(k) ?? []), l])
   }
-  return [...grupos.values()].map((partes) => {
-    if (partes.length === 1) return { ...partes[0], partes }
+  return [...grupos.entries()].map(([clave, partes]) => {
+    const codigo = clave.slice(0, clave.lastIndexOf('|'))
+    const propia = partes.find((p) => p.lote === codigo)
+    const nombre = propia?.nombre ?? partes.find((p) => p.padre_nombre && (p.lote_padre || p.lote) === codigo)?.padre_nombre ?? partes[0].nombre
+    const uts = [...new Set(partes.map((p) => p.lote))]
+    const base = { clave, lote: codigo, nombre, uts, partes, origen: partes.every((p) => p.origen === 'trasplante') ? 'trasplante' as const : 'plan' as const }
     const primera = partes[0]
     const variedades = [...new Set(partes.map((p) => p.variedad).filter(Boolean) as string[])]
     const fechas = partes.map((p) => p.fecha_siembra).filter(Boolean) as string[]
     const dudosa = partes.map((p) => p.siembra_dudosa).filter(Boolean) as string[]
     return {
-      ...primera, partes, variedad: variedades.join(', ') || null,
+      ...primera, ...base, variedad: variedades.join(', ') || null,
       area_mz: redondear(partes.reduce((s, p) => s + Number(p.area_mz ?? 0), 0), 4),
       fecha_siembra: fechas.sort()[0] ?? null,
       siembra_dudosa: fechas.length === 0 && dudosa.length ? dudosa.sort()[0] : null,
       puede_registrar: partes.some((p) => p.puede_registrar !== false),
+      terminado: partes.every((p) => p.terminado),
     }
   })
 }
@@ -145,8 +160,8 @@ export function parteParaRegistrar(lote: LoteTurno, laborId: string, catalogo: L
 /** Cronograma del lote: una fila por labor del catálogo que le toca, más lo registrado que no estaba en su plan. */
 export function planDeLote(lote: LoteTurno, catalogo: Labor[], registros: RegistroLabor[], hoy: string): FilaPlan[] {
   const partes = partesDe(lote)
-  const ids = new Set(partes.map((p) => p.turno_ciclo_id))
-  const propios = registros.filter((r) => ids.has(r.turno_ciclo_id) && r.lote === lote.lote)
+  const uts = new Set(partes.map((p) => p.lote))
+  const propios = registros.filter((r) => uts.has(r.lote) && (r.ciclo ?? null) === (lote.ciclo ?? null))
   const porLabor = new Map<string, RegistroLabor[]>()
   for (const r of propios) porLabor.set(r.labor_id, [...(porLabor.get(r.labor_id) ?? []), r])
 

@@ -21,7 +21,7 @@ export function ListaLotes({ lotes, resumenes, llave, onElegir }: {
   const visibles = useMemo(() => {
     const t = norm(texto)
     return lotes
-      .filter((l) => (!zona || l.zona === zona) && (!t || norm(`${l.lote} ${l.nombre ?? ''} ${l.variedad ?? ''} ${l.zona ?? ''}`).includes(t)))
+      .filter((l) => (!zona || l.zona === zona) && (!t || norm(`${l.lote} ${(l.uts ?? []).join(' ')} ${l.nombre ?? ''} ${(l.partes ?? []).map((p) => p.nombre ?? '').join(' ')} ${l.variedad ?? ''} ${l.zona ?? ''}`).includes(t)))
       .sort((a, b) => {
         const ra = resumenes.get(llave(a)), rb = resumenes.get(llave(b))
         return (rb?.atrasadas ?? 0) - (ra?.atrasadas ?? 0) || (rb?.hoy ?? 0) - (ra?.hoy ?? 0) || a.lote.localeCompare(b.lote)
@@ -56,7 +56,7 @@ export function ListaLotes({ lotes, resumenes, llave, onElegir }: {
                   <span className="text-lg font-semibold text-slate-900">{l.nombre ?? l.lote}</span>
                   <span className="text-sm text-slate-600">{l.area_mz ?? '—'} mz</span>
                 </span>
-                <span className="text-sm text-slate-600">{[l.nombre && l.nombre !== l.lote ? l.lote : null, l.variedad, l.zona].filter(Boolean).join(' · ')}</span>
+                <span className="text-sm text-slate-600">{[l.nombre && l.nombre !== l.lote ? l.lote : null, l.variedad, l.zona, (l.uts?.length ?? 1) > 1 ? `incluye ${(l.uts?.length ?? 1) - 1} sublote${(l.uts?.length ?? 1) === 2 ? '' : 's'}` : null].filter(Boolean).join(' · ')}</span>
                 <span className="flex flex-wrap gap-1.5">
                   {r && r.atrasadas > 0 && <Insignia tono="rojo">{r.atrasadas} atrasada{r.atrasadas === 1 ? '' : 's'}</Insignia>}
                   {r && r.hoy > 0 && <Insignia tono="ambar">{r.hoy} para hoy</Insignia>}

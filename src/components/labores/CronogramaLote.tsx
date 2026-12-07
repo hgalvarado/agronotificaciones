@@ -41,12 +41,12 @@ export function CronogramaLote({ lote, estado, hoy, usuarioId, puede, onCambio }
     <div className="flex flex-col gap-3" data-cronograma>
       <div className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 text-center">
         <Dato t="Área" v={`${lote.area_mz ?? '—'} mz`} />
-        <Dato t="Siembra" v={corta(lote.fecha_siembra)} />
+        <Dato t={lote.origen === 'trasplante' ? 'Siembra real' : 'Siembra (plan)'} v={corta(lote.fecha_siembra)} />
         <Dato t={lote.partes && lote.partes.length > 1 ? `Variedades (${lote.partes.length} partes)` : 'Variedad'} v={lote.variedad ?? '—'} />
       </div>
 
       {lote.siembra_dudosa && (
-        <Alerta tono="ambar"><span data-siembra-dudosa>Falta la fecha de siembra correcta: el turno dice {lote.siembra_dudosa.slice(8, 10)}/{lote.siembra_dudosa.slice(5, 7)}/{lote.siembra_dudosa.slice(0, 4)}, que está fuera de la temporada. Pide corregirla en AGL (turnos); mientras tanto no se marcan labores atrasadas.</span></Alerta>
+        <Alerta tono="ambar"><span data-siembra-dudosa>Falta la fecha de siembra correcta: el Plan de Siembra dice {lote.siembra_dudosa.slice(8, 10)}/{lote.siembra_dudosa.slice(5, 7)}/{lote.siembra_dudosa.slice(0, 4)}, que está fuera de la temporada. Pide corregirla en el Plan de Siembra de AGL; mientras tanto no se marcan labores atrasadas.</span></Alerta>
       )}
       {!lote.siembra_dudosa && !lote.fecha_siembra && (
         <Alerta tono="ambar"><span data-sin-siembra>Este lote todavía no tiene fecha de siembra: las fechas de las labores se calculan cuando la tenga.</span></Alerta>

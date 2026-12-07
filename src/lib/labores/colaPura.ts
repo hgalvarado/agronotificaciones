@@ -5,7 +5,7 @@
  * no arregla (permiso, dato inválido): entonces pasa a «rechazados» con el mensaje; nunca se pierde en silencio.
  */
 
-export interface DatosPendiente { id: string; turno_ciclo_id: string; lote: string; labor_id: string; fecha: string; personas: number; area_mz: number; nota?: string }
+export interface DatosPendiente { id: string; ciclo: string; variedad?: string | null; lote: string; labor_id: string; fecha: string; personas: number; area_mz: number; nota?: string }
 export interface PendienteLabor { id: string; datos: DatosPendiente; creado_en: string }
 export interface RechazadoLabor extends PendienteLabor { mensaje: string }
 
