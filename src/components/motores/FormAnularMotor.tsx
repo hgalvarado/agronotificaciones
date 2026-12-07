@@ -9,7 +9,7 @@ import { crearOperacion } from '@/lib/fertirriego/operaciones'
 import { contarLetras, MOTIVO_MINIMO } from '@/lib/fertirriego/corregir'
 import type { Estacion, Operacion, Persona } from '@/lib/fertirriego/tipos'
 
-export type AnulableMotor = { tipo: 'motor_registro' | 'diesel_recepcion' | 'diesel_devolucion' | 'motor_asignacion'; id: string; texto: string }
+export type AnulableMotor = { tipo: 'motor_registro' | 'diesel_recepcion' | 'diesel_devolucion' | 'motor_asignacion' | 'motor_mantenimiento'; id: string; texto: string }
 
 export function FormAnularMotor({
   doc,

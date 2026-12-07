@@ -270,6 +270,42 @@ export function PestanaHistorial({
           </FilaToque>
         ),
       })
+      } else if (ev.tipo === 'mantenimiento') {
+      // sql/204: mantenimiento hecho en campo (preventivo o correctivo) del motor
+      const x = ev.ref
+      const clave = ev.clave
+      const tipoTxt = x.tipo === 'PREVENTIVO' ? 'Preventivo' : 'Correctivo'
+      lista.push({
+        ...base(ev),
+        conAlerta: false,
+        fila: (
+          <FilaToque
+            key={clave}
+            atributos={{ 'data-mantenimiento-motor': x.id }}
+            nivel={x.anulado_at ? 'gris' : 'info'}
+            titulo={<span className={x.anulado_at ? 'line-through opacity-60' : ''}>Mantenimiento {tipoTxt.toLowerCase()} · {codigoDe.get(x.equipo_id) ?? 'Motor'}</span>}
+            linea2={[x.horometro === null ? null : `Horómetro ${cantidad(x.horometro)}`, x.nota].filter(Boolean).join(' · ') || undefined}
+            onToque={() => alternar(clave)}
+            abierta={abierta === clave}
+          >
+            <div className="mx-3 mb-2 mt-1 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200" data-detalle-mantenimiento-motor>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
+                <DatoHoja etiqueta="Tipo" valor={tipoTxt} />
+                <DatoHoja etiqueta="Fecha y hora" valor={formatearFechaHoraCorta(x.fecha_hora)} />
+                <DatoHoja etiqueta="Motor" valor={codigoDe.get(x.equipo_id) ?? null} />
+                <DatoHoja etiqueta="Horómetro" valor={x.horometro === null ? null : cantidad(x.horometro)} />
+                <DatoHoja etiqueta="Horas desde el anterior" valor={x.horas_antes === null ? null : cantidad(x.horas_antes)} />
+                <DatoHoja etiqueta="Registró" valor={nombreQuien(estado, x.registrado_por)} />
+                <DatoHoja etiqueta="Qué se hizo" valor={x.nota} ancho />
+              </dl>
+              {x.anulado_at && <p className="mt-2 text-xs font-semibold text-red-700">Anulado{x.motivo_anulacion ? `: ${x.motivo_anulacion}` : ''}</p>}
+              {(puede || puedeEliminar) && (
+                <div className="mt-3 flex flex-wrap gap-2">{acciones('motor_mantenimiento', 'mot_mantenimiento', x.id, `Mantenimiento ${tipoTxt.toLowerCase()} del ${fechaCorta(ev.dia)}`, Boolean(x.anulado_at))}</div>
+              )}
+            </div>
+          </FilaToque>
+        ),
+      })
       } else {
       const a = ev.ref
       const clave = ev.clave

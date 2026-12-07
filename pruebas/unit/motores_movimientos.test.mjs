@@ -62,3 +62,18 @@ test('avisos: descartado localmente con el mismo valor no se ve; con otro valor 
   assert.equal(M.avisosAjusteVisibles(avisos, { estacionId: 'e' }, new Map([['aj|x|t', 50]])).length, 1)
   assert.equal(M.textoAvisoAjuste(avisos[0]), 'Ajuste de +58 gal · 05/12 · Tololar · se igualó al visor')
 })
+
+test('mantenimientos: aparecen en el historial de la estación y se filtran por motor', () => {
+  const m = (id, equipo, est, fh, extra = {}) => ({ id, equipo_id: equipo, estacion_id: est, fecha_hora: fh, horometro: 100, tipo: 'PREVENTIVO', nota: 'Cambio de aceite', horas_antes: 250, registrado_por: null, anulado_at: null, motivo_anulacion: null, ...extra })
+  const estado = { registros: [], recepciones: [], devoluciones: [], asignaciones: [], mantenimientos: [], motores: [{ equipo_id: 'A84', estacion_id: 'E1' }],
+    mantenimientos_hist: [m('1', 'A84', 'E1', '2026-12-07T14:10:00Z'), m('2', 'A84', 'E1', '2026-11-01T14:10:00Z', { anulado_at: '2026-11-02T00:00:00Z' }), m('3', 'A99', 'E2', '2026-12-01T14:10:00Z'), m('4', 'A84', null, '2026-10-01T14:10:00Z')] }
+  const ev = M.eventosEstacion(estado, 'E1').filter((e) => e.tipo === 'mantenimiento')
+  assert.deepEqual(ev.map((e) => e.ref.id), ['1', '2', '4'])
+  assert.equal(ev[0].dia, '2026-12-07')
+  assert.equal(ev[1].anulado, true)
+  assert.equal(M.filtrarEventos(M.eventosEstacion(estado, 'E1'), { motores: ['A84'] }).length, 3)
+  assert.equal(M.filtrarEventos(M.eventosEstacion(estado, 'E1'), { motores: ['otro'] }).length, 0)
+  // sin la 204 solo llega el último: se muestra ese
+  const viejo = { ...estado, mantenimientos_hist: undefined, mantenimientos: [{ id: '9', equipo_id: 'A84', estacion_id: 'E1', fecha_hora: '2026-12-07T14:10:00Z', horometro: 5, tipo: 'CORRECTIVO', nota: null, horas_antes: null }] }
+  assert.equal(M.eventosEstacion(viejo, 'E1').filter((e) => e.tipo === 'mantenimiento').length, 1)
+})

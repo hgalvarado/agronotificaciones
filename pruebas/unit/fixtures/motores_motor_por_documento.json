@@ -2,13 +2,13 @@
     "a06": "ec8c8c18-e256-442d-bc68-cd11d3f4635f",
     "a80": "9d1a1341-b7c3-4a44-b166-f6145d336820",
     "a84": "68dc462b-68a9-4019-bf18-665c95b6331c",
-    "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+    "tanque_id": "a5792128-7a08-4b70-8717-7dc82f561525",
     "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
     "recepciones": [
         {
-            "id": "d5128357-0bbe-42bc-a7fd-8efda0da5e01",
+            "id": "3e61a325-dc01-436b-ab07-1da9e61e91a5",
             "galones": 100.00,
-            "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+            "tanque_id": "a5792128-7a08-4b70-8717-7dc82f561525",
             "anulado_at": null,
             "fecha_hora": "2026-08-17T20:20:00+00:00",
             "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
@@ -16,9 +16,9 @@
             "motor_equipo_id": "9d1a1341-b7c3-4a44-b166-f6145d336820"
         },
         {
-            "id": "eaa7f2a7-fb1f-4288-b091-a8ef88612925",
+            "id": "8b39d8df-b216-437c-8c0b-bbd50cdc7d30",
             "galones": 50.00,
-            "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+            "tanque_id": "a5792128-7a08-4b70-8717-7dc82f561525",
             "anulado_at": null,
             "fecha_hora": "2026-09-07T20:02:00+00:00",
             "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
@@ -26,9 +26,9 @@
             "motor_equipo_id": "9d1a1341-b7c3-4a44-b166-f6145d336820"
         },
         {
-            "id": "6b0a2e07-e88b-42f1-b8bc-455241b684ae",
+            "id": "82d77243-912e-4070-b458-4524f3e9a131",
             "galones": 5.00,
-            "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+            "tanque_id": "a5792128-7a08-4b70-8717-7dc82f561525",
             "anulado_at": null,
             "fecha_hora": "2026-09-10T21:38:00+00:00",
             "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
@@ -36,9 +36,9 @@
             "motor_equipo_id": null
         },
         {
-            "id": "e16612af-9cc5-43c5-8641-23b92aea5835",
+            "id": "6023652f-f832-430c-a5f0-303a28fdfe0f",
             "galones": 300.00,
-            "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+            "tanque_id": "a5792128-7a08-4b70-8717-7dc82f561525",
             "anulado_at": null,
             "fecha_hora": "2026-10-30T16:35:00+00:00",
             "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
@@ -46,9 +46,9 @@
             "motor_equipo_id": "68dc462b-68a9-4019-bf18-665c95b6331c"
         },
         {
-            "id": "44e83b8d-4b45-41f8-b8dd-21fb6bce1c07",
+            "id": "7e1884de-8141-46bd-bc30-1915381bd0ad",
             "galones": 10.00,
-            "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+            "tanque_id": "a5792128-7a08-4b70-8717-7dc82f561525",
             "anulado_at": null,
             "fecha_hora": "2026-11-28T17:34:00+00:00",
             "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
@@ -56,9 +56,9 @@
             "motor_equipo_id": null
         },
         {
-            "id": "64cb9035-2f9b-408a-bf57-805ac3ed5e4c",
+            "id": "026a2f06-b343-490f-bd0b-346a3bee8076",
             "galones": 20.00,
-            "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+            "tanque_id": "a5792128-7a08-4b70-8717-7dc82f561525",
             "anulado_at": null,
             "fecha_hora": "2026-11-28T17:35:00+00:00",
             "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
@@ -68,10 +68,10 @@
     ],
     "devoluciones": [
         {
-            "id": "15a93e64-771c-4f6c-9b32-ee171c889fa9",
+            "id": "77cb310b-5768-41b0-9d26-54d6a42a950e",
             "destino": "SUMINISTROS",
             "galones": 43.00,
-            "tanque_id": "e0a73738-173b-416a-8aaa-a41b1821f09c",
+            "tanque_id": "a5792128-7a08-4b70-8717-7dc82f561525",
             "anulado_at": null,
             "fecha_hora": "2026-09-10T21:14:00+00:00",
             "estacion_id": "9b28a386-e7d9-45e7-8d9c-4e8acb7e7b78",
