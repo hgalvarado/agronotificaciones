@@ -178,6 +178,67 @@ begin
     raise notice '209 técnico OK';
 end $$;
 
+
+-- ===== crear ticket, editar fecha, agregar horómetro y labor
+do $$
+declare r jsonb; tk uuid; h uuid; rg uuid; cap uuid := pg_temp.v('sin')::uuid; n int; f date := current_date - 9;
+begin
+    perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.v('tec'), 'role', 'authenticated')::text, true);
+    perform set_config('request.jwt.claim.sub', pg_temp.v('tec'), true);
+    begin
+        perform public.fn_maq_agl_ticket_crear(jsonb_build_object('op', gen_random_uuid(), 'fecha', current_date + 3, 'usuario_id', cap));
+        raise exception 'debía rechazar fecha futura';
+    exception when sqlstate '22023' then null; end;
+    r := public.fn_maq_agl_ticket_crear(jsonb_build_object('op', gen_random_uuid(), 'agl_usuario', 'prueba', 'fecha', f, 'usuario_id', cap));
+    tk := (r ->> 'id')::uuid;
+    assert (select codigo from public.tickets where id = tk) ~ ('^' || to_char(f, 'YYYYMMDD') || '-.+-\[[0-9a-f]{8}\]$'), 'código con formato de AgroNotificaciones';
+    assert (select proceso::text || estado::text from public.tickets where id = tk) = 'REGISTRADOABIERTO', 'ticket nuevo no quedó Registrado/Abierto';
+    -- un ticket «Registrando» por persona y día
+    begin
+        perform public.fn_maq_agl_ticket_crear(jsonb_build_object('op', gen_random_uuid(), 'fecha', f, 'usuario_id', cap));
+        raise exception 'debía frenar el segundo ticket Registrando del día';
+    exception when sqlstate 'P0001' then null; end;
+    -- horómetro nuevo
+    begin
+        perform public.fn_maq_agl_horometro_crear(jsonb_build_object('op', gen_random_uuid(), 'ticket_id', tk, 'valores', jsonb_build_object('equipo_id', pg_temp.v('eq2'), 'horometro_inicial', 50, 'horometro_final', 40)));
+        raise exception 'debía rechazar HF < HI';
+    exception when sqlstate '22023' then null; end;
+    r := public.fn_maq_agl_horometro_crear(jsonb_build_object('op', gen_random_uuid(), 'agl_usuario', 'prueba', 'ticket_id', tk,
+            'valores', jsonb_build_object('equipo_id', pg_temp.v('eq2'), 'horometro_inicial', 50, 'horometro_final', 58, 'horas_hombre', 8, 'turno', 'DIURNO')));
+    h := (r ->> 'id')::uuid;
+    assert (select horas_maquina from public.horometros where id = h) = 8 and (select fecha from public.horometros where id = h) = f, 'horómetro nuevo: horas o fecha del ticket';
+    begin
+        perform public.fn_maq_agl_horometro_crear(jsonb_build_object('op', gen_random_uuid(), 'ticket_id', tk,
+            'valores', jsonb_build_object('equipo_id', pg_temp.v('eq2'), 'horometro_inicial', 50, 'horometro_final', 58)));
+        raise exception 'debía frenar lecturas repetidas';
+    exception when sqlstate 'P0001' then null; end;
+    r := public.fn_maq_agl_horometro_crear(jsonb_build_object('op', gen_random_uuid(), 'ticket_id', tk, 'reportar_malo', true,
+            'valores', jsonb_build_object('equipo_id', pg_temp.v('eq2'), 'horometro_inicial', 50, 'horometro_final', 58)));
+    assert (select comentario from public.horometros where id = (r ->> 'id')::uuid) like '[Horómetro malo]%', 'no marcó horómetro malo';
+    -- labor nueva con renglones: reparto automático y a mano
+    r := public.fn_maq_agl_labor_crear(jsonb_build_object('op', gen_random_uuid(), 'agl_usuario', 'prueba', 'horometro_id', h,
+            'registro', jsonb_build_object('labor_id', (select id from public.labores order by id limit 1), 'tarea_id', (select id from public.tareas_sap order by id limit 1)),
+            'detalle', jsonb_build_array(jsonb_build_object('lote_temporada_id', pg_temp.v('lote'), 'avance_mz', 3, 'ciclo', 1, 'con_moto', true),
+                                         jsonb_build_object('lote_temporada_id', pg_temp.v('lote2'), 'avance_mz', 1, 'ciclo', 2, 'etapa', 2, 'horas_maquina', 2, 'horas_manual', true))));
+    rg := (r ->> 'id')::uuid;
+    assert (select count(*) from public.registro_detalle where registro_id = rg) = 2, 'renglones de la labor nueva';
+    assert round((select sum(horas_maquina) from public.registro_detalle where registro_id = rg), 2) = 8, 'el reparto no suma las horas del horómetro';
+    assert (select horas_maquina from public.registro_detalle where registro_id = rg and horas_manual) = 2, 'la hora a mano se respeta';
+    begin
+        perform public.fn_maq_agl_labor_crear(jsonb_build_object('op', gen_random_uuid(), 'horometro_id', h, 'registro', jsonb_build_object('labor_id', (select id from public.labores limit 1)), 'detalle', '[]'::jsonb));
+        raise exception 'debía pedir tarea y renglón';
+    exception when sqlstate '22023' then null; end;
+    -- fecha del ticket: se propaga
+    r := public.fn_maq_agl_ticket_editar(jsonb_build_object('op', gen_random_uuid(), 'id', tk, 'cambios', jsonb_build_object('fecha', f - 1)));
+    assert (select fecha from public.horometros where id = h) = f - 1 and (select min(fecha) from public.registro_detalle where registro_id = rg) = f - 1, 'la fecha no se propagó';
+    assert jsonb_array_length(r -> 'filas' -> 'horometros') = 2, 'no devolvió los horómetros con la fecha nueva';
+    begin
+        perform public.fn_maq_agl_ticket_editar(jsonb_build_object('op', gen_random_uuid(), 'id', tk, 'cambios', jsonb_build_object('usuario_id', gen_random_uuid())));
+        raise exception 'debía rechazar campo no editable';
+    exception when sqlstate '22023' then null; end;
+    raise notice '209 crear/fecha OK';
+end $$;
+
 -- ===== ticket con contenido y confirmación (se crea de nuevo)
 reset role;
 do $$

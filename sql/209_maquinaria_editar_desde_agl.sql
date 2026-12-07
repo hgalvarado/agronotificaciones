@@ -585,6 +585,211 @@ end $$;
 revoke execute on function public.fn_maq_agl_eliminar(jsonb) from public, anon;
 grant  execute on function public.fn_maq_agl_eliminar(jsonb) to authenticated;
 
+-- ---------------------------------------------------------------- 5 · crear ticket / editar su fecha (jornadas olvidadas o históricas)
+create or replace function public.fn_maq_agl_ticket_crear(p jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+    v_op uuid; v_prev jsonb; v_agl text := nullif(p ->> 'agl_usuario', '');
+    v_fecha date; v_dueno uuid; v_nombre text; v_dep text; v_temp uuid; v_id uuid := gen_random_uuid(); v_out jsonb;
+    v_proceso public.proceso_ticket := coalesce(nullif(p ->> 'proceso', '')::public.proceso_ticket, 'REGISTRADO');
+begin
+    select i.v_op, i.v_previo into v_op, v_prev from public._maq_agl_inicio(p, 'ticket_crear') i;
+    if v_prev is not null then return v_prev || jsonb_build_object('repetida', true); end if;
+    begin v_fecha := (p ->> 'fecha')::date; exception when others then v_fecha := null; end;
+    begin v_dueno := (p ->> 'usuario_id')::uuid; exception when others then v_dueno := null; end;
+    if v_fecha is null then raise exception 'Escribe la fecha de la jornada.' using errcode = '22023'; end if;
+    if v_fecha > (now() at time zone 'America/Tegucigalpa')::date then raise exception 'La jornada no puede ser de una fecha futura.' using errcode = '22023'; end if;
+    select nombre, departamento into v_nombre, v_dep from public.perfiles where id = v_dueno;
+    if v_nombre is null then raise exception 'Elige la persona dueña del ticket.' using errcode = '22023'; end if;
+    v_dep := coalesce(nullif(p ->> 'departamento', ''), v_dep);
+    begin v_temp := nullif(p ->> 'temporada_id', '')::uuid; exception when others then v_temp := null; end;
+    if v_temp is not null and not exists (select 1 from public.temporadas t where t.id = v_temp) then
+        raise exception 'Esa temporada no existe.' using errcode = '22023';
+    end if;
+    -- mismo formato de código que AgroNotificaciones: AAAAMMDD-nombre-[8 hex]
+    insert into public.tickets (id, codigo, fecha, usuario_id, departamento, estado, proceso, temporada_id)
+    values (v_id, to_char(v_fecha, 'YYYYMMDD') || '-' ||
+            btrim(regexp_replace(translate(lower(v_nombre), 'áéíóúüñ', 'aeiouun'), '[^a-z0-9]+', '-', 'g'), '-') || '-[' || substr(md5(random()::text || clock_timestamp()::text), 1, 8) || ']',
+            v_fecha, v_dueno, v_dep, 'ABIERTO', v_proceso, v_temp);
+    perform public._maq_agl_auditar('tickets', v_id, v_id, '{}'::jsonb, (select to_jsonb(t) from public.tickets t where t.id = v_id), v_agl);
+    v_out := jsonb_build_object('ok', true, 'op', v_op, 'id', v_id, 'filas', jsonb_build_object('tickets', public._maq_agl_filas('tickets', array[v_id])));
+    perform public._maq_agl_cerrar_op(v_op, 'ticket_crear', v_agl, p - 'op', null, (select to_jsonb(t) from public.tickets t where t.id = v_id), v_out);
+    return v_out;
+exception when sqlstate 'P0001' then
+    raise exception '%', public._maq_agl_mensaje(sqlerrm) using errcode = 'P0001', hint = 'Agrega los equipos en el ticket que ya existe de esa fecha.';
+end $$;
+revoke execute on function public.fn_maq_agl_ticket_crear(jsonb) from public, anon;
+grant  execute on function public.fn_maq_agl_ticket_crear(jsonb) to authenticated;
+
+create or replace function public.fn_maq_agl_ticket_editar(p jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+    v_op uuid; v_prev jsonb; v_agl text := nullif(p ->> 'agl_usuario', ''); v_notif boolean := coalesce((p ->> 'puede_notificado')::boolean, false);
+    v_id uuid; v_t public.tickets%rowtype; v_n public.tickets%rowtype; v_fecha date; v_k text; v_c jsonb := coalesce(p -> 'cambios', '{}'::jsonb);
+    v_regs uuid[]; v_dets uuid[]; v_hs uuid[]; v_out jsonb;
+begin
+    select i.v_op, i.v_previo into v_op, v_prev from public._maq_agl_inicio(p, 'ticket_editar') i;
+    if v_prev is not null then return v_prev || jsonb_build_object('repetida', true); end if;
+    begin v_id := (p ->> 'id')::uuid; exception when others then v_id := null; end;
+    select * into v_t from public.tickets where id = v_id for update;
+    if not found then raise exception 'Ese ticket ya no existe en campo.' using errcode = 'P0001'; end if;
+    if nullif(p ->> 'esperado', '') is not null and (p ->> 'esperado')::timestamptz is distinct from v_t.updated_at then
+        raise exception 'El ticket % cambió en campo desde que lo bajaste. Vuelve a bajar y repite el cambio.', v_t.codigo using errcode = 'MQ409';
+    end if;
+    if v_t.proceso = 'NOTIFICADO' and not v_notif then
+        raise exception 'El ticket % está «Notificado» (solo lectura). Se necesita el permiso «Maquinaria · Notificado».', v_t.codigo using errcode = '42501';
+    end if;
+    for v_k in select jsonb_object_keys(v_c) loop
+        if v_k not in ('fecha', 'departamento', 'temporada_id') then
+            raise exception 'El campo «%» no se puede editar en un ticket.', v_k using errcode = '22023';
+        end if;
+    end loop;
+    if v_c ? 'fecha' then
+        begin v_fecha := (v_c ->> 'fecha')::date; exception when others then v_fecha := null; end;
+        if v_fecha is null then raise exception 'Escribe una fecha válida.' using errcode = '22023'; end if;
+        if v_fecha > (now() at time zone 'America/Tegucigalpa')::date then raise exception 'La jornada no puede ser de una fecha futura.' using errcode = '22023'; end if;
+    end if;
+    begin
+        update public.tickets t
+           set fecha = coalesce(v_fecha, t.fecha),
+               departamento = case when v_c ? 'departamento' then nullif(btrim(v_c ->> 'departamento'), '') else t.departamento end,
+               temporada_id = case when v_c ? 'temporada_id' then nullif(v_c ->> 'temporada_id', '')::uuid else t.temporada_id end
+         where t.id = v_id returning * into v_n;
+    exception when sqlstate 'P0001' then
+        raise exception '%', public._maq_agl_mensaje(sqlerrm) using errcode = 'P0001';
+    end;
+    perform public._maq_agl_auditar('tickets', v_id, v_id, to_jsonb(v_t), to_jsonb(v_n), v_agl);
+    -- la fecha se propaga a sus horómetros, labores y renglones (disparador): se devuelven para refrescar la copia de AGL
+    select coalesce(array_agg(h.id), '{}') into v_hs from public.horometros h where h.ticket_id = v_id;
+    select coalesce(array_agg(r.id), '{}') into v_regs from public.registros r where r.ticket_id = v_id;
+    select coalesce(array_agg(d.id), '{}') into v_dets from public.registro_detalle d where d.registro_id = any(v_regs);
+    v_out := jsonb_build_object('ok', true, 'op', v_op, 'filas', jsonb_build_object('tickets', public._maq_agl_filas('tickets', array[v_id]),
+                'horometros', public._maq_agl_filas('horometros', v_hs), 'registros', public._maq_agl_filas('registros', v_regs),
+                'registro_detalle', public._maq_agl_filas('registro_detalle', v_dets)));
+    perform public._maq_agl_cerrar_op(v_op, 'ticket_editar', v_agl, jsonb_build_object('id', v_id, 'cambios', v_c), to_jsonb(v_t), to_jsonb(v_n), v_out);
+    return v_out;
+end $$;
+revoke execute on function public.fn_maq_agl_ticket_editar(jsonb) from public, anon;
+grant  execute on function public.fn_maq_agl_ticket_editar(jsonb) to authenticated;
+
+-- ---------------------------------------------------------------- 6 · agregar un horómetro a un ticket existente
+create or replace function public.fn_maq_agl_horometro_crear(p jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+    v_op uuid; v_prev jsonb; v_agl text := nullif(p ->> 'agl_usuario', ''); v_notif boolean := coalesce((p ->> 'puede_notificado')::boolean, false);
+    v_c jsonb := coalesce(p -> 'valores', '{}'::jsonb); v_tk uuid; v_t public.tickets%rowtype; v_id uuid := gen_random_uuid(); v_k text;
+    v_hi numeric; v_hf numeric; v_hh numeric; v_out jsonb; v_avisos jsonb := '[]'::jsonb; v_prev_hf numeric; v_cod text;
+begin
+    select i.v_op, i.v_previo into v_op, v_prev from public._maq_agl_inicio(p, 'horometro_crear') i;
+    if v_prev is not null then return v_prev || jsonb_build_object('repetida', true); end if;
+    begin v_tk := (p ->> 'ticket_id')::uuid; exception when others then v_tk := null; end;
+    select * into v_t from public.tickets where id = v_tk for update;
+    if not found then raise exception 'Ese ticket ya no existe en campo.' using errcode = 'P0001'; end if;
+    if v_t.proceso = 'NOTIFICADO' and not v_notif then
+        raise exception 'El ticket % está «Notificado» (solo lectura). Se necesita el permiso «Maquinaria · Notificado».', v_t.codigo using errcode = '42501';
+    end if;
+    for v_k in select jsonb_object_keys(v_c) loop
+        if v_k not in ('equipo_id','turno','horometro_inicial','horometro_final','operador_id','comentario','horas_hombre') then
+            raise exception 'El campo «%» no se puede escribir en un horómetro.', v_k using errcode = '22023';
+        end if;
+    end loop;
+    begin
+        v_hi := (v_c ->> 'horometro_inicial')::numeric; v_hf := (v_c ->> 'horometro_final')::numeric; v_hh := coalesce((v_c ->> 'horas_hombre')::numeric, 8);
+    exception when others then raise exception 'Una lectura u hora no es un número válido.' using errcode = '22023'; end;
+    if nullif(v_c ->> 'equipo_id', '') is null or not exists (select 1 from public.equipos e where e.id = (v_c ->> 'equipo_id')::uuid) then
+        raise exception 'Selecciona un equipo que exista en el catálogo.' using errcode = '22023'; end if;
+    if nullif(v_c ->> 'operador_id', '') is not null and not exists (select 1 from public.operadores o where o.id = (v_c ->> 'operador_id')::uuid) then
+        raise exception 'Selecciona un operador que exista en el catálogo.' using errcode = '22023'; end if;
+    if v_hi is null then raise exception 'Escribe la lectura inicial del horómetro.' using errcode = '22023'; end if;
+    if v_hf is null then raise exception 'Escribe la lectura final del horómetro.' using errcode = '22023'; end if;
+    if v_hi < 0 then raise exception 'La lectura inicial no puede ser negativa.' using errcode = '22023'; end if;
+    if v_hf < v_hi then raise exception 'El horómetro final no puede ser menor al inicial.' using errcode = '22023'; end if;
+    if v_hh <= 0 then raise exception 'Las horas hombre tienen que ser mayores que cero.' using errcode = '22023'; end if;
+    if v_hh > 24 then raise exception 'Una jornada no pasa de 24 horas. Revisa si sobra un dígito.' using errcode = '22023'; end if;
+    -- mismo equipo y mismas lecturas ese día: lo frena igual que la pantalla (salida: agregar labores a ese registro o marcar «horómetro malo»)
+    if exists (select 1 from public.horometros h where h.equipo_id = (v_c ->> 'equipo_id')::uuid and h.fecha = v_t.fecha
+                and h.horometro_inicial = v_hi and h.horometro_final = v_hf) and coalesce((p ->> 'reportar_malo')::boolean, false) is false then
+        raise exception 'Ese equipo ya tiene este día las mismas lecturas (% → %). Agrega las labores a ese registro o confirma «Reportar horómetro malo».', v_hi, v_hf using errcode = 'P0001';
+    end if;
+    insert into public.horometros (id, ticket_id, fecha, turno, equipo_id, horometro_inicial, horometro_final, horas_hombre, operador_id, comentario, usuario_id)
+    values (v_id, v_tk, v_t.fecha, coalesce(nullif(v_c ->> 'turno', ''), 'DIURNO')::public.turno_tipo, (v_c ->> 'equipo_id')::uuid, v_hi, v_hf, v_hh,
+            nullif(v_c ->> 'operador_id', '')::uuid,
+            case when coalesce((p ->> 'reportar_malo')::boolean, false) and position('[Horómetro malo]' in coalesce(v_c ->> 'comentario', '')) = 0
+                 then btrim('[Horómetro malo] Lecturas repetidas con otro registro del día. ' || coalesce(v_c ->> 'comentario', ''))
+                 else nullif(btrim(v_c ->> 'comentario'), '') end, v_t.usuario_id);
+    select e.codigo into v_cod from public.equipos e where e.id = (v_c ->> 'equipo_id')::uuid;
+    select h2.horometro_final into v_prev_hf from public.horometros h2
+     where h2.equipo_id = (v_c ->> 'equipo_id')::uuid and h2.id <> v_id and (h2.fecha < v_t.fecha or (h2.fecha = v_t.fecha and h2.horometro_final <= v_hi))
+     order by h2.fecha desc, h2.horometro_final desc limit 1;
+    if v_prev_hf is not null and abs(v_hi - v_prev_hf) > 0.05 then
+        v_avisos := v_avisos || to_jsonb(format('No sigue la secuencia: la lectura anterior de %s terminó en %s y esta empieza en %s.', v_cod, v_prev_hf, v_hi));
+    end if;
+    perform public._maq_agl_auditar('horometros', v_id, v_tk, '{}'::jsonb, (select to_jsonb(h) from public.horometros h where h.id = v_id), v_agl);
+    update public.tickets set updated_at = now() where id = v_tk;
+    v_out := jsonb_build_object('ok', true, 'op', v_op, 'id', v_id, 'avisos', v_avisos, 'filas', jsonb_build_object('horometros', public._maq_agl_filas('horometros', array[v_id]),
+                'tickets', public._maq_agl_filas('tickets', array[v_tk])));
+    perform public._maq_agl_cerrar_op(v_op, 'horometro_crear', v_agl, p - 'op', null, (select to_jsonb(h) from public.horometros h where h.id = v_id), v_out);
+    return v_out;
+end $$;
+revoke execute on function public.fn_maq_agl_horometro_crear(jsonb) from public, anon;
+grant  execute on function public.fn_maq_agl_horometro_crear(jsonb) to authenticated;
+
+-- ---------------------------------------------------------------- 7 · agregar una labor (con sus renglones) a un horómetro existente
+create or replace function public.fn_maq_agl_labor_crear(p jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+    v_op uuid; v_prev jsonb; v_agl text := nullif(p ->> 'agl_usuario', ''); v_notif boolean := coalesce((p ->> 'puede_notificado')::boolean, false);
+    v_r jsonb := coalesce(p -> 'registro', '{}'::jsonb); v_d jsonb := p -> 'detalle'; v_h public.horometros%rowtype; v_t public.tickets%rowtype;
+    v_id uuid := gen_random_uuid(); v_item jsonb; v_k text; v_fis uuid; v_imp uuid; v_hn numeric; v_regs uuid[]; v_dets uuid[]; v_out jsonb;
+begin
+    select i.v_op, i.v_previo into v_op, v_prev from public._maq_agl_inicio(p, 'labor_crear') i;
+    if v_prev is not null then return v_prev || jsonb_build_object('repetida', true); end if;
+    select * into v_h from public.horometros where id = nullif(p ->> 'horometro_id', '')::uuid for update;
+    if not found then raise exception 'Esa lectura de horómetro ya no existe en campo.' using errcode = 'P0001'; end if;
+    select * into v_t from public.tickets where id = v_h.ticket_id;
+    if v_t.proceso = 'NOTIFICADO' and not v_notif then
+        raise exception 'El ticket % está «Notificado» (solo lectura). Se necesita el permiso «Maquinaria · Notificado».', v_t.codigo using errcode = '42501';
+    end if;
+    for v_k in select jsonb_object_keys(v_r) loop
+        if v_k not in ('labor_id','tarea_id','implemento_id','implemento_fisico_id','horas_notificadas','comentarios') then
+            raise exception 'El campo «%» no se puede escribir en una labor.', v_k using errcode = '22023';
+        end if;
+    end loop;
+    if nullif(v_r ->> 'labor_id', '') is null or not exists (select 1 from public.labores l where l.id = (v_r ->> 'labor_id')::uuid) then
+        raise exception 'Selecciona una labor que exista en el catálogo.' using errcode = '22023'; end if;
+    if nullif(v_r ->> 'tarea_id', '') is null then raise exception 'Selecciona la tarea SAP a liquidar.' using errcode = '22023'; end if;
+    if exists (select 1 from public.labores_tareas lt where lt.labor_id = (v_r ->> 'labor_id')::uuid)
+       and not exists (select 1 from public.labores_tareas lt where lt.labor_id = (v_r ->> 'labor_id')::uuid and lt.tarea_id = (v_r ->> 'tarea_id')::uuid) then
+        raise exception 'Esa tarea SAP no corresponde a la labor elegida.' using errcode = '22023'; end if;
+    v_fis := nullif(v_r ->> 'implemento_fisico_id', '')::uuid;
+    v_imp := case when v_fis is not null then null else nullif(v_r ->> 'implemento_id', '')::uuid end;
+    v_hn := nullif(v_r ->> 'horas_notificadas', '')::numeric;
+    if v_d is null or jsonb_typeof(v_d) <> 'array' or jsonb_array_length(v_d) = 0 then
+        raise exception 'Una labor necesita al menos un renglón de lote.' using errcode = '22023'; end if;
+    insert into public.registros (id, ticket_id, horometro_id, temporada_id, fecha, labor_id, tarea_id, implemento_id, implemento_fisico_id, horas_notificadas, comentarios, usuario_id)
+    values (v_id, v_h.ticket_id, v_h.id, v_t.temporada_id, v_t.fecha, (v_r ->> 'labor_id')::uuid, (v_r ->> 'tarea_id')::uuid, v_imp, v_fis, v_hn,
+            nullif(btrim(v_r ->> 'comentarios'), ''), v_t.usuario_id);
+    for v_item in select * from jsonb_array_elements(v_d) loop
+        if nullif(v_item ->> 'lote_temporada_id', '') is null then raise exception 'Cada renglón necesita su lote.' using errcode = '22023'; end if;
+        insert into public.registro_detalle (registro_id, lote_temporada_id, avance_mz, ciclo, etapa, con_moto, proveedor_plastico_id, proveedor_manguera_id,
+                                             comentarios, horas_maquina, horas_manual, usuario_id, fecha)
+        values (v_id, (v_item ->> 'lote_temporada_id')::uuid, nullif(v_item ->> 'avance_mz', '')::numeric, coalesce(nullif(v_item ->> 'ciclo', '')::integer, 1),
+                nullif(v_item ->> 'etapa', '')::smallint, coalesce((v_item ->> 'con_moto')::boolean, false), nullif(v_item ->> 'proveedor_plastico_id', '')::uuid,
+                nullif(v_item ->> 'proveedor_manguera_id', '')::uuid, nullif(btrim(v_item ->> 'comentarios'), ''), coalesce(nullif(v_item ->> 'horas_maquina', '')::numeric, 0),
+                coalesce((v_item ->> 'horas_manual')::boolean, false), v_t.usuario_id, v_t.fecha);
+    end loop;
+    perform public.fn_prorratear_horas_horometro(v_h.id);
+    perform public._maq_agl_auditar('registros', v_id, v_h.ticket_id, '{}'::jsonb, (select to_jsonb(r) from public.registros r where r.id = v_id), v_agl);
+    select coalesce(array_agg(r.id), '{}') into v_regs from public.registros r where r.horometro_id = v_h.id;
+    select coalesce(array_agg(d.id), '{}') into v_dets from public.registro_detalle d where d.registro_id = any(v_regs);
+    v_out := jsonb_build_object('ok', true, 'op', v_op, 'id', v_id, 'filas', jsonb_build_object('registros', public._maq_agl_filas('registros', v_regs),
+                'registro_detalle', public._maq_agl_filas('registro_detalle', v_dets), 'horometros', public._maq_agl_filas('horometros', array[v_h.id])));
+    perform public._maq_agl_cerrar_op(v_op, 'labor_crear', v_agl, p - 'op', null, (select to_jsonb(r) from public.registros r where r.id = v_id), v_out);
+    return v_out;
+end $$;
+revoke execute on function public.fn_maq_agl_labor_crear(jsonb) from public, anon;
+grant  execute on function public.fn_maq_agl_labor_crear(jsonb) to authenticated;
+
 do $$
 begin
     if position('209:agl' in pg_get_functiondef('public.fn_puede_escribir_en_ticket(uuid,text,text)'::regprocedure)) = 0 then
