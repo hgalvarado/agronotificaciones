@@ -138,6 +138,12 @@ begin
     assert jsonb_array_length(r -> 'detalle_nuevos') = 1, 'no devolvió el id del renglón nuevo';
     assert (select count(*) from public.registro_detalle where registro_id = rid) = 2, 'cantidad de renglones';
     assert round((select sum(horas_maquina) from public.registro_detalle where registro_id = rid), 2) = 12.5, 'el reparto no cuadra con el horómetro';
+    -- renglón suelto: mover a otro lote y cambiar etapa/moto/horas sin mandar los demás (detalle_parcial)
+    r := public.fn_maq_agl_labor_editar(jsonb_build_object('op', gen_random_uuid(), 'registro_id', rid, 'detalle_parcial', true,
+            'detalle', jsonb_build_array(jsonb_build_object('id', d1, 'lote_temporada_id', pg_temp.v('lote2'), 'etapa', 2, 'con_moto', true, 'comentarios', 'movido'))));
+    assert (select lote_temporada_id::text from public.registro_detalle where id = d1) = pg_temp.v('lote2') and (select etapa from public.registro_detalle where id = d1) = 2
+           and (select con_moto from public.registro_detalle where id = d1), 'no movió el renglón de lote';
+    assert (select count(*) from public.registro_detalle where registro_id = rid) = 2, 'el modo parcial borró renglones';
     begin
         perform public.fn_maq_agl_labor_editar(jsonb_build_object('op', gen_random_uuid(), 'registro_id', rid, 'esperado', '2000-01-01T00:00:00+00:00', 'registro', jsonb_build_object('comentarios', 'y')));
         raise exception 'debía rechazar por cambio en campo';

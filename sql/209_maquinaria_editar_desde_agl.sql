@@ -441,7 +441,12 @@ begin
                 v_quedan := v_quedan || v_nuevo;
             end if;
         end loop;
-        select coalesce(array_agg(d.id), '{}') into v_borrar from public.registro_detalle d where d.registro_id = v_id and d.id <> all(v_quedan);
+        -- detalle_parcial = true: solo se tocan los renglones enviados (editar UN renglón sin mandar los demás); si no, la lista es completa
+        if coalesce((p ->> 'detalle_parcial')::boolean, false) then
+            v_borrar := '{}';
+        else
+            select coalesce(array_agg(d.id), '{}') into v_borrar from public.registro_detalle d where d.registro_id = v_id and d.id <> all(v_quedan);
+        end if;
         if array_length(v_borrar, 1) is not null then
             delete from public.registro_detalle where id = any(v_borrar);
         end if;
