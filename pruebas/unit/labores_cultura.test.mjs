@@ -86,3 +86,21 @@ test('numeroDe acepta coma', () => {
   assert.equal(numeroDe('-2'), null)
   assert.equal(numeroDe('abc'), null)
 })
+
+import { resumenGlobal, lunesDe } from '../../src/lib/labores/laboresPura.ts'
+test('resumen: cumplimiento, atrasadas, QPM, zonas y semanas', () => {
+  const l2 = { ...LOTE, turno_ciclo_id: 't2', lote: '1003-320', zona: 'Zona-2B', area_mz: 5 }
+  const regs = [R('1', 'TRAS', '2026-12-01', 60, 5), { ...R('2', 'TRAS', '2026-12-02', 60, 5), }]
+  const r = resumenGlobal([LOTE, l2], [L('A', 3, 0.8), L('TRAS', 0, 12)], regs, '2026-12-10')
+  assert.equal(r.lotes, 2)
+  // L1: TRAS completa (10 de 10), A atrasada (0 de 10). L2: TRAS y A atrasadas (0 de 5 cada una)
+  assert.equal(r.atrasadas, 3)
+  assert.equal(r.cumplimiento, Math.round((10 / (10 + 10 + 5 + 5)) * 1000) / 10)
+  assert.equal(r.qpmReal, 12)
+  assert.equal(r.qpmPlan, 12)
+  assert.equal(r.semaforoQpm, 'verde')
+  assert.equal(r.porZona[0].zona, 'Zona-2B')
+  assert.ok(r.semanas.every((s) => s.desde === lunesDe(s.desde)))
+  assert.equal(lunesDe('2026-12-06'), '2026-11-30')
+  assert.equal(r.semanas.reduce((s, x) => s + x.usados, 0), 120)
+})

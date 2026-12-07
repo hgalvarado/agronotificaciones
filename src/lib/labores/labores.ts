@@ -54,3 +54,20 @@ export const corregirRegistro = (p: { id: string; nuevo_id: string; fecha: strin
 export const eliminarCompleto = (id: string, motivo: string) => rpc<{ id: string }>('fn_lab_eliminar_completo', { p: { id, motivo } })
 
 export const anularRegistro = (id: string, motivo: string) => rpc<{ id: string }>('fn_lab_anular', { p: { id, motivo } })
+
+// ---- carga inmediata: lo último bueno queda en el teléfono (por persona) y se muestra al abrir mientras se actualiza ----
+const clavaCache = (u: string) => `labores:estado:${u}`
+
+export function leerCache(usuarioId: string): EstadoLabores | null {
+  try {
+    const t = typeof localStorage === 'undefined' ? null : localStorage.getItem(clavaCache(usuarioId))
+    const e = t ? (JSON.parse(t) as EstadoLabores) : null
+    return e && Array.isArray(e.lotes) && Array.isArray(e.catalogo) && Array.isArray(e.registros) ? e : null
+  } catch {
+    return null
+  }
+}
+
+export function guardarCache(usuarioId: string, e: EstadoLabores): void {
+  try { localStorage.setItem(clavaCache(usuarioId), JSON.stringify(e)) } catch { /* sin espacio o sin almacenamiento: no pasa nada */ }
+}

@@ -151,3 +151,70 @@ export function numeroDe(t: string): number | null {
   const n = Number(String(t).trim().replace(',', '.'))
   return t.trim() !== '' && Number.isFinite(n) && n >= 0 ? n : null
 }
+
+// ---------------------------------------------------------------- resumen para decidir
+
+export const lunesDe = (iso: string): string => sumarDiasIso(iso, -((new Date(aMs(iso)).getUTCDay() + 6) % 7))
+
+export interface ResumenZona { zona: string; lotes: number; cumplimiento: number | null; atrasadas: number; hoy: number }
+export interface ResumenLaborQpm { id: string; nombre: string; hechas: number; personas: number; qpmReal: number | null; qpmPlan: number; semaforo: Semaforo; razon: number | null }
+export interface ResumenSemana { desde: string; semana: number; necesarios: number; usados: number }
+export interface ResumenGlobal {
+  lotes: number; atrasadas: number; hoy: number; enCurso: number
+  /** Manzanas hechas ÷ manzanas que ya tocaban (labores con fecha ≤ hoy). null = aún no toca nada. */
+  cumplimiento: number | null
+  qpmReal: number | null; qpmPlan: number | null; semaforoQpm: Semaforo
+  porZona: ResumenZona[]
+  porLabor: ResumenLaborQpm[]
+  semanas: ResumenSemana[]
+}
+
+/** Todo lo que un jefe necesita para decidir, de una sola pasada sobre los lotes dados (ya filtrados por zona, etc.). */
+export function resumenGlobal(lotes: LoteTurno[], catalogo: Labor[], registros: RegistroLabor[], hoy: string): ResumenGlobal {
+  let atrasadas = 0, hoyN = 0, enCurso = 0
+  let debidas = 0, hechasDebidas = 0
+  let personasT = 0, hechasT = 0, jornalPlanPonderado = 0
+  const zonas = new Map<string, { lotes: number; debidas: number; hechas: number; atrasadas: number; hoy: number }>()
+  const labores = new Map<string, { nombre: string; hechas: number; personas: number; plan: number }>()
+  const semanas = new Map<string, { necesarios: number; usados: number }>()
+  const sem = (iso: string) => { const k = lunesDe(iso); const v = semanas.get(k) ?? { necesarios: 0, usados: 0 }; semanas.set(k, v); return v }
+
+  for (const l of lotes) {
+    const z = zonas.get(l.zona ?? 'Sin zona') ?? { lotes: 0, debidas: 0, hechas: 0, atrasadas: 0, hoy: 0 }
+    zonas.set(l.zona ?? 'Sin zona', z)
+    z.lotes += 1
+    for (const f of planDeLote(l, catalogo, registros, hoy)) {
+      if (!f.fueraDePlan) {
+        if (f.estado === 'atrasada') { atrasadas += 1; z.atrasadas += 1 }
+        if (f.estado === 'hoy') { hoyN += 1; z.hoy += 1 }
+        if (f.estado === 'en_curso') enCurso += 1
+        if (f.fecha && f.fecha <= hoy) {
+          debidas += f.areaPlan; z.debidas += f.areaPlan
+          const h = Math.min(f.hechas, f.areaPlan); hechasDebidas += h; z.hechas += h
+        }
+        if (f.fecha && f.estado !== 'completa') sem(f.fecha).necesarios += f.qpmPlan * f.pendientes
+      }
+      if (f.hechas > 0) {
+        personasT += f.personas; hechasT += f.hechas; jornalPlanPonderado += f.qpmPlan * f.hechas
+        const a = labores.get(f.labor.id) ?? { nombre: f.labor.nombre, hechas: 0, personas: 0, plan: f.qpmPlan }
+        a.hechas += f.hechas; a.personas += f.personas; labores.set(f.labor.id, a)
+      }
+      for (const d of f.diasTrabajados) sem(d.fecha).usados += d.personas
+    }
+  }
+  const pct = (h: number, d: number) => (d > 0 ? Math.round((h / d) * 1000) / 10 : null)
+  const qpmReal = qpm(personasT, hechasT)
+  const qpmPlan = hechasT > 0 ? redondear(jornalPlanPonderado / hechasT) : null
+  return {
+    lotes: lotes.length, atrasadas, hoy: hoyN, enCurso, cumplimiento: pct(hechasDebidas, debidas),
+    qpmReal, qpmPlan, semaforoQpm: qpmPlan ? semaforo(qpmReal, qpmPlan) : null,
+    porZona: [...zonas.entries()].map(([zona, v]) => ({ zona, lotes: v.lotes, cumplimiento: pct(v.hechas, v.debidas), atrasadas: v.atrasadas, hoy: v.hoy }))
+      .sort((a, b) => b.atrasadas - a.atrasadas || a.zona.localeCompare(b.zona)),
+    porLabor: [...labores.entries()].map(([id, v]) => {
+      const real = qpm(v.personas, v.hechas)
+      return { id, nombre: v.nombre, hechas: redondear(v.hechas), personas: v.personas, qpmReal: real, qpmPlan: v.plan, semaforo: semaforo(real, v.plan), razon: real !== null && v.plan > 0 ? redondear(real / v.plan) : null }
+    }).sort((a, b) => (b.razon ?? 0) - (a.razon ?? 0)),
+    semanas: [...semanas.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([desde, v]) => ({ desde, semana: semanaIso(desde), necesarios: redondear(v.necesarios, 1), usados: redondear(v.usados, 1) })),
+  }
+}

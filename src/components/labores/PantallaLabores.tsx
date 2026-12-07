@@ -11,30 +11,46 @@ import { AvisoFlotante, useAvisoFlotante } from '@/components/ui/AvisoFlotante'
 import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
 import { useMemoria } from '@/lib/memoria/useMemoria'
 import { hoyIso } from '@/lib/fechas/zona'
-import { leerEstado, mensajeError, type EstadoLabores } from '@/lib/labores/labores'
+import { guardarCache, leerCache, leerEstado, mensajeError, type EstadoLabores } from '@/lib/labores/labores'
 import { planDeLote, resumenLote, type LoteTurno } from '@/lib/labores/laboresPura'
 import { ListaLotes } from './ListaLotes'
+import { ResumenLabores } from './ResumenLabores'
 import { CronogramaLote } from './CronogramaLote'
 
 export interface PuedeLabores { ver: boolean; registrar: boolean; anular: boolean; corregir: boolean; eliminarCompleto: boolean }
 
-export function PantallaLabores({ puede }: { puede: PuedeLabores }) {
+export function PantallaLabores({ puede, usuarioId }: { puede: PuedeLabores; usuarioId: string }) {
   const [estado, setEstado] = useState<EstadoLabores | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [clave, setClave] = useMemoria<string>('labores:lote', '')
+  const [vista, setVista] = useMemoria<'lotes' | 'resumen'>('labores:vista', 'lotes')
   const { aviso, mostrar } = useAvisoFlotante()
 
   const cargar = useCallback(async () => {
     setError(null)
-    try { setEstado(await leerEstado()) } catch (e) { setError(mensajeError(e)) }
-  }, [])
+    try {
+      const nuevo = await leerEstado()
+      setEstado(nuevo); guardarCache(usuarioId, nuevo)
+    } catch (e) {
+      // Con algo ya a la vista (lo guardado) no se tapa la pantalla con un error: se avisa y se sigue con lo último bueno
+      setError(mensajeError(e))
+    }
+  }, [usuarioId])
 
   useEffect(() => {
-    const t = setTimeout(() => { cargar() }, 0)
-    const alVolver = () => { cargar() }
+    // AL INSTANTE: primero lo último que se vio (guardado en el teléfono), después se actualiza en silencio
+    const t = setTimeout(() => {
+      const guardado = leerCache(usuarioId)
+      if (guardado) setEstado(guardado)
+      cargar()
+    }, 0)
+    let ultima = Date.now()
+    const alVolver = () => { ultima = Date.now(); cargar() }
+    const alEnfocar = () => { if (document.visibilityState === 'visible' && Date.now() - ultima > 30_000) alVolver() }
     window.addEventListener('online', alVolver)
-    return () => { clearTimeout(t); window.removeEventListener('online', alVolver) }
-  }, [cargar])
+    document.addEventListener('visibilitychange', alEnfocar)
+    return () => { clearTimeout(t); window.removeEventListener('online', alVolver); document.removeEventListener('visibilitychange', alEnfocar) }
+  }, [cargar, usuarioId])
 
   const hoy = estado?.hoy ?? hoyIso()
   const llave = (l: LoteTurno) => `${l.turno_ciclo_id}|${l.lote}`
@@ -55,13 +71,23 @@ export function PantallaLabores({ puede }: { puede: PuedeLabores }) {
 
       {error && (
         <div className="flex flex-col gap-2" data-error>
-          <Alerta tono="rojo">{error}</Alerta>
+          <Alerta tono={estado ? 'ambar' : 'rojo'}>{estado ? `${error} Estás viendo lo último guardado.` : error}</Alerta>
           <Boton type="button" variante="secundario" className="self-start" onClick={cargar}>Reintentar</Boton>
         </div>
       )}
       {!error && !estado && <ListaEsqueleto filas={4} />}
 
-      {estado && !lote && <ListaLotes lotes={estado.lotes} resumenes={resumenes} llave={llave} onElegir={(l) => setClave(llave(l))} />}
+      {estado && !lote && (
+        <div role="tablist" aria-label="Vista" className="flex gap-1 self-start rounded-xl bg-slate-100 p-1" data-vistas>
+          {([['lotes', 'Lotes'], ['resumen', 'Resumen']] as const).map(([k, t]) => (
+            <button key={k} type="button" role="tab" aria-selected={vista === k} onClick={() => setVista(k)} data-vista={k}
+              className={`min-h-11 rounded-lg px-4 text-sm font-semibold transition-colors ${vista === k ? 'bg-white text-brand-800 shadow-sm' : 'text-slate-600'}`}>{t}</button>
+          ))}
+        </div>
+      )}
+      {estado && !lote && vista === 'resumen' && <ResumenLabores estado={estado} />}
+
+      {estado && !lote && vista === 'lotes' && <ListaLotes lotes={estado.lotes} resumenes={resumenes} llave={llave} onElegir={(l) => setClave(llave(l))} />}
       {estado && lote && (
         <CronogramaLote lote={lote} estado={estado} hoy={hoy} puede={puede}
           onCambio={(msg) => { mostrar(msg); cargar() }} />
