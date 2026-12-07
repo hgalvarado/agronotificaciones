@@ -71,7 +71,7 @@ const FICHAS: FichaConPantalla[] = [
     descripcion: 'Qué toca hacer en cada lote y registrar lo hecho: personas, manzanas y QPM.',
     ruta: '/labores-culturales',
     icono: 'tractor',
-    tambien: ['registrar', 'anular'],
+    tambien: ['registrar', 'anular', 'corregir', 'eliminar_completo'],
   },
 ]
 

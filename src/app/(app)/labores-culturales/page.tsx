@@ -9,8 +9,10 @@ export default async function LaboresCulturalesPage() {
     ver: puede(permisos, 'labores_culturales', 'ver'),
     registrar: puede(permisos, 'labores_culturales', 'registrar'),
     anular: puede(permisos, 'labores_culturales', 'anular'),
+    corregir: puede(permisos, 'labores_culturales', 'corregir'),
+    eliminarCompleto: puede(permisos, 'labores_culturales', 'eliminar_completo'),
   }
-  if (!p.ver && !p.registrar && !p.anular) redirect('/')
+  if (!Object.values(p).some(Boolean)) redirect('/')
   return (
     <div className="anim-aparecer mx-auto flex max-w-2xl flex-col gap-3 p-4 pb-24 lg:p-6">
       <PantallaLabores puede={p} />

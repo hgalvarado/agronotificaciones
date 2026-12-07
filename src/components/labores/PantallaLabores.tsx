@@ -16,7 +16,7 @@ import { planDeLote, resumenLote, type LoteTurno } from '@/lib/labores/laboresPu
 import { ListaLotes } from './ListaLotes'
 import { CronogramaLote } from './CronogramaLote'
 
-export interface PuedeLabores { ver: boolean; registrar: boolean; anular: boolean }
+export interface PuedeLabores { ver: boolean; registrar: boolean; anular: boolean; corregir: boolean; eliminarCompleto: boolean }
 
 export function PantallaLabores({ puede }: { puede: PuedeLabores }) {
   const [estado, setEstado] = useState<EstadoLabores | null>(null)
