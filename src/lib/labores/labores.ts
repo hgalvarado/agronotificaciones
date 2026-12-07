@@ -12,6 +12,8 @@ export interface EstadoLabores {
   catalogo: Labor[]
   lotes: LoteTurno[]
   registros: RegistroLabor[]
+  /** sql/200: permisos globales de la persona (los botones se ocultan si no tiene ninguno). */
+  permisos?: { anular?: boolean; corregir?: boolean; eliminar_completo?: boolean }
 }
 
 export const MSG_SIN_SENAL = 'Necesitas señal para esta pantalla.'
@@ -45,5 +47,10 @@ export async function leerEstado(): Promise<EstadoLabores> {
 
 export const guardarRegistro = (p: { id: string; turno_ciclo_id: string; lote: string; labor_id: string; fecha: string; personas: number; area_mz: number; nota?: string }) =>
   rpc<{ ya_existia?: boolean }>('fn_lab_guardar', { p })
+
+export const corregirRegistro = (p: { id: string; nuevo_id: string; fecha: string; personas: number; area_mz: number; labor_id?: string; nota?: string; motivo?: string }) =>
+  rpc<{ ya_existia?: boolean }>('fn_lab_corregir', { p })
+
+export const eliminarCompleto = (id: string, motivo: string) => rpc<{ id: string }>('fn_lab_eliminar_completo', { p: { id, motivo } })
 
 export const anularRegistro = (id: string, motivo: string) => rpc<{ id: string }>('fn_lab_anular', { p: { id, motivo } })

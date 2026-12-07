@@ -11,7 +11,9 @@ export interface LoteTurno {
   turno_ciclo_id: string; turno?: string; lote: string; nombre?: string | null; variedad?: string | null; zona?: string | null
   area_mz: number | null; fecha_siembra: string | null; ciclo?: string | null; puede_registrar?: boolean
 }
-export interface RegistroLabor { id: string; turno_ciclo_id: string; lote: string; labor_id: string; fecha: string; personas: number; area_mz: number; fuera_plan?: boolean; nota?: string | null; creado_por_nombre?: string | null }
+export interface RegistroLabor { id: string; turno_ciclo_id: string; lote: string; labor_id: string; fecha: string; personas: number; area_mz: number; fuera_plan?: boolean; nota?: string | null; creado_por_nombre?: string | null
+  /** sql/200: lo que ESTA persona puede hacer con el registro (la base lo calcula con la matriz de permisos). */
+  puede_anular?: boolean; puede_corregir?: boolean; puede_eliminar?: boolean; corregido?: boolean }
 export type EstadoLabor = 'completa' | 'hoy' | 'atrasada' | 'en_curso' | 'proxima'
 export type Semaforo = 'verde' | 'ambar' | 'rojo' | null
 
@@ -29,7 +31,7 @@ export interface FilaPlan {
   qpmReal: number | null
   semaforo: Semaforo
   estado: EstadoLabor
-  diasTrabajados: { fecha: string; personas: number; area: number }[]
+  diasTrabajados: { fecha: string; personas: number; area: number; registro: RegistroLabor }[]
   fueraDePlan: boolean
 }
 
@@ -108,7 +110,7 @@ export function planDeLote(lote: LoteTurno, catalogo: Labor[], registros: Regist
       areaPlan: area, jornalesNecesarios: redondear(labor.jornal_mz * area, 1), qpmPlan: labor.jornal_mz,
       hechas, pendientes: enPlan ? Math.max(0, redondear(area - hechas)) : 0, personas, qpmReal: real,
       semaforo: semaforo(real, labor.jornal_mz), estado,
-      diasTrabajados: rs.map((r) => ({ fecha: r.fecha, personas: Number(r.personas), area: Number(r.area_mz) })),
+      diasTrabajados: rs.map((r) => ({ fecha: r.fecha, personas: Number(r.personas), area: Number(r.area_mz), registro: r })),
       fueraDePlan: !enPlan,
     }
   }

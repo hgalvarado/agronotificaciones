@@ -7,9 +7,10 @@
 
 import { useMemo, useState } from 'react'
 import { Boton, Insignia, type Tono } from '@/components/ui/Primitivos'
-import { ordenPrioridad, planDeLote, type EstadoLabor, type FilaPlan, type LoteTurno } from '@/lib/labores/laboresPura'
+import { ordenPrioridad, planDeLote, type EstadoLabor, type FilaPlan, type LoteTurno, type RegistroLabor } from '@/lib/labores/laboresPura'
 import type { EstadoLabores } from '@/lib/labores/labores'
 import { FormRegistro } from './FormRegistro'
+import { DetalleRegistro } from './DetalleRegistro'
 import type { PuedeLabores } from './PantallaLabores'
 
 const ESTADO: Record<EstadoLabor, { texto: string; tono: Tono }> = {
@@ -31,7 +32,8 @@ export function CronogramaLote({ lote, estado, hoy, puede, onCambio }: {
   onCambio: (mensaje: string) => void
 }) {
   const filas = useMemo(() => ordenPrioridad(planDeLote(lote, estado.catalogo, estado.registros, hoy)), [lote, estado, hoy])
-  const [registrando, setRegistrando] = useState<{ laborId: string | null } | null>(null)
+  const [registrando, setRegistrando] = useState<{ laborId: string | null; corrigiendo?: RegistroLabor } | null>(null)
+  const [viendo, setViendo] = useState<RegistroLabor | null>(null)
   const puedeRegistrar = puede.registrar && lote.puede_registrar !== false
 
   return (
@@ -49,11 +51,18 @@ export function CronogramaLote({ lote, estado, hoy, puede, onCambio }: {
       {filas.length === 0 && <p className="rounded-2xl border border-slate-200 bg-white p-4 text-center text-slate-600">Este lote no tiene labores planificadas.</p>}
 
       <ul className="flex flex-col gap-2">
-        {filas.map((f) => <Tarjeta key={`${f.labor.id}${f.fueraDePlan ? '*' : ''}`} f={f} puedeRegistrar={puedeRegistrar} onTocar={() => setRegistrando({ laborId: f.labor.id })} />)}
+        {filas.map((f) => <Tarjeta key={`${f.labor.id}${f.fueraDePlan ? '*' : ''}`} f={f} puedeRegistrar={puedeRegistrar} onTocar={() => setRegistrando({ laborId: f.labor.id })} onDia={setViendo} />)}
       </ul>
 
+      {viendo && (
+        <DetalleRegistro registro={viendo} laborNombre={estado.catalogo.find((l) => l.id === viendo.labor_id)?.nombre ?? viendo.labor_id}
+          onCerrar={() => setViendo(null)}
+          onCorregir={() => { setRegistrando({ laborId: viendo.labor_id, corrigiendo: viendo }); setViendo(null) }}
+          onHecho={(m) => { setViendo(null); onCambio(m) }} />
+      )}
+
       {registrando && (
-        <FormRegistro lote={lote} estado={estado} hoy={hoy} laborInicial={registrando.laborId}
+        <FormRegistro lote={lote} estado={estado} hoy={hoy} laborInicial={registrando.laborId} corrigiendo={registrando.corrigiendo}
           onCerrar={() => setRegistrando(null)}
           onGuardado={(m) => { setRegistrando(null); onCambio(m) }} />
       )}
@@ -65,14 +74,14 @@ function Dato({ t, v }: { t: string; v: string }) {
   return <div className="min-w-0"><p className="text-xs text-slate-500">{t}</p><p className="truncate text-base font-semibold text-slate-900">{v}</p></div>
 }
 
-function Tarjeta({ f, puedeRegistrar, onTocar }: { f: FilaPlan; puedeRegistrar: boolean; onTocar: () => void }) {
+function Tarjeta({ f, puedeRegistrar, onTocar, onDia }: { f: FilaPlan; puedeRegistrar: boolean; onTocar: () => void; onDia: (r: RegistroLabor) => void }) {
   const e = ESTADO[f.estado]
   const pct = f.areaPlan > 0 ? Math.min(100, Math.round((f.hechas / f.areaPlan) * 100)) : f.hechas > 0 ? 100 : 0
   const color = f.estado === 'completa' ? 'bg-brand-600' : f.estado === 'atrasada' ? 'bg-red-500' : 'bg-sky-500'
   return (
-    <li>
+    <li className="rounded-2xl border border-slate-200/80 bg-white shadow-sm">
       <button type="button" disabled={!puedeRegistrar} onClick={onTocar} data-labor={f.labor.id} data-estado={f.estado}
-        className="flex w-full flex-col gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 text-left shadow-sm active:bg-slate-50 disabled:active:bg-white">
+        className="flex w-full flex-col gap-2 rounded-2xl p-3 text-left active:bg-slate-50 disabled:active:bg-white">
         <span className="flex items-start justify-between gap-2">
           <span className="min-w-0">
             <span className="block text-lg font-semibold leading-tight text-slate-900">{f.labor.nombre}</span>
@@ -96,14 +105,17 @@ function Tarjeta({ f, puedeRegistrar, onTocar }: { f: FilaPlan; puedeRegistrar: 
             </span>
           )}
         </span>
-        {f.diasTrabajados.length > 0 && (
-          <span className="flex flex-wrap gap-1.5" data-dias>
-            {f.diasTrabajados.map((d, i) => (
-              <span key={i} className="rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-700">{corta(d.fecha)} · {num(d.personas)} pers · {num(d.area)} mz</span>
-            ))}
-          </span>
-        )}
       </button>
+      {f.diasTrabajados.length > 0 && (
+        <span className="flex flex-wrap gap-1.5 px-3 pb-3" data-dias>
+          {f.diasTrabajados.map((d) => (
+            <button key={d.registro.id} type="button" onClick={() => onDia(d.registro)} data-dia-registro={d.registro.id}
+              className="min-h-11 rounded-lg bg-slate-100 px-3 text-sm text-slate-800 active:bg-slate-200">
+              {corta(d.fecha)} · {num(d.personas)} pers · {num(d.area)} mz{d.registro.corregido ? ' · corregido' : ''}
+            </button>
+          ))}
+        </span>
+      )}
     </li>
   )
 }

@@ -9,24 +9,27 @@ import { useMemo, useState } from 'react'
 import { Alerta, Boton, Campo, Entrada } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
-import { fraseQpm, numeroDe, planDeLote, qpm, semaforo, sumarDiasIso, type LoteTurno } from '@/lib/labores/laboresPura'
-import { guardarRegistro, mensajeError, type EstadoLabores } from '@/lib/labores/labores'
+import { fraseQpm, numeroDe, planDeLote, qpm, semaforo, sumarDiasIso, type LoteTurno, type RegistroLabor } from '@/lib/labores/laboresPura'
+import { corregirRegistro, guardarRegistro, mensajeError, type EstadoLabores } from '@/lib/labores/labores'
 
 const COLOR = { verde: 'text-brand-800', ambar: 'text-amber-700', rojo: 'text-red-700' } as const
 
-export function FormRegistro({ lote, estado, hoy, laborInicial, onCerrar, onGuardado }: {
+export function FormRegistro({ lote, estado, hoy, laborInicial, corrigiendo, onCerrar, onGuardado }: {
   lote: LoteTurno
   estado: EstadoLabores
   hoy: string
   laborInicial: string | null
+  /** Registro a corregir (mismo formulario lleno + motivo). */
+  corrigiendo?: RegistroLabor | null
   onCerrar: () => void
   onGuardado: (mensaje: string) => void
 }) {
-  const [laborId, setLaborId] = useState(laborInicial ?? '')
-  const [fecha, setFecha] = useState(hoy)
-  const [personas, setPersonas] = useState('')
-  const [area, setArea] = useState('')
-  const [nota, setNota] = useState('')
+  const [laborId, setLaborId] = useState(corrigiendo?.labor_id ?? laborInicial ?? '')
+  const [fecha, setFecha] = useState(corrigiendo?.fecha ?? hoy)
+  const [personas, setPersonas] = useState(corrigiendo ? String(corrigiendo.personas).replace('.', ',') : '')
+  const [area, setArea] = useState(corrigiendo ? String(corrigiendo.area_mz).replace('.', ',') : '')
+  const [nota, setNota] = useState(corrigiendo?.nota ?? '')
+  const [motivo, setMotivo] = useState('')
   const [id] = useState(() => crypto.randomUUID())
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -48,6 +51,11 @@ export function FormRegistro({ lote, estado, hoy, laborInicial, onCerrar, onGuar
     if (!listo || guardando || p === null || a === null) return
     setGuardando(true); setError(null)
     try {
+      if (corrigiendo) {
+        const c = await corregirRegistro({ id: corrigiendo.id, nuevo_id: id, labor_id: laborId, fecha, personas: p, area_mz: a, nota: nota.trim() || undefined, motivo: motivo.trim() || undefined })
+        onGuardado(c.ya_existia ? 'Ya estaba corregido.' : 'Corregido.')
+        return
+      }
       const r = await guardarRegistro({ id, turno_ciclo_id: lote.turno_ciclo_id, lote: lote.lote, labor_id: laborId, fecha, personas: p, area_mz: a, nota: nota.trim() || undefined })
       onGuardado(r.ya_existia ? 'Ya estaba guardado.' : 'Guardado.')
     } catch (e) {
@@ -56,7 +64,7 @@ export function FormRegistro({ lote, estado, hoy, laborInicial, onCerrar, onGuar
   }
 
   return (
-    <Modal abierto onCerrar={onCerrar} titulo={laborInicial ? 'Registrar lo de la labor' : 'Hice otra labor'}
+    <Modal abierto onCerrar={onCerrar} titulo={corrigiendo ? 'Corregir registro' : laborInicial ? 'Registrar lo de la labor' : 'Hice otra labor'}
       pie={<div className="flex justify-end gap-2">
         <Boton type="button" variante="secundario" onClick={onCerrar} disabled={guardando}>Cancelar</Boton>
         <Boton type="button" tamano="lg" onClick={guardar} disabled={!listo || guardando} data-guardar-labor>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
@@ -100,6 +108,12 @@ export function FormRegistro({ lote, estado, hoy, laborInicial, onCerrar, onGuar
           <p className={`rounded-xl bg-slate-50 px-3 py-2 text-base font-semibold ${sem ? COLOR[sem] : 'text-slate-800'}`} data-qpm>
             QPM {String(q).replace('.', ',')} · plan {String(plan).replace('.', ',')}{sem ? ` · ${fraseQpm(q, plan)}` : ''}
           </p>
+        )}
+
+        {corrigiendo && (
+          <Campo etiqueta="Motivo del cambio" ayuda="Escribe por qué corriges (mínimo 10 letras). El administrador puede dejarlo vacío." ayudaVisible>
+            <Entrada value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} data-motivo-corregir />
+          </Campo>
         )}
 
         <Campo etiqueta="Nota (si quieres)">
