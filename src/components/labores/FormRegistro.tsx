@@ -87,10 +87,14 @@ export function FormRegistro({ lote, estado, hoy, laborInicial, onCerrar, onGuar
           <Campo etiqueta="Personas" requerido>
             <Entrada inputMode="decimal" value={personas} onChange={(e) => setPersonas(e.target.value)} placeholder="0" data-personas />
           </Campo>
-          <Campo etiqueta="Manzanas hechas" requerido ayuda={fila && !fila.fueraDePlan && fila.pendientes > 0 ? `Faltan ${String(fila.pendientes).replace('.', ',')} mz` : undefined}>
+          <Campo etiqueta="Manzanas hechas" requerido ayudaVisible ayuda={fila && !fila.fueraDePlan && fila.pendientes > 0 ? `Faltan ${String(fila.pendientes).replace('.', ',')} mz` : undefined}>
             <Entrada inputMode="decimal" value={area} onChange={(e) => setArea(e.target.value)} placeholder="0" data-area />
           </Campo>
         </div>
+
+        {a !== null && fila && !fila.fueraDePlan && a > fila.pendientes + 0.005 && (
+          <Alerta tono="ambar" data-mas-de-lo-que-falta>Es más de lo que falta ({String(fila.pendientes).replace('.', ',')} mz). Revisa el número.</Alerta>
+        )}
 
         {q !== null && labor && (
           <p className={`rounded-xl bg-slate-50 px-3 py-2 text-base font-semibold ${sem ? COLOR[sem] : 'text-slate-800'}`} data-qpm>

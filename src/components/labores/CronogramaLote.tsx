@@ -89,7 +89,7 @@ function Tarjeta({ f, puedeRegistrar, onTocar }: { f: FilaPlan; puedeRegistrar: 
         </span>
         <span className="flex flex-wrap justify-between gap-x-3 text-sm text-slate-700">
           <span>{f.fueraDePlan ? `${num(f.hechas)} mz hechas` : `${num(f.hechas)} de ${num(f.areaPlan)} mz`}</span>
-          {!f.fueraDePlan && f.estado !== 'completa' && <span>Faltan {num(f.jornalesNecesarios * (f.pendientes / (f.areaPlan || 1)))} jornales</span>}
+          {!f.fueraDePlan && f.estado !== 'completa' && <span>Faltan {num(f.qpmPlan * f.pendientes)} jornales</span>}
           {f.qpmReal !== null && (
             <span className={f.semaforo === 'rojo' ? 'font-semibold text-red-700' : f.semaforo === 'ambar' ? 'font-semibold text-amber-700' : 'font-semibold text-brand-800'}>
               QPM {num(f.qpmReal)} (plan {num(f.qpmPlan)})
