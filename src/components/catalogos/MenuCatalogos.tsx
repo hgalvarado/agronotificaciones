@@ -113,7 +113,7 @@ export function MenuCatalogos({
   if (ubicacion) {
     const { grupo, item } = ubicacion
     const pestana = item.pestana!
-    const soloConsulta = !editable(grupo)
+    const soloConsulta = !editable(grupo) || !!pestana.administradoEn
     return (
       <CatalogoTable
         key={pestana.key}
@@ -125,6 +125,7 @@ export function MenuCatalogos({
         relaciones={pestana.relaciones}
         detalle={pestana.detalle}
         soloLectura={soloConsulta}
+        administradoEn={pestana.administradoEn}
         encabezado={
           <div className="flex flex-col gap-1">
             <nav

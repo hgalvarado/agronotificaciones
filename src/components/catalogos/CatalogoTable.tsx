@@ -120,6 +120,9 @@ function SelectorArray({
   )
 }
 
+/** Catálogos que AGL publica: no se crean filas nuevas desde otros catálogos. */
+const CATALOGOS_DE_AGL = new Set(['departamentos', 'puestos_trabajo', 'familias_equipo', 'equipos'])
+
 export function CatalogoTable({
   tabla,
   titulo,
@@ -131,6 +134,7 @@ export function CatalogoTable({
   relaciones,
   detalle,
   encabezado,
+  administradoEn,
 }: {
   tabla: string
   /** Nombre visible del catálogo; se usa en la plantilla y el importador. */
@@ -160,6 +164,8 @@ export function CatalogoTable({
   detalle?: DetalleCatalogo
   /** Título y migas de la pantalla, a la izquierda de la barra de la tabla. */
   encabezado?: React.ReactNode
+  /** Pantalla de AGL que administra este catálogo: se avisa arriba de la tabla. */
+  administradoEn?: string
 }) {
   const supabase = createClient()
   const router = useRouter()
@@ -204,7 +210,7 @@ export function CatalogoTable({
     // tiene nadie (migración 69).
     multivalor: c.tipo === 'multiseleccion' || c.tipo === 'etiquetas',
     onCrearOpcion:
-      c.tipo === 'select' && c.catalogo
+      c.tipo === 'select' && c.catalogo && !soloLectura && !CATALOGOS_DE_AGL.has(c.catalogo.tabla)
         ? (texto: string) => crearEnCatalogo(c.catalogo!, texto)
         : undefined,
     // Un array no se escribe en una celda de una línea: se elige en el
@@ -287,6 +293,14 @@ export function CatalogoTable({
 
   return (
     <>
+      {administradoEn && (
+        <div
+          role="note"
+          className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+        >
+          Se administra en AGL ({administradoEn}). Aquí es solo de lectura: lo que cambies en AGL llega al publicar a campo.
+        </div>
+      )}
       <TablaAvanzada
         encabezado={encabezado}
         titulo={titulo}
