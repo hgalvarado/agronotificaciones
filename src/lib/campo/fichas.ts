@@ -63,6 +63,16 @@ const FICHAS: FichaConPantalla[] = [
     icono: 'gauge',
     tambien: ['ver_resultados', 'registrar', 'configurar'],
   },
+  {
+    codigo: 'labores_culturales',
+    // sql/199: pantalla propia, alcance por zona
+    pantalla: 'labores_culturales',
+    nombre: 'Labores culturales',
+    descripcion: 'Qué toca hacer en cada lote y registrar lo hecho: personas, manzanas y QPM.',
+    ruta: '/labores-culturales',
+    icono: 'tractor',
+    tambien: ['registrar', 'anular'],
+  },
 ]
 
 /** Las fichas que la persona puede abrir: `ve(pantalla, 'ver')` verdadero. */

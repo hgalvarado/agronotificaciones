@@ -1,0 +1,107 @@
+'use client'
+
+/**
+ * Paso 3: registrar lo hecho. Solo dos números (personas y mz avanzadas), con el QPM en vivo en una frase corta.
+ * Se puede escoger «Hoy» o «Ayer» (o otra fecha): se registra lo ya hecho. Sin labor elegida = «Hice otra labor» (fuera de plan).
+ */
+
+import { useMemo, useState } from 'react'
+import { Alerta, Boton, Campo, Entrada } from '@/components/ui/Primitivos'
+import { Modal } from '@/components/ui/Modal'
+import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
+import { fraseQpm, numeroDe, planDeLote, qpm, semaforo, sumarDiasIso, type LoteTurno } from '@/lib/labores/laboresPura'
+import { guardarRegistro, mensajeError, type EstadoLabores } from '@/lib/labores/labores'
+
+const COLOR = { verde: 'text-brand-800', ambar: 'text-amber-700', rojo: 'text-red-700' } as const
+
+export function FormRegistro({ lote, estado, hoy, laborInicial, onCerrar, onGuardado }: {
+  lote: LoteTurno
+  estado: EstadoLabores
+  hoy: string
+  laborInicial: string | null
+  onCerrar: () => void
+  onGuardado: (mensaje: string) => void
+}) {
+  const [laborId, setLaborId] = useState(laborInicial ?? '')
+  const [fecha, setFecha] = useState(hoy)
+  const [personas, setPersonas] = useState('')
+  const [area, setArea] = useState('')
+  const [nota, setNota] = useState('')
+  const [id] = useState(() => crypto.randomUUID())
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const filas = useMemo(() => planDeLote(lote, estado.catalogo, estado.registros, hoy), [lote, estado, hoy])
+  const fila = filas.find((f) => f.labor.id === laborId) ?? null
+  const labor = estado.catalogo.find((l) => l.id === laborId) ?? null
+  const opciones = useMemo(() => estado.catalogo.filter((l) => l.activo !== false)
+    .map((l) => ({ id: l.id, titulo: l.nombre, subtitulo: `DDT ${l.ddt}`, grupo: filas.some((f) => f.labor.id === l.id && !f.fueraDePlan) ? 'En el plan del lote' : 'Otras labores' }))
+    .sort((a, b) => a.grupo.localeCompare(b.grupo) || a.titulo.localeCompare(b.titulo)), [estado.catalogo, filas])
+
+  const p = numeroDe(personas), a = numeroDe(area)
+  const q = p !== null && a !== null ? qpm(p, a) : null
+  const plan = labor?.jornal_mz ?? 0
+  const sem = semaforo(q, plan)
+  const listo = Boolean(laborId && fecha && fecha <= hoy && p !== null && a !== null && a > 0)
+
+  async function guardar() {
+    if (!listo || guardando || p === null || a === null) return
+    setGuardando(true); setError(null)
+    try {
+      const r = await guardarRegistro({ id, turno_ciclo_id: lote.turno_ciclo_id, lote: lote.lote, labor_id: laborId, fecha, personas: p, area_mz: a, nota: nota.trim() || undefined })
+      onGuardado(r.ya_existia ? 'Ya estaba guardado.' : 'Guardado.')
+    } catch (e) {
+      setError(mensajeError(e)); setGuardando(false)
+    }
+  }
+
+  return (
+    <Modal abierto onCerrar={onCerrar} titulo={laborInicial ? 'Registrar lo de la labor' : 'Hice otra labor'}
+      pie={<div className="flex justify-end gap-2">
+        <Boton type="button" variante="secundario" onClick={onCerrar} disabled={guardando}>Cancelar</Boton>
+        <Boton type="button" tamano="lg" onClick={guardar} disabled={!listo || guardando} data-guardar-labor>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
+      </div>}>
+      <div className="flex flex-col gap-3" data-form-labor>
+        {error && <Alerta tono="rojo">{error}</Alerta>}
+        <p className="text-base font-semibold text-slate-900">{lote.nombre ?? lote.lote} · {lote.area_mz ?? '—'} mz</p>
+
+        <Campo etiqueta="Labor" requerido>
+          <SelectorBuscable valor={laborId} onCambiar={setLaborId} opciones={opciones} permitirVacio={false}
+            placeholder="Elige la labor" etiquetaBusqueda="Buscar labor…" />
+        </Campo>
+        {laborId && fila?.fueraDePlan !== false && !filas.some((f) => f.labor.id === laborId && !f.fueraDePlan) && (
+          <Alerta tono="ambar">Esta labor no estaba en el plan de este lote. Se guarda como «fuera de plan».</Alerta>
+        )}
+
+        <Campo etiqueta="¿Qué día?" requerido error={fecha > hoy ? 'No se registran días futuros.' : null}>
+          <div className="flex flex-wrap items-center gap-2">
+            {[{ t: 'Hoy', v: hoy }, { t: 'Ayer', v: sumarDiasIso(hoy, -1) }].map((o) => (
+              <button key={o.t} type="button" aria-pressed={fecha === o.v} onClick={() => setFecha(o.v)}
+                className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${fecha === o.v ? 'border-brand-700 bg-brand-50 text-brand-800' : 'border-slate-200 bg-white text-slate-700'}`}>{o.t}</button>
+            ))}
+            <Entrada type="date" value={fecha} max={hoy} onChange={(e) => setFecha(e.target.value)} className="w-auto" aria-label="Otra fecha" />
+          </div>
+        </Campo>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Campo etiqueta="Personas" requerido>
+            <Entrada inputMode="decimal" value={personas} onChange={(e) => setPersonas(e.target.value)} placeholder="0" data-personas />
+          </Campo>
+          <Campo etiqueta="Manzanas hechas" requerido ayuda={fila && !fila.fueraDePlan && fila.pendientes > 0 ? `Faltan ${String(fila.pendientes).replace('.', ',')} mz` : undefined}>
+            <Entrada inputMode="decimal" value={area} onChange={(e) => setArea(e.target.value)} placeholder="0" data-area />
+          </Campo>
+        </div>
+
+        {q !== null && labor && (
+          <p className={`rounded-xl bg-slate-50 px-3 py-2 text-base font-semibold ${sem ? COLOR[sem] : 'text-slate-800'}`} data-qpm>
+            QPM {String(q).replace('.', ',')} · plan {String(plan).replace('.', ',')}{sem ? ` · ${fraseQpm(q, plan)}` : ''}
+          </p>
+        )}
+
+        <Campo etiqueta="Nota (si quieres)">
+          <Entrada value={nota} onChange={(e) => setNota(e.target.value)} maxLength={300} />
+        </Campo>
+      </div>
+    </Modal>
+  )
+}
