@@ -80,7 +80,10 @@ select pg_temp.fx_ok(exists (select 1 from jsonb_array_elements(public.fn_mot_es
                      '7: ajuste automático con «por» = quien recibió');
 
 -- 8) corregir el registro de OTRA persona (187:autor): la alerta nombra a quien guardó y «a nombre de» la otra
+-- 203: el registro es inmutable; el armado de la prueba apaga el disparador solo para fijar el autor
+alter table mot_registros disable trigger trg_mot_registros_inmutable;
 update mot_registros set registrado_por = (select exento from fx) where id = (select (r->>'id')::uuid from c2);
+alter table mot_registros enable trigger trg_mot_registros_inmutable;
 select pg_temp.fx_descuadrar(-4);
 create temp table c8 as select pg_temp.fx_enviar('motor_registro_diario', pg_temp.fx_registro((select hoy - 1 from fx), 1005, 1010, 90, 75,
     jsonb_build_object('rpm', 1500, 'corrige_id', (select (r->>'id')::uuid from c2), 'motivo', 'Corrección: rpm mal anotado ese día')),
