@@ -53,3 +53,11 @@ Nada de esto está en producción salvo lo marcado. Producción solo con «pasa 
 - Bajar las operaciones de las órdenes al Gestor de Órdenes.
 - Dar en Permisos la pantalla «Labores culturales» a los roles; menú /SE02 con /LC01 y /MQ01; «Publicar a campo» en /LC01.
 - Resolver las decisiones de §C y §D.
+
+## G. Decisiones del usuario (2026-12-07, respuestas a §C y §D)
+1. **Emplasticado antes del 1-ago:** está bien registrado en la temporada 2026-2027, pero **no cuenta para el plan de horas de la maquinaria**: las labores se miden en fases/etapas; la maquinaria se mide por FECHAS (temporada = 01-ago a 31-jul). Plan de horas = solo lecturas de horómetro con fecha dentro de la ventana de la temporada.
+2. **24 casos de posible doble conteo:** el usuario los revisa y confirma.
+3. **Lote en dos etapas:** es normal (clima, lote…): un lote iniciado en una etapa puede terminar en la siguiente. El avance de Emplasticado se compara **por lote** (total del lote), no se rechaza avance en etapa distinta a la del plan; la etapa es un atributo del avance. Los 7 lotes NO son error.
+4. **Emplasticado = módulo propio en AGL (`/EM01`).**
+5. **Permisos propios y planos, nunca anidados** (sin herencias entre módulos). Maquinaria sin herencia de Planificador.
+6. **Sincronizador único:** automático cada 15 min (o el intervalo del sincronizador), TODAS las bajadas en la misma vuelta, un solo botón y un solo lugar (barra global); nada de sincronizar módulo por módulo. 🔧 en curso (agente).
