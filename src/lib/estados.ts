@@ -29,9 +29,9 @@ export const PROCESOS: {
   {
     valor: 'PENDIENTE_APROBACION',
     numero: 2,
-    etiqueta: 'Pendiente Aprobación',
+    etiqueta: 'Listo para notificar',
     tono: 'violeta',
-    descripcion: 'Revisado, esperando visto bueno para notificar.',
+    descripcion: 'Revisado y aprobado: ya se puede notificar en SAP.',
   },
   {
     valor: 'NOTIFICADO',

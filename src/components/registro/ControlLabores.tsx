@@ -47,6 +47,8 @@ import type { ProcesoTicket, TurnoTipo } from '@/lib/types'
 
 type FilaLabor = {
   detalle_id: string
+  /** Documentos de SAP de la línea (sql/217): null = sin notificar. */
+  sap_documento?: string | null
   registro_id: string
   ticket_id: string
   horometro_id: string
@@ -262,7 +264,19 @@ export function ControlLabores({
   // El orden lleva `detalle_id` de desempate: con dos líneas del mismo
   // día, un orden inestable haría que un tramo repita una y se salte otra.
   const leer = useCallback(async () => {
-    return leerTodo<FilaLabor>((desde, hasta) => {
+    // Lo que AGL ya notificó en SAP (sql/217). Si la tabla aún no existe, la pantalla funciona igual sin la columna llena.
+    const notificadas = leerTodo<{ detalle_id: string; documento: string }>((desde, hasta) =>
+      supabase
+        .from('maq_notificaciones_sap')
+        .select('detalle_id,documento')
+        .is('anulada_en', null)
+        .gte('fecha', consulta.desde)
+        .lte('fecha', consulta.hasta)
+        .order('llave')
+        .order('documento')
+        .range(desde, hasta)
+    )
+    const lineas = await leerTodo<FilaLabor>((desde, hasta) => {
       let q = supabase
         .from('v_labores_control')
         .select(COLUMNAS_LABORES)
@@ -274,6 +288,14 @@ export function ControlLabores({
       if (temporadas_.length > 0) q = q.in('temporada_id', temporadas_)
       return q
     })
+    const documentos = new Map<string, string[]>()
+    for (const n of (await notificadas).datos) {
+      documentos.set(n.detalle_id, [...(documentos.get(n.detalle_id) ?? []), n.documento])
+    }
+    return {
+      ...lineas,
+      datos: lineas.datos.map((f) => ({ ...f, sap_documento: documentos.get(f.detalle_id)?.join(', ') ?? null })),
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [consulta.desde, consulta.hasta, temporadas_])
 
@@ -605,6 +627,21 @@ export function ControlLabores({
             {procesoInfo(f.ticket_proceso).numero} · {procesoInfo(f.ticket_proceso).etiqueta}
           </Insignia>
         ),
+      },
+      {
+        campo: 'sap_documento',
+        label: 'SAP',
+        tipo: 'seleccion',
+        valor: (f) => (f.sap_documento ? 'Notificada' : 'Sin notificar'),
+        etiqueta: (f) => (f.sap_documento ? 'Notificada' : 'Sin notificar'),
+        render: (f) =>
+          f.sap_documento ? (
+            <span title={`Documento SAP ${f.sap_documento}`}>
+              <Insignia tono="verde">Notificada</Insignia>
+            </span>
+          ) : (
+            <span className="text-xs text-slate-400">—</span>
+          ),
       },
       // --------------------------------------------------------------
       // Columnas de la línea. Existían en la base desde la 12 y en la
