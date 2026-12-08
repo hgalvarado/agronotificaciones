@@ -1,0 +1,94 @@
+-- =====================================================================
+-- 218 · MAQUINARIA: LO QUE CAMBIA EN CAMPO SE VE ENSEGUIDA EN AGL
+--
+-- Ejecutar DESPUÉS de la 217. Primero en DESARROLLO, luego en PRODUCCIÓN. Idempotente.
+--
+-- maq_cambios guarda UNA fila por ticket / horómetro / labor / línea que cambió o se borró (no crece con cada
+-- edición: se actualiza su número). AGL pregunta «qué hay desde el número N» (fn_maq_cambios) y trae solo eso.
+-- =====================================================================
+
+create sequence if not exists public.maq_cambios_seq;
+
+create table if not exists public.maq_cambios (
+    tabla   text        not null,
+    fila_id uuid        not null,
+    seq     bigint      not null default nextval('public.maq_cambios_seq'),
+    borrada boolean     not null default false,
+    en      timestamptz not null default clock_timestamp(),
+    primary key (tabla, fila_id)
+);
+create index if not exists maq_cambios_seq_idx on public.maq_cambios (seq);
+create index if not exists maq_cambios_en_idx  on public.maq_cambios (en);
+alter table public.maq_cambios enable row level security;   -- sin políticas: solo se lee por fn_maq_cambios
+revoke all on public.maq_cambios from anon, authenticated;
+revoke all on sequence public.maq_cambios_seq from anon, authenticated;
+
+create or replace function public._maq_anotar_cambio()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+    insert into public.maq_cambios (tabla, fila_id, borrada)
+    values (tg_table_name, case when tg_op = 'DELETE' then old.id else new.id end, tg_op = 'DELETE')
+    on conflict (tabla, fila_id) do update
+        set seq = nextval('public.maq_cambios_seq'), borrada = excluded.borrada, en = clock_timestamp();
+    return null;
+end $$;
+revoke execute on function public._maq_anotar_cambio() from public, anon, authenticated;
+
+do $$
+declare
+    t text;
+begin
+    foreach t in array array['tickets', 'horometros', 'registros', 'registro_detalle']
+    loop
+        execute format('drop trigger if exists trg_zzz_maq_cambio on public.%I', t);
+        execute format('create trigger trg_zzz_maq_cambio after insert or update or delete on public.%I
+                        for each row execute function public._maq_anotar_cambio()', t);
+    end loop;
+end $$;
+
+-- p = { desde: número o null }
+--   desde null  -> solo { hasta }: AGL hace su bajada completa y sigue desde ahí.
+--   desde N     -> { hasta, hay_mas, filas: {tabla: [fila como texto]}, eliminados: {tabla: [id]} }
+-- Además de lo posterior a N repite lo de los últimos 20 s: una transacción puede confirmar tarde con un número menor.
+create or replace function public.fn_maq_cambios(p jsonb default '{}'::jsonb)
+returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+    v_desde  bigint := nullif(p ->> 'desde', '')::bigint;
+    v_tope   constant integer := 1500;
+    v_hasta  bigint;
+    v_mas    boolean := false;
+    v_filas  jsonb := '{}'::jsonb;
+    v_fuera  jsonb := '{}'::jsonb;
+    v_t      text;
+    v_ids    uuid[];
+    v_txt    jsonb;
+begin
+    perform public._maq_exigir_agl();
+    select coalesce(max(seq), 0) into v_hasta from public.maq_cambios;
+    if v_desde is null then
+        return jsonb_build_object('hasta', v_hasta);
+    end if;
+    if (select count(*) from public.maq_cambios where seq > v_desde) > v_tope then
+        v_mas := true;
+        select max(seq) into v_hasta from (select seq from public.maq_cambios where seq > v_desde order by seq limit v_tope) x;
+    end if;
+    foreach v_t in array array['tickets', 'horometros', 'registros', 'registro_detalle']
+    loop
+        select array_agg(fila_id) into v_ids from public.maq_cambios
+         where tabla = v_t and not borrada and ((seq > v_desde and seq <= v_hasta) or en > now() - interval '20 seconds');
+        if v_ids is not null then
+            execute format('select coalesce(jsonb_agg(to_jsonb(to_jsonb(x)::text)), ''[]''::jsonb) from public.%I x where x.id = any ($1)', v_t)
+               into v_txt using v_ids;
+            v_filas := v_filas || jsonb_build_object(v_t, v_txt);
+        end if;
+        select jsonb_agg(fila_id) into v_txt from public.maq_cambios
+         where tabla = v_t and borrada and ((seq > v_desde and seq <= v_hasta) or en > now() - interval '20 seconds');
+        if v_txt is not null then
+            v_fuera := v_fuera || jsonb_build_object(v_t, v_txt);
+        end if;
+    end loop;
+    return jsonb_build_object('hasta', v_hasta, 'hay_mas', v_mas, 'filas', v_filas, 'eliminados', v_fuera);
+end $$;
+revoke execute on function public.fn_maq_cambios(jsonb) from public, anon;
+grant  execute on function public.fn_maq_cambios(jsonb) to authenticated;
