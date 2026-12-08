@@ -35,7 +35,7 @@ begin
     begin
         perform public.fn_maq_agl_linea_tarea(jsonb_build_object('op', gen_random_uuid(), 'detalle_id', v_d2, 'tarea_id', v_tb));
         raise exception 'FALLA: sin permiso cambió';
-    exception when others then if sqlerrm like 'FALLA%' then raise; end if; raise notice 'ok sin permiso'; end;
+    exception when others then if sqlerrm like 'FALLA%' then raise; end if; assert sqlerrm ilike '%permiso%', 'falló por otra cosa: ' || sqlerrm; raise notice 'ok sin permiso'; end;
 
     perform pg_temp.como(v_tec);
     res := public.fn_maq_agl_linea_tarea(jsonb_build_object('op', gen_random_uuid(), 'detalle_id', v_d2, 'tarea_id', v_tb, 'agl_usuario', 'prueba'));
