@@ -142,3 +142,36 @@ create trigger trg_maq_sap_despues after insert or update of anulada_en on publi
 update public.registro_detalle d set horas_manual = true
  where not d.horas_manual
    and exists (select 1 from public.maq_notificaciones_sap n where n.detalle_id = d.id and n.anulada_en is null);
+
+-- La marca de «horas fijas» de una línea en SAP no se puede quitar (ni «volver al reparto automático» en campo ni en AGL).
+-- Redefine el candado de la 217: si se vuelve a correr la 217, correr otra vez la 218.
+create or replace function public._maq_candado_detalle()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+    v record;
+    v_base text;
+begin
+    select * into v from public._maq_notificadas(old.id);
+    if v.horas = 0 then
+        return case when tg_op = 'DELETE' then old else new end;
+    end if;
+    v_base := format('Esta línea ya está notificada en SAP (documento %s). ', v.documentos);
+    if tg_op = 'DELETE' then
+        raise exception '%', v_base || 'No se puede eliminar: primero se anula en SAP.' using errcode = 'P0001';
+    end if;
+    if (new.lote_temporada_id, new.registro_id, new.ciclo, new.fecha) is distinct from (old.lote_temporada_id, old.registro_id, old.ciclo, old.fecha) then
+        raise exception '%', v_base || 'No se puede cambiar el lote, el ciclo ni la fecha: primero se anula en SAP.' using errcode = 'P0001';
+    end if;
+    if old.horas_manual and not new.horas_manual then
+        raise exception '%', v_base || 'Sus horas quedan fijas, no vuelven al reparto automático: primero se anula en SAP.' using errcode = 'P0001';
+    end if;
+    if new.horas_maquina is distinct from old.horas_maquina then
+        if coalesce(new.horas_maquina, 0) < v.horas - 0.005 then
+            raise exception '%', v_base || format('No pueden quedar menos de %s h: primero se anula en SAP.', round(v.horas, 3)) using errcode = 'P0001';
+        end if;
+        if not exists (select 1 from public.maq_notif_autorizaciones a where a.detalle_id = old.id and a.vence_en > now()) then
+            raise exception '%', v_base || 'Para cambiar sus horas hace falta autorización con motivo (desde AGL).' using errcode = 'P0001';
+        end if;
+    end if;
+    return new;
+end $$;

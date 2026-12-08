@@ -45,6 +45,14 @@ begin
         raise exception 'FALLA: bajó el horómetro por debajo de lo notificado';
     exception when others then if sqlerrm like 'FALLA%' then raise; end if; raise notice 'ok no deja bajar: %', left(sqlerrm, 90); end;
 
+    begin
+        perform public.fn_horas_de_linea(v_d1, null);
+        raise exception 'FALLA: campo devolvió al reparto una línea en SAP';
+    exception when others then if sqlerrm like 'FALLA%' then raise; end if; raise notice 'ok campo no la devuelve: %', left(sqlerrm, 130); end;
+    begin
+        update public.registro_detalle set horas_manual = false where id = v_d1;
+        raise exception 'FALLA: se quitó la marca fija';
+    exception when others then if sqlerrm like 'FALLA%' then raise; end if; raise notice 'ok AGL no la devuelve'; end;
     perform public.fn_maq_agl_notificaciones(jsonb_build_object('anulados', jsonb_build_array('T218-1-1')));
     assert not (select horas_manual from public.registro_detalle where id = v_d1), 'al anular debe volver al reparto';
     raise notice 'ok anulado en SAP vuelve al reparto';
