@@ -31,6 +31,7 @@ type PlanRow = {
   etapa: number
   area_plan: number
   con_moto: boolean | null
+  origen: string | null
 }
 
 /**
@@ -144,7 +145,7 @@ export default async function PlanProcesoPage({
       .eq('activo', true),
     supabase
       .from('planes')
-      .select('id, lote_temporada_id, etapa, area_plan, con_moto')
+      .select('id, lote_temporada_id, etapa, area_plan, con_moto, origen')
       .eq('temporada_id', temporadaId)
       .eq('proceso_id', proceso.id),
     supabase.rpc('fn_plan_avance_lote', {
@@ -190,6 +191,8 @@ export default async function PlanProcesoPage({
 
   const porLote = new Map<string, PlanRow>()
   for (const p of (planes as PlanRow[] | null) ?? []) porLote.set(p.lote_temporada_id, p)
+  // Plan publicado desde AGL (/EM01): aquí queda de solo lectura.
+  const planDeAgl = ((planes as PlanRow[] | null) ?? []).some((p) => p.origen === 'agl')
 
   const filas: FilaPlan[] = ((lotesTemporada as unknown as LoteTemporadaRow[] | null) ?? [])
     .map((lt) => {
@@ -236,9 +239,10 @@ export default async function PlanProcesoPage({
         proveedorLote={(proveedorLote as FilaProveedorLote[] | null) ?? []}
         desde={desde}
         hasta={hasta}
-        puedeEditar={puede(permisos, pantalla, 'editar') || puede(permisos, 'plan', 'editar')}
-        puedeCrear={puede(permisos, pantalla, 'crear') || puede(permisos, 'plan', 'crear')}
-        puedeEliminar={puede(permisos, pantalla, 'eliminar') || puede(permisos, 'plan', 'eliminar')}
+        planDeAgl={planDeAgl}
+        puedeEditar={!planDeAgl && (puede(permisos, pantalla, 'editar') || puede(permisos, 'plan', 'editar'))}
+        puedeCrear={!planDeAgl && (puede(permisos, pantalla, 'crear') || puede(permisos, 'plan', 'crear'))}
+        puedeEliminar={!planDeAgl && (puede(permisos, pantalla, 'eliminar') || puede(permisos, 'plan', 'eliminar'))}
         puedeDescargar={
           // «descargar» pasó a llamarse «exportar» en la migración 44:
           // una sola palabra para una sola casilla.

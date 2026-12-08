@@ -14,6 +14,8 @@ export type PestanaCatalogo = {
   key: string
   label: string
   tabla: string
+  /** Pantalla de AGL donde se administra este catálogo (p. ej. «/PT01»). Si viene, la pestaña es de solo lectura. */
+  administradoEn?: string
   campos: CampoCatalogo[]
   filas: Record<string, string | number | boolean | null>[]
   /** Campo natural con el que el importador reconoce filas repetidas. */

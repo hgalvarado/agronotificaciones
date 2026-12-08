@@ -49,6 +49,7 @@ export function PlanProceso({
   puedeCrear,
   puedeEliminar,
   puedeDescargar,
+  planDeAgl = false,
 }: {
   proceso: Proceso
   temporadas: Temporada[]
@@ -67,6 +68,8 @@ export function PlanProceso({
   puedeCrear: boolean
   puedeEliminar: boolean
   puedeDescargar: boolean
+  /** El plan lo publicó AGL: no se edita ni se importa aquí. */
+  planDeAgl?: boolean
 }) {
   const supabase = createClient()
   const router = useRouter()
@@ -747,11 +750,18 @@ export function PlanProceso({
       {/* ============================= EDITAR PLAN ======================== */}
       {pestana === 'plan' && (
         <div className="flex flex-col gap-3">
+          {planDeAgl && (
+            <Alerta tono="ambar">
+              Se administra en AGL (/EM01). Aquí solo se ve; para cambiarlo, edítalo allá y publícalo.
+            </Alerta>
+          )}
+          {!planDeAgl && (
           <Alerta tono="azul">
             Escribe las manzanas que se van a emplasticar en cada lote. Es un número aparte del
             área neta: el área neta es el lote físico, esto es lo que de verdad se va a emplasticar.
             Deja el área en blanco para sacar un lote del plan.
           </Alerta>
+          )}
 
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
             <Metrica etiqueta="Lotes en el plan" valor={`${conPlan} de ${filas.length}`} />

@@ -190,6 +190,7 @@ export default async function CatalogosPage() {
   const pestanas: PestanaCatalogo[] = [
     {
       key: 'equipos',
+      administradoEn: '/TL04',
       clave: 'codigo',
       label: 'Equipos',
       tabla: 'equipos',
@@ -211,6 +212,7 @@ export default async function CatalogosPage() {
     },
     {
       key: 'familias',
+      administradoEn: '/PT01',
       clave: 'nombre',
       label: 'Familias de equipo',
       tabla: 'familias_equipo',
@@ -518,6 +520,7 @@ export default async function CatalogosPage() {
     },
     {
       key: 'puestos_trabajo',
+      administradoEn: '/PT01',
       clave: 'codigo',
       label: 'Puestos de trabajo SAP',
       tabla: 'puestos_trabajo',
@@ -552,6 +555,7 @@ export default async function CatalogosPage() {
     },
     {
       key: 'departamentos',
+      administradoEn: '/LN02',
       clave: 'nombre',
       label: 'Departamentos',
       tabla: 'departamentos',
