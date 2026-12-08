@@ -1,7 +1,7 @@
 # Notificación de maquinaria a SAP (CO12) desde AGL · 2026-12-08
 
 Estado: construido, **envío a SAP apagado** (`ENVIO_HABILITADO = False` en AGL `backend/notificacion_sap.py`).
-En SAP solo se ha leído (COHV). AGL sin publicar. `sql/217` corrida **solo en desarrollo**. Próximo SQL libre: 218.
+En SAP solo se ha leído (COHV). **Publicado 2026-12-08:** AGL (el usuario) y AgroNoti `main` = `4620cf3`; `sql/217` en desarrollo y producción. Próximo SQL libre: 218.
 
 ## Cómo funciona
 /MQ01 › «Notificar SAP»: una línea por renglón de labor y rol (equipo / implemento).
@@ -47,6 +47,6 @@ Pruebas: `pruebas/prueba_notificacion_sap.py`, `pruebas/sql/217_notificaciones.s
 5. Corregir horómetros con horas imposibles: tickets 20261202-fernandolazo-[fe9981a2] (503.5 h) y
    20261203-cristiangallo-[ed4f55c3] (10,007 y 86,506 h).
 6. Primera notificación real juntos: UNA línea, mirando la ventana de SAP, verificar en CO14; luego encender.
-7. «pasa a producción» para `sql/217` + columna «SAP» de Labores (sin verificar con clics en AgroNoti).
+7. Hecho 2026-12-08: `sql/217`, columna «SAP» de Labores y «Listo para notificar» en producción (probados con clics en desarrollo).
 8. Mano de obra (planilla) todavía no está.
 9. Hay líneas «iguales» (mismo equipo, lote, día y horas): la pantalla las avisa; revisar si son registros repetidos.
