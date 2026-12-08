@@ -92,3 +92,53 @@ begin
 end $$;
 revoke execute on function public.fn_maq_cambios(jsonb) from public, anon;
 grant  execute on function public.fn_maq_cambios(jsonb) to authenticated;
+
+-- =====================================================================
+-- LO NOTIFICADO EN SAP NO LO MUEVE EL REPARTO DE HORAS
+--
+-- Al guardar un documento de SAP las horas de esa línea quedan FIJAS (horas_manual): cambiar el horómetro, otro lote u
+-- otra labor reparte solo entre las demás líneas. Si se anulan todos sus documentos, vuelve a como estaba.
+-- (El candado de la 217 sigue: tocar la propia línea pide motivo, y no se baja ni se elimina sin anular en SAP.)
+-- =====================================================================
+
+alter table public.maq_notificaciones_sap add column if not exists era_manual boolean;
+
+create or replace function public._maq_sap_fija_horas()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+    if tg_op = 'INSERT' then
+        -- cómo estaba la línea ANTES del primer documento vigente
+        select coalesce((select n.era_manual from public.maq_notificaciones_sap n
+                          where n.detalle_id = new.detalle_id and n.anulada_en is null limit 1),
+                        (select d.horas_manual from public.registro_detalle d where d.id = new.detalle_id), false)
+          into new.era_manual;
+        return new;
+    end if;
+    return null;
+end $$;
+
+create or replace function public._maq_sap_aplica_horas()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+    if new.anulada_en is null then
+        update public.registro_detalle set horas_manual = true where id = new.detalle_id and not horas_manual;
+    elsif not exists (select 1 from public.maq_notificaciones_sap n where n.detalle_id = new.detalle_id and n.anulada_en is null) then
+        update public.registro_detalle set horas_manual = coalesce(new.era_manual, false)
+         where id = new.detalle_id and horas_manual is distinct from coalesce(new.era_manual, false);
+    end if;
+    return null;
+end $$;
+revoke execute on function public._maq_sap_fija_horas() from public, anon, authenticated;
+revoke execute on function public._maq_sap_aplica_horas() from public, anon, authenticated;
+
+drop trigger if exists trg_maq_sap_antes on public.maq_notificaciones_sap;
+create trigger trg_maq_sap_antes before insert on public.maq_notificaciones_sap
+    for each row execute function public._maq_sap_fija_horas();
+drop trigger if exists trg_maq_sap_despues on public.maq_notificaciones_sap;
+create trigger trg_maq_sap_despues after insert or update of anulada_en on public.maq_notificaciones_sap
+    for each row execute function public._maq_sap_aplica_horas();
+
+-- Lo que ya estuviera guardado antes de esta migración
+update public.registro_detalle d set horas_manual = true
+ where not d.horas_manual
+   and exists (select 1 from public.maq_notificaciones_sap n where n.detalle_id = d.id and n.anulada_en is null);
