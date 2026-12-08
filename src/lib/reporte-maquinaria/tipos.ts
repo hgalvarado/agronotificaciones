@@ -16,7 +16,7 @@
 export const PROCESOS_TICKET = [
   { valor: 'REGISTRADO', etiqueta: 'Registrado' },
   { valor: 'REVISANDO', etiqueta: 'Revisando' },
-  { valor: 'PENDIENTE_APROBACION', etiqueta: 'Pendiente de aprobación' },
+  { valor: 'PENDIENTE_APROBACION', etiqueta: 'Listo para notificar' },
   { valor: 'NOTIFICADO', etiqueta: 'Notificado' },
 ] as const
 

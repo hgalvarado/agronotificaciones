@@ -12,6 +12,10 @@ En SAP solo se ha leído (COHV). AGL sin publicar. `sql/217` corrida **solo en d
 5. «Notificar en SAP»: apagado.
 
 ## Reglas
+- **Solo se notifica un ticket en «Listo para notificar»** (antes «Pendiente de aprobación»; por dentro sigue siendo
+  `PENDIENTE_APROBACION`). Excepción: lo que AGL ya notificó (complemento de horas o anulado en SAP) aunque el ticket siga
+  en «Notificado». «Revisar en SAP» y «Guardar documentos» sirven en cualquier proceso.
+- Un renglón con más de 24 h es error de dedo: sale «Horas imposibles» y no se notifica.
 - Orden agrícola: UT del PEP + período SAP de la temporada + tarea + prioridad = ciclo. Servicio: /OS05 por UT del lote.
 - Operación: por orden + puesto de trabajo (familia del equipo / implemento). Horas: las del renglón.
 - Pendiente = horas del renglón − horas en SAP. Subir horas deja pendiente solo la diferencia.
@@ -26,7 +30,7 @@ En SAP solo se ha leído (COHV). AGL sin publicar. `sql/217` corrida **solo en d
   distintas eran registros cambiados en campo después de guardar el Excel.
 - Octubre: 629 de 661 líneas «pendientes» ya estaban en SAP.
 - QA con clics de un agente nuevo (Opus): todo pasa; sus 2 fallas (desplazamiento, marcadas ocultas) corregidas y
-  verificadas. Sin probar: ventana de ~1200 px y escribir a mano en el buscador / casilla N. AGL listo para publicar (`08587aa`).
+  verificadas. Sin probar: ventana de ~1200 px y escribir a mano en el buscador / casilla N. AGL listo para publicar.
 
 ## Archivos (AGL)
 `notificacion_lineas.py` (qué), `notificacion_documentos.py` (documentos), `notificacion_registro.py`
@@ -40,7 +44,8 @@ Pruebas: `pruebas/prueba_notificacion_sap.py`, `pruebas/sql/217_notificaciones.s
 3. Antes de enviar nada: «Revisar» + «Guardar documentos» en octubre (y lo anterior).
 4. Faltan órdenes: 1003-330/340/350 (T100, T101, T103), 1003-200 (T500, T300). Sin orden de servicio: Pista-1,
    Pista-3y4, Embarcadero, Jicaro-10. Sin operación: DVIM-F01 en 6442102/6442110/6442095, DVIM-J01 en 5714159.
-5. Decidir si «Revisando» se puede notificar o solo «Pendiente de aprobación».
+5. Corregir horómetros con horas imposibles: tickets 20261202-fernandolazo-[fe9981a2] (503.5 h) y
+   20261203-cristiangallo-[ed4f55c3] (10,007 y 86,506 h).
 6. Primera notificación real juntos: UNA línea, mirando la ventana de SAP, verificar en CO14; luego encender.
 7. «pasa a producción» para `sql/217` + columna «SAP» de Labores (sin verificar con clics en AgroNoti).
 8. Mano de obra (planilla) todavía no está.

@@ -2,7 +2,7 @@
 
 /**
  * Botones de un toque para mover tickets de proceso: uno por destino permitido, cada uno del color de su paso
- * («1 · Revisando» azul, «2 · Pend. aprobación» violeta, «3 · Notificado» verde). El siguiente paso del flujo
+ * («1 · Revisando» azul, «2 · Listo p. notificar» violeta, «3 · Notificado» verde). El siguiente paso del flujo
  * va resaltado. Sustituye al «elegir de una lista y aplicar». Lo usan Tickets (detalle y selección),
  * Horómetros y Labores.
  */
@@ -14,7 +14,7 @@ import type { ProcesoTicket } from '@/lib/types'
 const CORTO: Record<ProcesoTicket, string> = {
   REGISTRADO: 'Registrado',
   REVISANDO: 'Revisando',
-  PENDIENTE_APROBACION: 'Pend. aprobación',
+  PENDIENTE_APROBACION: 'Listo p. notificar',
   NOTIFICADO: 'Notificado',
 }
 

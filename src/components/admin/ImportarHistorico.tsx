@@ -98,7 +98,7 @@ function slug(nombre: string) {
 const PROCESOS = [
   { value: 'REGISTRADO', label: '0 - Registrado' },
   { value: 'REVISANDO', label: '1 - Revisando' },
-  { value: 'PENDIENTE_APROBACION', label: '2 - Pendiente' },
+  { value: 'PENDIENTE_APROBACION', label: '2 - Listo para notificar' },
   { value: 'NOTIFICADO', label: '3 - Notificado' },
 ]
 
