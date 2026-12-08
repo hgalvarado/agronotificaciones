@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { codigosDeProceso } from '@/lib/plan/codigos'
 import { createClient } from '@/lib/supabase/server'
 import { getPermisos, puede } from '@/lib/auth'
 import { Alerta } from '@/components/ui/Primitivos'
@@ -82,6 +83,7 @@ const ES_FECHA = /^\d{4}-\d{2}-\d{2}$/
 /** Permiso de pantalla que corresponde a cada proceso. */
 const PANTALLA: Record<string, string> = {
   APS: 'plan_aps',
+  AP: 'plan_aps',
 }
 
 /*
@@ -124,7 +126,8 @@ export default async function ReportePage({
     supabase
       .from('procesos_sap')
       .select('id, codigo, nombre, descripcion, momento')
-      .eq('codigo', codigo)
+      .in('codigo', codigosDeProceso(codigo))
+      .limit(1)
       .maybeSingle(),
   ])
 
