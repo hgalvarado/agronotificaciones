@@ -25,6 +25,8 @@ En SAP solo se ha leído (COHV). AGL sin publicar. `sql/217` corrida **solo en d
 - Contra la hoja MECANIZACION de noviembre: misma orden en 491/491 combinaciones; referencias 368/368; las líneas
   distintas eran registros cambiados en campo después de guardar el Excel.
 - Octubre: 629 de 661 líneas «pendientes» ya estaban en SAP.
+- QA con clics de un agente nuevo (Opus): todo pasa; sus 2 fallas (desplazamiento, marcadas ocultas) corregidas y
+  verificadas. Sin probar: ventana de ~1200 px y escribir a mano en el buscador / casilla N. AGL listo para publicar (`08587aa`).
 
 ## Archivos (AGL)
 `notificacion_lineas.py` (qué), `notificacion_documentos.py` (documentos), `notificacion_registro.py`
@@ -42,3 +44,4 @@ Pruebas: `pruebas/prueba_notificacion_sap.py`, `pruebas/sql/217_notificaciones.s
 6. Primera notificación real juntos: UNA línea, mirando la ventana de SAP, verificar en CO14; luego encender.
 7. «pasa a producción» para `sql/217` + columna «SAP» de Labores (sin verificar con clics en AgroNoti).
 8. Mano de obra (planilla) todavía no está.
+9. Hay líneas «iguales» (mismo equipo, lote, día y horas): la pantalla las avisa; revisar si son registros repetidos.
