@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { codigosDeProceso } from '@/lib/plan/codigos'
 import { createClient } from '@/lib/supabase/server'
 import { leerTodo } from '@/lib/supabase/paginar'
 import { getPermisos, puede } from '@/lib/auth'
@@ -43,7 +44,7 @@ type PlanRow = {
  * planifica así. Una ruta que nadie abre pero que sigue compilando es la
  * que alguien encuentra dentro de un año y cree que funciona.
  */
-const PANTALLA: Record<string, string> = { APS: 'plan_aps' }
+const PANTALLA: Record<string, string> = { APS: 'plan_aps', AP: 'plan_aps' }
 
 function haceUnMes() {
   return sumarDias(hoyIso(), -30)
@@ -78,7 +79,8 @@ export default async function PlanProcesoPage({
     supabase
       .from('procesos_sap')
       .select('id, codigo, nombre, descripcion, momento')
-      .eq('codigo', codigo)
+      .in('codigo', codigosDeProceso(codigo))
+      .limit(1)
       .maybeSingle(),
     supabase.from('temporadas').select('id, nombre, activa, fecha_inicio').order('fecha_inicio', {
       ascending: false,
