@@ -13,6 +13,8 @@
 
 **Maquinaria, para cuando lo pida** (detalle en `docs/maquinaria-pendientes-y-plan.md`): segunda ronda de paridad, catálogos bloque 2 (M4–M8), archivo y purga con rehidratación, limpieza M0, decidir herencia de Labores Culturales.
 
+**Antes de notificar diciembre:** ver «Pendiente» de `docs/maquinaria-notificacion-sap.md` (horas imposibles, órdenes y operaciones que faltan). Del usuario, sin confirmar: planes 1002-040/045 y 5 planes en 0 mz, 24 casos de Emplasticado, permisos /SE01 y menú /SE02.
+
 **Decisiones vigentes:** AGL manda y Supabase es intermediario; un solo sincronizador (automático 15 min, PC dueña); permisos propios sin herencias; Emplasticado en /EM01; dos equipos distintos en un lote/día es válido.
 
 **Comprobado en producción (2026-12-08):** sql 201–205 SÍ están corridas; donde las notas de abajo digan «sin publicar» o «pendiente» sobre ellas, está desactualizado.

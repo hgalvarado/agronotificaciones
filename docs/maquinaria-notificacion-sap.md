@@ -38,7 +38,13 @@ comprobación antes y después por KOB1 (COHV de respaldo). Noviembre: 1,604 doc
 `rpa_sap.leer_notificaciones` (COHV, lista PPIOR000, disposición `/CARMEN`), `views/maquinariaNotificar.js`.
 Pruebas: `pruebas/prueba_notificacion_sap.py`, `pruebas/sql/217_notificaciones.sql`.
 
-## Pendiente
+## Pendiente (revisar antes de notificar diciembre; nada de esto está confirmado como resuelto)
+- Corregir horómetros con horas imposibles: tickets 20261202-fernandolazo-[fe9981a2] (503.5 h) y
+   20261203-cristiangallo-[ed4f55c3] (10,007 y 86,506 h).
+- Faltan órdenes: 1003-330/340/350 (T100, T101, T103), 1003-200 (T500, T300). Sin orden de servicio: Pista-1,
+   Pista-3y4, Embarcadero, Jicaro-10. Sin operación: DVIM-F01 en 6442102/6442110/6442095, DVIM-J01 en 5714159.
+- Antes de enviar nada: «Revisar» + «Guardar documentos» en octubre (y lo anterior).
+- Hay líneas «iguales» (mismo equipo, lote, día y horas): la pantalla las avisa; revisar si son registros repetidos.
 - Mano de obra (planilla) todavía no está.
 - Archivos nuevos desde la versión inicial: `notificacion_kob1.py` (lectura KOB1; recuerda números en `data/maquinaria_notificaciones/numeros/`),
   bitácora de envíos en `data/maquinaria_notificaciones/envios/`.
