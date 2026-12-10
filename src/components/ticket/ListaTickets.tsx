@@ -84,6 +84,8 @@ export function ListaTickets({
 
   // Mover el proceso: sólo quien tiene «Mover proceso» en la matriz (sql/86)
   const destinos = useMemo(() => destinosPermitidos(reglas), [reglas])
+  // Quien solo ve SUS tickets (capturadores de campo) trabaja con lo reciente: sin «Meses anteriores» (menos consultas a la base)
+  const soloReciente = (reglas.get('tickets:ver')?.alcance ?? 'global') === 'propietario'
   // A nivel de PANTALLA: ¿tiene sentido ofrecer el modo selección?
   const puedeLotes = canExecuteAction(reglas, 'tickets', 'editar') || destinos.length > 0
 
@@ -224,7 +226,7 @@ export function ListaTickets({
     if (!e) setBloques(b)
   }, [filtros])
   const ultimaVezCuenta = useCallback(() => ultimaCuenta.current, [])
-  useAvisosCambios({ tablas: ['tickets'], alCambiar: () => void recontar(), ultima: ultimaVezCuenta })
+  useAvisosCambios({ tablas: ['tickets'], alCambiar: () => void recontar(), ultima: ultimaVezCuenta, minimoAlVolver: 45_000 })
 
   /**
    * Cuántas veces el servidor ha vuelto a contar.
@@ -424,7 +426,7 @@ export function ListaTickets({
           <input
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            placeholder="Buscar en todo el historial…"
+            placeholder={soloReciente ? 'Buscar en tus tickets recientes…' : 'Buscar en todo el historial…'}
             className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm transition-colors placeholder:text-slate-300 focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-600/10"
           />
         </div>
@@ -468,6 +470,7 @@ export function ListaTickets({
               }
             />
 
+            {!soloReciente && (
             <button
               type="button"
               onClick={() => setVerAnteriores((v) => !v)}
@@ -478,7 +481,8 @@ export function ListaTickets({
               <span>Meses anteriores</span>
               <span className="text-xs text-slate-400">{verAnteriores ? 'Ocultar' : 'Ver por mes ›'}</span>
             </button>
-            {verAnteriores && (
+            )}
+            {!soloReciente && verAnteriores && (
               <div className="mt-2">
                 <ArbolTickets
                   bloques={bloques.filter((b) => b.mes < hoyMes)}

@@ -37,9 +37,11 @@ type Opciones = {
   habilitado?: boolean
   /** Para no repetir al volver a la ventana: cuándo fue la última actualización (ms). */
   ultima?: () => number
+  /** Al volver a la ventana, no repetir si la última actualización fue hace menos de esto (ms). Por defecto 4 s. */
+  minimoAlVolver?: number
 }
 
-export function useAvisosCambios({ tablas, alCambiar, habilitado = true, ultima }: Opciones) {
+export function useAvisosCambios({ tablas, alCambiar, habilitado = true, ultima, minimoAlVolver = MINIMO_AL_VOLVER }: Opciones) {
   const alCambiarRef = useRef(alCambiar)
   const ultimaRef = useRef(ultima)
   useEffect(() => {
@@ -79,7 +81,7 @@ export function useAvisosCambios({ tablas, alCambiar, habilitado = true, ultima 
     const alVolver = () => {
       if (document.visibilityState !== 'visible') return
       const hace = Date.now() - (ultimaRef.current?.() ?? 0)
-      if (hace > MINIMO_AL_VOLVER) avisarRef.current()
+      if (hace > minimoAlVolver) avisarRef.current()
     }
     window.addEventListener('focus', alVolver)
     document.addEventListener('visibilitychange', alVolver)
@@ -87,7 +89,7 @@ export function useAvisosCambios({ tablas, alCambiar, habilitado = true, ultima 
       window.removeEventListener('focus', alVolver)
       document.removeEventListener('visibilitychange', alVolver)
     }
-  }, [habilitado])
+  }, [habilitado, minimoAlVolver])
 
   // Avisos de la base: otro usuario, otra pestaña, otro teléfono
   const tablasClave = tablas.join(',')

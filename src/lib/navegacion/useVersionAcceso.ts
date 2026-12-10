@@ -4,7 +4,7 @@
  * Mantiene el menú y los permisos al día (migración 175). El layout trae la versión con la que se armó la pantalla;
  * aquí se pregunta de vez en cuando por la actual y, si cambió, se vuelve a pedir el layout con `router.refresh()`
  * (conserva lo que la persona tiene escrito). Cuándo preguntar lo decide `vigilanteVersion` (con freno): al cambiar
- * de pantalla, al volver a la app y cada 30 s mientras se ve; nunca oculta, sin red ni dos a la vez.
+ * de pantalla, al volver a la app y cada 2 min mientras se ve; nunca oculta, sin red ni dos a la vez.
  * Si la persona está escribiendo, el refresco espera a que termine.
  */
 
@@ -15,7 +15,7 @@ import { escribiendo } from '@/lib/datos/useAvisosCambios'
 import { crearVigilanteVersion, decidirRefresco, type Motivo } from './vigilanteVersion'
 import { servidorResponde } from './servidorResponde'
 
-const REVISION_RELOJ_MS = 5_000       // cada cuánto se pregunta al vigilante (él limita a 30 s)
+const REVISION_RELOJ_MS = 5_000       // cada cuánto se pregunta al vigilante (él limita a 2 min)
 const ESPERA_ESCRITURA_MS = 2_500     // si está escribiendo, se vuelve a intentar
 const TIEMPO_MAX_CONSULTA_MS = 10_000 // una consulta colgada no deja al vigilante «en curso» para siempre
 
@@ -114,7 +114,7 @@ export function useVersionAcceso(inicial: number | null): { cambioReciente: numb
     void consultar('ruta')
   }, [pathname, consultar, reanudar])
 
-  // Al volver a la app y cada 30 s mientras se ve
+  // Al volver a la app y cada 2 min mientras se ve
   useEffect(() => {
     montado.current = true
     const alVolver = () => {

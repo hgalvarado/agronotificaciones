@@ -40,7 +40,7 @@ export function decidirRefresco({ escribiendo, visible, enLinea, esperasEscribie
 
 export function crearVigilanteVersion(
   inicial: number | null,
-  { periodoMs = 30_000, minimoMs = 5_000, topeEsperaMs = 300_000, desde = Number.NEGATIVE_INFINITY }: OpcionesVigilante = {},
+  { periodoMs = 120_000, minimoMs = 5_000, topeEsperaMs = 300_000, desde = Number.NEGATIVE_INFINITY }: OpcionesVigilante = {},
 ) {
   let conocida = inicial
   let ultima = desde

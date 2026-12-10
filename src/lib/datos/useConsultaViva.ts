@@ -31,11 +31,13 @@ type Opciones<T> = {
   tablas?: string[]
   /** false = todavía no (ej. falta leer los filtros recordados). */
   habilitado?: boolean
+  /** Al volver a la ventana, no repetir si la última consulta fue hace menos de esto (ms). Por defecto 4 s. */
+  minimoAlVolver?: number
 }
 
 const cache = new Map<string, { filas: unknown[]; en: number }>()
 
-export function useConsultaViva<T>({ clave, leer, tablas = [], habilitado = true }: Opciones<T>) {
+export function useConsultaViva<T>({ clave, leer, tablas = [], habilitado = true, minimoAlVolver }: Opciones<T>) {
   const previa = cache.get(clave)
   const [filas, setFilas] = useState<T[] | null>((previa?.filas as T[]) ?? null)
   const [cargando, setCargando] = useState(!previa)
@@ -145,7 +147,7 @@ export function useConsultaViva<T>({ clave, leer, tablas = [], habilitado = true
     refrescarRef.current = refrescar
   }, [refrescar])
   const ultimaVez = useCallback(() => ultima.current, [])
-  useAvisosCambios({ tablas, alCambiar: refrescar, habilitado, ultima: ultimaVez })
+  useAvisosCambios({ tablas, alCambiar: refrescar, habilitado, ultima: ultimaVez, minimoAlVolver })
 
   /** Cambia las filas en memoria AL INSTANTE (y en la caché), sin ir a la base. */
   const parchar = useCallback(

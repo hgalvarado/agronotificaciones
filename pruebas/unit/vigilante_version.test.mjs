@@ -20,10 +20,10 @@ test('con la pestaña oculta o sin red no consulta', () => {
   assert.equal(v.debeConsultar(c(1_000_000, 'foco')), true) // no quedó «en curso» por las negativas
 })
 
-test('el reloj consulta cada 30 s, ni un ms antes', () => {
+test('el reloj consulta cada 2 min, ni un ms antes', () => {
   const v = crearVigilanteVersion(5, { desde: 0 })
-  assert.equal(v.debeConsultar(c(29_999, 'reloj')), false)
-  assert.equal(v.debeConsultar(c(30_000, 'reloj')), true)
+  assert.equal(v.debeConsultar(c(119_999, 'reloj')), false)
+  assert.equal(v.debeConsultar(c(120_000, 'reloj')), true)
 })
 
 test('ruta y foco respetan 5 s entre consultas (anti-ráfaga al navegar)', () => {
@@ -67,10 +67,10 @@ test('un fallo duplica la espera por cada fallo seguido, con tope, y un acierto 
 
 test('el reloj, tras un fallo, no consulta antes que su periodo', () => {
   const v = crearVigilanteVersion(5, { desde: 0 })
-  assert.equal(v.debeConsultar(c(30_000, 'reloj')), true)
-  v.resultado(null, 30_000)
-  assert.equal(v.debeConsultar(c(59_999, 'reloj')), false)
-  assert.equal(v.debeConsultar(c(60_000, 'reloj')), true)
+  assert.equal(v.debeConsultar(c(120_000, 'reloj')), true)
+  v.resultado(null, 120_000)
+  assert.equal(v.debeConsultar(c(239_999, 'reloj')), false)
+  assert.equal(v.debeConsultar(c(240_000, 'reloj')), true)
 })
 
 test('sincronizar cambia la versión conocida; sincronizar(null) apaga', () => {
