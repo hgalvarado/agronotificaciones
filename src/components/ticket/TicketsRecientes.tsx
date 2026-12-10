@@ -95,6 +95,8 @@ export function TicketsRecientes({
     clave: `tickets-recientes:${desde}:${huella}`,
     leer,
     tablas: ['tickets'],
+    // Al volver a la ventana no se repite la consulta de la lista si se trajo hace menos de 45 s (los cambios de otros llegan por Realtime)
+    minimoAlVolver: 45_000,
   })
 
   // Un cambio de proceso o estado hecho desde esta pantalla: volver a consultar en silencio
