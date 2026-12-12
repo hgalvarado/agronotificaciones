@@ -9,7 +9,7 @@
 | | AgroNotificaciones | AGL Gestión |
 |---|---|---|
 | Qué es | Next.js 16 + Supabase (teléfono/PWA): tickets, permisos, Fertirriego, Inyección, Motores, AgroMétricas, Labores Culturales. `C:\HENRYALVARADO2022\agronotificaciones` | Python + JS de escritorio (JSON/Parquet en OneDrive). **AGL manda**; Supabase solo intermediario. `C:\HENRYALVARADO2022\AGLGestion_App` |
-| Producción | `main` = `ce43fcb` (2026-12-10, Vercel OK). **SQL hasta la 221 en producción y desarrollo. Próximo SQL libre: 222.** | Lo publica SIEMPRE el usuario (`Publicar_Produccion.bat`). `main` local con el **menú lateral nuevo (a22ed82) SIN publicar** |
+| Producción | `main` = `ce43fcb` (2026-12-10, Vercel OK). **SQL hasta la 221 en producción y desarrollo. Próximo SQL libre: 223 (la 222 está solo en desarrollo).** | Lo publica SIEMPRE el usuario (`Publicar_Produccion.bat`). `main` local con el **menú lateral nuevo (a22ed82) SIN publicar** |
 | Ramas | commits en `desarrollo`; `main` solo con «pasa a producción» | `main` local |
 
 **Orden de pase a producción de AgroNoti:** código (merge en worktree aparte, sin `CLAUDE.md` ni este archivo) → esperar Vercel → SQL ×2 cada uno en producción → verificar → anotar aquí.
@@ -20,7 +20,7 @@
 Ya hechos por el usuario (borrados de la lista; el menú de producción de AGL YA tiene los módulos nuevos y /SY01 queda fuera a propósito: lo tiene en el menú del usuario y Alt+8; ojo: `data/sistema/menu_schema.json` del repo NO es el de producción): AGL con menú nuevo publicado (servidor PROD sano, versión cargada = disco); «Publicar a campo» tras la 221; permisos de AgroNoti; rangos de Extractor y variedad Galia; «Fito-Proteccion · Inyeccion»; módulo /DE01 eliminado. «Usuario (AGL)» solo se llena a quienes tengan acceso a AGL o los que el usuario decida (no es necesario para todos).
 
 1. **Log Ingestion de Supabase:** mejoró menos de lo esperado; esperar y volver a mirar (si sigue alto: Logs › API y decir qué ruta domina).
-2. **Alertas viejas de producción:** el usuario contestó «ok» a «solo las 166 cerradas o también las 13 abiertas»: NO es un sí claro. Preguntar el alcance exacto una vez; recomendación: solo las cerradas. Antes de borrar: copiar a esquema `respaldo`, revisar FKs (lecturas, envíos, silencios), una transacción. El push sigue DESACTIVADO.
+2. **Alertas de producción:** HECHO 2026-12-11: se borraron las 166 cerradas (respaldo en `respaldo.alertas_cerradas_20261211` y `respaldo.alertas_lecturas_cerradas_20261211`); quedan las 13 abiertas. **sql/222** (borra solas las cerradas con más de 10 días; disparador al crear una alerta) corrida ×2 y probada en DESARROLLO, PENDIENTE de producción («pasa a producción»; no depende de código). Próximo SQL libre: 223. El push sigue DESACTIVADO.
 3. **Informe forense de seguridad:** lo revisarán después.
 4. Revisar y aprobar en campo lo ya publicado (Corregir registros de Fertirriego, Análisis de savia/extractor, Registros de parámetros PDF, Inyección por zona, Cambiar tanque, Labores Culturales con tema claro del modal).
 5. Del usuario, sin confirmar: planes 1002-040/045 y 5 planes en 0 mz, 24 casos de Emplasticado, permisos /SE01, lotes «1002-055/1002-115» sin nombre en catálogo de Lotes y 1003-200/210/215 fuera del plan 26-27, rotar llaves de servicio, intervalos de mantenimiento del motor M4045-A69 en /EQ01.
