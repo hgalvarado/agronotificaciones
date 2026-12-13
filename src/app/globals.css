@@ -589,6 +589,11 @@ html[data-tema='oscuro'] .campo-legible .text-slate-600 { color: #d2dae6; }
  * borde grueso oscuro y fondo blanco puro, ayuda (placeholder) legible y foco muy marcado. Va en <html> para cubrir
  * también las ventanas (Modal), que se dibujan fuera del módulo. */
 html.ver-mejor { font-size: 17.8px; }
+/* Computadora y tablet grande (1024 px o más): tamaño de siempre (el navegador, normalmente 16 px). Lo de arriba es para el teléfono. */
+@media (min-width: 1024px) {
+  html { font-size: 100%; }
+  html.ver-mejor { font-size: 118.75%; }
+}
 html.ver-mejor body { font-weight: 500; }
 html.ver-mejor .text-slate-300,
 html.ver-mejor .text-slate-400,
