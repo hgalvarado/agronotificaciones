@@ -234,9 +234,9 @@ export function Campo({
     // `label` con `preventDefault`, para que tocarlo abra el globo en
     // vez de enfocar el campo de atrás.
     <Envoltura className={`flex flex-col gap-1.5 ${className}`}>
-      <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
         {etiqueta}
-        {requerido && <span className="ml-0.5 text-red-500">*</span>}
+        {requerido && <span className="ml-0.5 text-red-600">*</span>}
         {ayuda && !ayudaVisible && <Ayuda texto={ayuda} etiqueta={etiqueta} />}
       </span>
       {children}
