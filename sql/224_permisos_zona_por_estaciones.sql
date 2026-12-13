@@ -26,8 +26,11 @@
 -- ORDEN en producción: 223 -> aplicar zonas viejas en AGL -> publicar catálogos de AGL -> 225 -> 224 (x2; revisar la vista).
 -- REVISIÓN previa (sin aplicar, sirve en producción): scripts/permisos-zona-224-diff.sql (se genera con scripts/generar-permisos-zona-224-diff.mjs).
 -- REVERSA:
---   select run_id, hecho_en, origen, usuarios_cambiados, labores_cambiadas, restaurada_en from respaldo.permisos_zona_corridas order by hecho_en desc;
+--   select run_id, hecho_en, origen, usuarios_cambiados, labores_cambiadas, restaurada_en from respaldo.permisos_zona_corridas
+--     where (usuarios_cambiados > 0 or labores_cambiadas > 0) and restaurada_en is null order by hecho_en desc;
 --   select * from respaldo.fn_restaurar_permisos_zona('<run_id>');   -- devuelve las filas de ESA corrida a su estado anterior (y sus labores)
+--   (Las corridas sin cambios no se registran. Una corrida ya restaurada no se puede restaurar otra vez. Si la zona de una persona del snapshot ya no existe
+--   y no quedaría ninguna fila, esa persona se deja como está y se avisa: nadie queda con 0 zonas.)
 --   Tras restaurar, esta migración ya no auto-aplica (hay una corrida restaurada); aplicar de nuevo es decisión manual con la función.
 --   Lo escrito a mano en esas personas después de la corrida se pisa. Las labores se vuelven a ampliar en la próxima publicación de AGL (parche 224x).
 
@@ -237,6 +240,10 @@ begin
      where coalesce(cardinality(c.zonas), 0) > 0 and public._lab_zonas_fundidas(c.zonas) <> c.zonas;
     get diagnostics v_l = row_count;
 
+    if v_u = 0 and v_l = 0 then
+        return query select null::uuid, 0, 0, 0, 0;   -- nada cambió: no se registra corrida (el snapshot quedó vacío)
+        return;
+    end if;
     insert into respaldo.permisos_zona_corridas (run_id, origen, usuarios_cambiados, zonas_quitadas, zonas_agregadas, labores_cambiadas)
     values (v_run, p_origen, v_u, v_q, v_a, v_l);
     return query select v_run, v_u, v_q, v_a, v_l;
@@ -246,12 +253,24 @@ revoke all on function respaldo.fn_aplicar_permisos_zona_20261212(text) from pub
 create or replace function respaldo.fn_restaurar_permisos_zona(p_run_id uuid)
 returns table (o_usuarios integer, o_labores integer)
 language plpgsql set search_path = public, pg_temp as $$
-declare v_u integer; v_l integer;
+declare v_u integer; v_l integer; v_omit integer;
 begin
     if not exists (select 1 from respaldo.permisos_zona_corridas c where c.run_id = p_run_id) then
         raise exception '224: no existe la corrida %', p_run_id;
     end if;
-    with s as (select perfil_id, array_agg(zona_id) as zs from respaldo.permisos_zona_snapshot where run_id = p_run_id group by perfil_id),
+    if exists (select 1 from respaldo.permisos_zona_corridas c where c.run_id = p_run_id and c.restaurada_en is not null) then
+        raise exception '224: la corrida % ya fue restaurada', p_run_id;
+    end if;
+    -- solo zonas y personas que aún existen; quien quedaría con 0 filas NO se toca
+    select count(distinct sn.perfil_id) - (select count(distinct sn2.perfil_id) from respaldo.permisos_zona_snapshot sn2
+             join public.zonas z2 on z2.id = sn2.zona_id join public.perfiles p2 on p2.id = sn2.perfil_id where sn2.run_id = p_run_id)
+      into v_omit from respaldo.permisos_zona_snapshot sn where sn.run_id = p_run_id;
+    if v_omit > 0 then
+        raise notice '224: % persona(s) del snapshot no se restauran (sus zonas o su perfil ya no existen); se dejan como están', v_omit;
+    end if;
+    with s as (select sn.perfil_id, array_agg(sn.zona_id) as zs from respaldo.permisos_zona_snapshot sn
+                 join public.zonas z on z.id = sn.zona_id join public.perfiles pf on pf.id = sn.perfil_id
+                where sn.run_id = p_run_id group by sn.perfil_id),
     del as (
         delete from public.perfiles_zonas pz
          using s

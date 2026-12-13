@@ -138,15 +138,22 @@ do $$ begin
   perform pg_temp.ck(not exists (select 1 from respaldo.permisos_zona_corridas where origen = 'migracion 224' and usuarios_cambiados > 0 and hecho_en > now() - interval '0 seconds' and false), 'x');
 end $$;
 
--- aplicar -> restaurar -> igual al original (y la migración ya no vuelve a aplicar sola)
+-- dos corridas seguidas (la 2.ª sin cambios) dejan UNA sola fila en corridas
+do $$ begin perform pg_temp.ck((select count(*) from respaldo.permisos_zona_corridas) = 1, 'esperaba 1 sola corrida registrada, hay ' || (select count(*) from respaldo.permisos_zona_corridas)); end $$;
+
+-- aplicar -> igual al original (y la migración ya no vuelve a aplicar sola)
 do $$
 declare v_run uuid; r record;
 begin
   select run_id into v_run from respaldo.permisos_zona_corridas where usuarios_cambiados > 0 order by hecho_en limit 1;
+  -- p2: su zona del snapshot ya no existe (simulado) -> no debe quedar con 0 filas ni tocarse
+  update respaldo.permisos_zona_snapshot set zona_id = gen_random_uuid() where run_id = v_run and perfil_id = pg_temp.pid('p2');
   select * into r from respaldo.fn_restaurar_permisos_zona(v_run);
+  perform pg_temp.ck(pg_temp.zn('p2') = 'zona2b,zona3a', 'p2 debía quedar como estaba (sin restaurar)');
+  begin perform respaldo.fn_restaurar_permisos_zona(v_run); raise exception 'segunda restauración debía fallar'; exception when others then perform pg_temp.ck(sqlerrm like '%ya fue restaurada%', 'error inesperado: ' || sqlerrm); end;
   perform pg_temp.ck(r.o_usuarios > 0, 'restaurar no tocó personas');
-  perform pg_temp.ck(not exists (select * from _orig_pz except select perfil_id, zona_id from public.perfiles_zonas)
-                     and not exists (select perfil_id, zona_id from public.perfiles_zonas except select * from _orig_pz), 'tras restaurar perfiles_zonas no es igual al original');
+  perform pg_temp.ck(not exists (select * from _orig_pz where perfil_id <> pg_temp.pid('p2') except select perfil_id, zona_id from public.perfiles_zonas)
+                     and not exists (select perfil_id, zona_id from public.perfiles_zonas where perfil_id <> pg_temp.pid('p2') except select * from _orig_pz), 'tras restaurar perfiles_zonas no es igual al original');
   perform pg_temp.ck(not exists (select 1 from _orig_lab o join public.lab_catalogo c using (id) where o.zonas <> c.zonas), 'tras restaurar las labores no son iguales al original');
   -- con el estado original de vuelta, el diff vuelve a mostrar lo pendiente; revisar incluye a quien GANA zonas que no tenía (p1, p9) y no a p10 (solo cambia a la canónica)
   perform pg_temp.ck((select string_agg(nombre, ',' order by nombre) from respaldo.v_permisos_zona_diff where nombre like 'PRUEBA · ZV%' and revisar)
@@ -155,8 +162,8 @@ begin
 end $$;
 \ir ../../sql/224_permisos_zona_por_estaciones.sql
 do $$ begin
-  perform pg_temp.ck(not exists (select * from _orig_pz except select perfil_id, zona_id from public.perfiles_zonas)
-                     and not exists (select perfil_id, zona_id from public.perfiles_zonas except select * from _orig_pz), 'la migración re-aplicó tras restaurar');
+  perform pg_temp.ck(not exists (select * from _orig_pz where perfil_id <> pg_temp.pid('p2') except select perfil_id, zona_id from public.perfiles_zonas)
+                      and not exists (select perfil_id, zona_id from public.perfiles_zonas where perfil_id <> pg_temp.pid('p2') except select * from _orig_pz), 'la migración re-aplicó tras restaurar');
 end $$;
 select 'OK 224 bloque 1 (completo, publicar, re-correr, aplicar->restaurar)' as resultado;
 rollback;
