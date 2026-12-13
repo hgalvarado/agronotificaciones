@@ -331,7 +331,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
     <ProveedorModoAcceso valor={modoRegistro}>
     <div className="campo-legible flex flex-col gap-3">
       <RegistroServiceWorker />
-      <EncabezadoModulo titulo="Fertirriego" icono="gota" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
+      <EncabezadoModulo compacto titulo="Fertirriego" icono="gota" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
 
       {/* ---- Regresar + estado de conexión (como WhatsApp) + panel Envíos ---- */}
       <EncabezadoEnvios campo={campo} onCorregir={corregirEnvio} />
