@@ -267,7 +267,7 @@ export function VistaBitacora({
   const nSalidas = productosFilas.filter((x) => x.salida > 0 && !x.anulado && x.tipo !== 'ANULACION').length
 
   return (
-    <div className="flex flex-col gap-3" data-libro-bitacora>
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-3" data-libro-bitacora>
       {hayIny && (
         <div data-origen-bitacora>
           <Segmentos etiqueta="Origen del movimiento" valor={origen} onCambiar={setOrigen} opciones={[['todo', `Todo (${cuentaDe('todo')})`], ['fert', `Fertirriego (${cuentaDe('fert')})`], ['iny', `Inyección (${cuentaDe('iny')})`]]} />

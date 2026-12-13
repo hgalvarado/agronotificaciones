@@ -155,10 +155,10 @@ export function VistaTurnos({
               </span>
             </div>
             {abierto && (
-              <div className="flex flex-col gap-3 border-t border-slate-200 bg-slate-100 p-2.5">
-                {visibles.length === 0 && <p className="px-1 py-2 text-base text-slate-700">Este turno no tiene hojas todavía (ni plan ni aplicaciones).</p>}
+              <div className="grid grid-cols-1 items-start gap-3 border-t border-slate-200 bg-slate-100 p-2.5 lg:grid-cols-2">
+                {visibles.length === 0 && <p className="px-1 py-2 text-base text-slate-700 lg:col-span-2">Este turno no tiene hojas todavía (ni plan ni aplicaciones).</p>}
                 {vista === 'recientes' && ocultas > 0 && (
-                  <button type="button" onClick={() => setVista('todo')} className={`min-h-12 rounded-xl px-3 text-base font-bold ring-2 ring-inset ${atrasadosOcultos > 0 ? 'bg-red-50 text-red-900 ring-red-400' : 'bg-white text-brand-800 ring-brand-600/50'}`} data-ver-ocultas>
+                  <button type="button" onClick={() => setVista('todo')} className={`min-h-12 rounded-xl px-3 text-base font-bold lg:col-span-2 ring-2 ring-inset ${atrasadosOcultos > 0 ? 'bg-red-50 text-red-900 ring-red-400' : 'bg-white text-brand-800 ring-brand-600/50'}`} data-ver-ocultas>
                     {atrasadosOcultos > 0 ? `⚠ ${atrasadosOcultos} atrasado${atrasadosOcultos === 1 ? '' : 's'} más viejo${atrasadosOcultos === 1 ? '' : 's'} · ` : ''}Ver {ocultas} hojas más (todo el ciclo)
                   </button>
                 )}

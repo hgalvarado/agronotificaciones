@@ -108,9 +108,11 @@ export function VistaGeneralCapacidad({
           <section key={e.id} data-tarjeta-capacidad={e.nombre} data-destino={e.id} className="flex flex-col gap-2">
             <TituloSeccion texto={e.nombre} cuenta={peor >= 100 ? '⛔ Lleno' : peor >= 85 ? '⚠ Casi lleno' : total.pct === null ? undefined : `${total.pct} %`} />
             {e.zona ? <p className="-mt-1 text-sm font-semibold text-slate-700">{e.zona}</p> : null}
-            {tanques.map(({ c, saldo }) => (
-              <Tanque key={c.material_id} nombre={nombre(c.material_id)} unidad={unidad(c.material_id)} saldo={saldo} capacidad={c.capacidad} nota={notaPrestamo(c, nombre)} />
-            ))}
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+              {tanques.map(({ c, saldo }) => (
+                <Tanque key={c.material_id} nombre={nombre(c.material_id)} unidad={unidad(c.material_id)} saldo={saldo} capacidad={c.capacidad} nota={notaPrestamo(c, nombre)} />
+              ))}
+            </div>
             {e.permisos.capacidad && (
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" className="min-h-12 rounded-xl bg-white text-base font-bold text-brand-800 ring-2 ring-inset ring-brand-600/50 disabled:opacity-50" disabled={!enLinea} onClick={() => onCambiarCapacidad(e)} data-cambiar-capacidad>

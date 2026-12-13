@@ -55,7 +55,7 @@ export function VistaRelevos({
   }
   const BTN = 'min-h-14 rounded-xl px-3 text-lg font-bold ring-2 ring-inset'
   return (
-    <div className="flex flex-col gap-3" data-vista-relevos>
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2" data-vista-relevos>
       {pendientesLocales.map((o) => (
         <div key={o.id} className="rounded-xl bg-amber-50 p-3 ring-2 ring-inset ring-amber-400">
           <p className="text-base font-bold text-amber-900">{o.resumen}</p>
@@ -68,7 +68,7 @@ export function VistaRelevos({
         </div>
       ))}
       {relevos.length === 0 && pendientesLocales.length === 0 && (
-        <p className="rounded-xl bg-white px-4 py-6 text-center text-lg text-slate-700 ring-1 ring-inset ring-slate-300">Todavía no hay relevos en esta estación.</p>
+        <p className="rounded-xl bg-white px-4 py-6 text-center text-lg text-slate-700 ring-1 ring-inset ring-slate-300 lg:col-span-2">Todavía no hay relevos en esta estación.</p>
       )}
       {relevos.map((r) => {
         const e = ESTILO[r.estado]

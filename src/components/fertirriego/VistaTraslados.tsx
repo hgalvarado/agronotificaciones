@@ -115,7 +115,7 @@ export function VistaTraslados({
       {porAutorizar.length > 0 && (
         <div>
           <div className="mb-2"><TituloSeccion texto="Te toca autorizar" cuenta={String(porAutorizar.length)} /></div>
-          <div className="flex flex-col gap-2" data-por-autorizar>
+          <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2" data-por-autorizar>
             {porAutorizar.map((t) => tarjeta(t, estacion.permisos.autorizar_traslado ? [{ a: 'autorizar', texto: '✔ Autorizar' }, { a: 'no_autorizar', texto: '✖ No autorizar', tono: 'malo' }] : []))}
             {!estacion.permisos.autorizar_traslado && <p className="text-base font-semibold text-amber-900">Tu rol no puede autorizar traslados. Avísale a quien sí puede.</p>}
           </div>
@@ -124,7 +124,7 @@ export function VistaTraslados({
       {llegando.length > 0 && (
         <div>
           <div className="mb-2"><TituloSeccion texto="Viene en camino" cuenta={String(llegando.length)} /></div>
-          <div className="flex flex-col gap-2" data-llegando>
+          <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2" data-llegando>
             {llegando.map((t) => tarjeta(t, estacion.permisos.trasladar ? [{ a: 'aceptar', texto: '✔ Recibir' }, { a: 'rechazar', texto: '✖ Rechazar', tono: 'malo' }] : []))}
           </div>
         </div>
@@ -132,7 +132,7 @@ export function VistaTraslados({
       {esperando.length > 0 && (
         <div>
           <div className="mb-2"><TituloSeccion texto="Esperan autorización" cuenta={String(esperando.length)} /></div>
-          <div className="flex flex-col gap-2" data-esperando-autorizacion>
+          <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2" data-esperando-autorizacion>
             {esperando.map((t) => tarjeta(t, [{ a: 'cancelar', texto: 'Cancelar traslado', tono: 'malo' }]))}
           </div>
         </div>
@@ -142,7 +142,7 @@ export function VistaTraslados({
         {resto.length === 0 ? (
           <p className="rounded-xl bg-white px-4 py-5 text-center text-lg text-slate-700 ring-1 ring-inset ring-slate-300">No hay traslados.</p>
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2">
             {resto.map((t) => tarjeta(t, t.estado === 'POR_AUTORIZAR' && t.creado_por === yo.id ? [{ a: 'cancelar', texto: 'Cancelar traslado', tono: 'malo' }] : []))}
           </div>
         )}

@@ -292,6 +292,7 @@ export function MarcoRegistro({
     <Modal
       abierto
       fondoSuave={Boolean(asistente) || fondoSuave}
+      ancho={asistente || fondoSuave ? 'medio' : 'normal'}
       onCerrar={onCerrar}
       titulo={`${correccion ? 'Corregir · ' : ''}${titulo}${titulo.includes(estacion.nombre) ? '' : ` · ${estacion.nombre}`}`}
       pie={
