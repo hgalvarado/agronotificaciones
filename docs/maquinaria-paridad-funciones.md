@@ -210,7 +210,7 @@ AGL = `/MQ01` (pestañas Resumen · Uso y plan de horas · Tickets · Horómetro
 
 ### 3.A Exportación SAP (ALTO: hoy es el uso diario del usuario)
 
-Hoy se exporta desde `/horometros` y `/labores` un libro con **dos hojas** que se pega al libro mensual (`docs/maquinaria-sap-co12-analisis.md`). AGL debe producir **exactamente las mismas columnas y filas**:
+Hoy se exporta desde `/horometros` y `/labores` un libro con **dos hojas** que se pega al libro mensual («documento eliminado 2026-12-12 (ver git)»). AGL debe producir **exactamente las mismas columnas y filas**:
 
 - **Hoja «Labores»**, columnas en este orden: `Fecha · Ticket · Ubicación Técnica · Tarea · Operación · Equipo · Horas Notificadas · Labor · Ciclo`. **Dos filas por línea de lote**: la operación del tractor (`operacion_equipo`, 4 dígitos con ceros: 0050) y la del implemento (`operacion_implemento`, 0300), con **el mismo equipo (el del horómetro) y las mismas horas de la línea**; la fila del implemento se omite si no hay implemento. `Ubicación Técnica` y `Tarea` van **solo con el código** (corta en `·`, `—`, `–`, `|` o `/`; respeta el guion corto de `1002-110`). Horas = `horas_linea` (prorrateada) → `horas_costeadas` → `horas_maquina`.
 - **Hoja «Horómetros»**: `Fecha · Equipo · Horómetro Inicial · Horómetro Final · Turno · Ticket · Departamento · Operador` (operador = «código nombre»).

@@ -1,7 +1,7 @@
 # Maquinaria, labores, horómetros y tickets: AGL dueño, Supabase intermediario (2026-12-03)
 
 Estado: dirección aprobada por el usuario (enfoque A, empezar por la fase 1). Este documento fija el diseño de la
-arquitectura y el alcance de la fase 1. El análisis de catálogos de la fase 1 está en `docs/maquinaria-fase1-analisis.md`.
+arquitectura y el alcance de la fase 1. El análisis de catálogos de la fase 1 está en «documento eliminado 2026-12-12 (ver git)».
 
 ## Intención
 El usuario quiere que AGL sea el dueño de todo lo de maquinaria, labores, horómetros, tickets y el plan de Emplasticado

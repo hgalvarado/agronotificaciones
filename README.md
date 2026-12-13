@@ -1,6 +1,6 @@
 # AgroNotificaciones — App web (Next.js + Supabase)
 
-Plataforma de control operativo de maquinaria agrícola. Ver `../ARQUITECTURA.md` (o el documento que te entregué antes) para el diseño completo de base de datos, RLS y lógica de negocio.
+Plataforma de control operativo de maquinaria agrícola. El diseño de base de datos, RLS y lógica de negocio vive en `sql/` (migraciones) y en el código; el estado del trabajo, en `proyecto-seguimiento.md`.
 
 ## 1. Requisitos
 

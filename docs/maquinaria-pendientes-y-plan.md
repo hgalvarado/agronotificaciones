@@ -4,10 +4,10 @@ Tablero único para ir resolviendo juntos. Estados: ✅ hecho · 🔧 en curso �
 Nada de esto está en producción salvo lo marcado. Producción solo con «pasa a producción».
 
 ## A. Ya hecho (en `desarrollo` / AGL `main` local, sin publicar)
-- ✅ Análisis de la carpeta de notificaciones SAP: `docs/maquinaria-sap-co12-analisis.md`.
+- ✅ Análisis de la carpeta de notificaciones SAP: «documento eliminado 2026-12-12 (ver git)».
 - ✅ `sql/206` `fn_maq_exportar` (solo lectura, 27 tablas, huella sha256). Corrida ×2 en DESARROLLO.
 - ✅ AGL `/MQ01` v1 (bajada + lectura) commit `d0051d3`; 17/17 pruebas.
-- ✅ Análisis de Emplasticado: `docs/emplasticado-a-agl-analisis.md`.
+- ✅ Análisis de Emplasticado: «documento eliminado 2026-12-12 (ver git)».
 - ✅ `sql/207` avance por zona y etapa sin duplicar lotes con 2 filas de plan (corrida ×2 en DESARROLLO; resultado idéntico al anterior en los datos de hoy).
 
 ## B. En curso (agente AGL, mismo trabajo)
@@ -43,7 +43,7 @@ Nada de esto está en producción salvo lo marcado. Producción solo con «pasa 
 2. ⏳ Emplasticado en AGL (`/EM01`): pantalla de avance plan vs real + publicar el plan de AGL a Supabase.
 3. ⏳ Operaciones de las órdenes (el usuario las baja al Gestor de Órdenes) → llave orden+operación+puesto en AGL.
 4. ⏳ Editar/cerrar ticket y cambiar proceso desde AGL (cola de órdenes AGL→Supabase con la cuenta «Integración AGL»).
-5. ⏳ Catálogos de maquinaria a AGL como dueño (M0–M9 de `maquinaria-fase1-analisis.md`).
+5. ⏳ Catálogos de maquinaria a AGL como dueño (M0–M9 de «documento eliminado 2026-12-12 (ver git)»).
 6. ⏳ Archivo con huella + purga de Supabase + ventana de visibilidad y rehidratación.
 7. ⏳ Notificación CO12 desde AGL (mecanización y mano de obra, verificación por fila, crea órdenes faltantes con CO01).
 8. ⏳ Conciliación (KSB1, planilla) y reportes.
@@ -81,7 +81,7 @@ AGL manda, Supabase intermediario; sincronizador ÚNICO (bajar y subir todo con 
 ### H5. Pedidos del usuario aún NO cumplidos (prioridad)
 1. Ventanas flotantes grandes y cómodas en Maquinaria/Emplasticado/catálogos. 2. Edición en cuadrícula con permisos de AgroNoti (no editar notificados a SAP). 3. Marcar horómetros sin continuidad y ver cantidad de labores por horómetro. 4. Rapidez y scroll (encabezado de la tabla desaparece al hacer scroll; ~230 px de cabecera antes de la primera fila). 5. SEGMENTADORES (filtros de botón de un clic). 6. Control único de sincronización (cápsula). 7. Paridad total con AgroNoti (ver `docs/maquinaria-paridad-funciones.md`: 25 brechas). 8. PRUEBA EN PRODUCCIÓN pedida por el usuario: en su AGL real (`localhost:5000`) crear un ticket en falso, hacer cambios, borrarlo y comprobar fluidez; requiere que primero publique el AGL nuevo (hacerlo con Chrome: `http://localhost:5000/#/torre-control/maquinaria`, pestaña Tickets › «Nuevo ticket»; borrar el ticket de prueba al terminar y confirmar en AgroNoti que desapareció).
 ### H6. Siguiente ronda (después de lo anterior)
-Notificación CO12 desde AGL (hoy; ver `docs/maquinaria-sap-co12-analisis.md`; crear órdenes faltantes con CO01; operaciones del Gestor), bloque 2 de catálogos (M4 labores/categorías/proveedores, M5 implementos, M6 operadores, M7 tarifas como vigencias, M8 objetivos), cola/archivo y purga de Supabase con huella + ventana de visibilidad, conciliación KSB1/planilla, migrar pantallas de análisis de AGL al componente de gráficos común (empezar por Fertirriego › Comparativo), limpieza M0 (tablas vacías que usan funciones de costos: redefinir antes de borrar), datos de Emplasticado (1002-040/045 intercambiados, 5 planes en 0 mz).
+Notificación CO12 desde AGL (hoy; ver «documento eliminado 2026-12-12 (ver git)»; crear órdenes faltantes con CO01; operaciones del Gestor), bloque 2 de catálogos (M4 labores/categorías/proveedores, M5 implementos, M6 operadores, M7 tarifas como vigencias, M8 objetivos), cola/archivo y purga de Supabase con huella + ventana de visibilidad, conciliación KSB1/planilla, migrar pantallas de análisis de AGL al componente de gráficos común (empezar por Fertirriego › Comparativo), limpieza M0 (tablas vacías que usan funciones de costos: redefinir antes de borrar), datos de Emplasticado (1002-040/045 intercambiados, 5 planes en 0 mz).
 ### H7. Reglas de trabajo vigentes
 Español corto; sin publicar AGL (lo publica el usuario); AgroNoti a producción solo con «pasa a producción» (worktree desde origin/main + merge desarrollo + push, esperar Vercel, SQL ×2 con `psql -1`; ensayo previo con BEGIN…ROLLBACK); no tocar `menu_schema.json`; seguimiento en las DOS copias idénticas; agentes con `git add` por ruta; cada agente verifica con clics antes de devolver; los agentes pueden cortarse por el límite de uso de 5 h (reanudar con SendMessage).
 
@@ -93,7 +93,7 @@ En el AGL real (`localhost:5000`, versión publicada antes de los últimos arreg
 **Commits del rediseño ya en AGL `main` local (en orden):** `0243ce6` un solo scroll + encabezado de columnas fijo + cabecera compacta · `4a293d3` `VentanaFlotante.js` (arrastrable, redimensionable, recuerda tamaño, Esc/Ctrl+Enter) y editores de Maquinaria en ventana grande · `ebfa370` horómetros con `n_labores`, mz, continuidad, repetida, notificado; listas con ids para filtrar en memoria · `43eaa4f` segmentadores de un clic (filtro en memoria, contadores, «solo este», ventana), caché por rango, `cambiarFilas` en DataGrid, columna Labor · `e82b33d` prueba de listas · `c7b4747` edición en cuadrícula (horómetros y labores) con reglas de AgroNoti: filas notificadas con candado, masivo con confirmación.
 **Falta del rediseño (verificar contra el brief, etapas):** 0 mediciones antes/después con datos reales; 4 marcas de fila completa por continuidad + filtro rápido «Solo sin continuidad» + contador + «Ver lectura anterior/siguiente» y columna «Labores» visible y filtrable (confirmar que quedó en pantalla); edición en cuadrícula de TICKETS y de renglones de labor; aplicar `VentanaFlotante` y segmentadores a /EM01, /PT01 y catálogos; 5 paridad (tarjetas «horas sin notificar»/«horómetro malo», duplicar, agregar horómetro/labor a ticket, fila rápida, alta rápida, tabla de Labores por línea de lote); pruebas y clics (ventanas, scroll, inline, continuidad, segmentadores) en claro/oscuro 1280/1600; informe con rendimiento antes/después y tabla regla→permiso.
 **Cómo retomar:** si la sesión conserva al agente, `SendMessage` a `ab7d70b44c5f49219` («continúa donde quedaste; revisa `git log`/`git status` y `docs/maquinaria-brief-rediseno.md`»). Si no, lanzar un agente nuevo (Sonnet) con ese brief y decirle qué commits ya existen (arriba). Después: correr TODAS las pruebas de AGL (`prueba_maquinaria`, `_plan`, `_edicion`, `prueba_emplasticado`, `prueba_catalogos_maquinaria`, `prueba_sincronizacion`, `prueba_seguridad_capas`, `prueba_labores_culturales`, `prueba_motores_bajada`), commitear lo pendiente, pedir al usuario que PUBLIQUE AGL (Publicar_Produccion.bat + arranque.py + reiniciar) y entonces repetir en su AGL real (`localhost:5000`) la prueba con Chrome: crear ticket falso, «Agregar equipo», crear/editar horómetro y labor, editar en cuadrícula, cambiar proceso, eliminar todo al final (hoy ya se probó crear/cambiar proceso/eliminar sin equipos: OK, §H8).
-**Orden recomendado al terminar el rediseño:** (a) notificación CO12 desde AGL (el usuario dijo «hoy integraremos las notificaciones desde AGL»; leer `docs/maquinaria-sap-co12-analisis.md`; las órdenes están en el Gestor, el usuario baja las operaciones al Gestor); (b) segunda ronda de paridad; (c) bloque 2 de catálogos M4–M8; (d) CAT-120G a AGL; (e) migrar gráficos de otras pantallas al componente común.
+**Orden recomendado al terminar el rediseño:** (a) notificación CO12 desde AGL (el usuario dijo «hoy integraremos las notificaciones desde AGL»; leer «documento eliminado 2026-12-12 (ver git)»; las órdenes están en el Gestor, el usuario baja las operaciones al Gestor); (b) segunda ronda de paridad; (c) bloque 2 de catálogos M4–M8; (d) CAT-120G a AGL; (e) migrar gráficos de otras pantallas al componente común.
 **Estado de producción (no cambió):** AgroNoti `main` `c19e014`, SQL hasta 212. Próximo SQL libre 213.
 
 ## J. CORTE POR LÍMITE DE USO (2026-12-07, ~19:30; uso al ~94 % del límite de 5 h) — instrucciones para la sesión siguiente
@@ -215,7 +215,7 @@ Equipos, operadores, labores y las relaciones labor↔tarea↔implemento los cre
 
 ## W. 2026-12-08: CATÁLOGOS CERRADOS
 Publicados «Procesos SAP» y «Tareas SAP»: T908 en CAT; 25 tareas (solo SERVICIO sin proceso). Los 14 catálogos sin nada pendiente y sincronización sin errores. Movimientos intactos (298 / 2.106 / 2.184 / 2.690).
-**SIGUIENTE: notificación CO12 desde AGL** (ver `docs/maquinaria-sap-co12-analisis.md`). Falta del usuario: bajar al Gestor las operaciones de las órdenes; corregir 3 lecturas y planes de Emplasticado antes de la primera notificación.
+**SIGUIENTE: notificación CO12 desde AGL** (ver «documento eliminado 2026-12-12 (ver git)»). Falta del usuario: bajar al Gestor las operaciones de las órdenes; corregir 3 lecturas y planes de Emplasticado antes de la primera notificación.
 
 ## X. 2026-12-08: OPERACIONES de las órdenes SAP (primer paso de CO12)
 AGL: pestaña «Operaciones» en /OS01; «Bajar de SAP» (COHV) trae órdenes y después sus operaciones (lista PPIOO000, disposición `/HRS NOTIFIC`): AUFNR, VORNR, ARBPL, LTXA1, LAR02/03, RUECK, VSTTXT, ISM02/03 (ya notificado), BMSCH, VGW02/03. Guardado `data/ordenes_sap_operaciones/operaciones.parquet`. Probado contra SAP real (PEP 1001-020-0016: 19 órdenes, 259 operaciones, 21 s) y con clics. Sin probar: bajada de TODAS las órdenes (estimado varios minutos).

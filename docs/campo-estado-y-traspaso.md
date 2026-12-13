@@ -18,7 +18,7 @@ el parametrista solo usa AgroMétricas.
 Documentos de diseño y planes (todos aprobados por el usuario):
 - Diseño: `docs/superpowers/specs/2026-11-22-campo-inyeccion-motores-design.md` (§9 llamadas mías, §10 aclaración del tanque).
 - Planes: `docs/superpowers/plans/2026-11-22-campo-bloque1-menu-y-devolucion-a-bodega.md`, `...-bloque2-inyeccion-por-lote.md`,
-  `...-bloque3-motores-y-combustible.md`. Anterior: `...2026-11-21-planificador-actividades-campo-design.md`.
+  `...-bloque3-motores-y-combustible.md`. Anterior: `...«documento eliminado 2026-12-12 (ver git)».
 
 ## 2. Reglas que mandan (el usuario las puso; no se discuten)
 
