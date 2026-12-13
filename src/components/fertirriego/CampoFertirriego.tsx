@@ -469,7 +469,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                   aria-selected={pestana === p.clave}
                   data-pestana={p.clave}
                   onClick={() => setPestana(p.clave)}
-                  className={`min-h-14 rounded-xl px-2 py-2 text-base font-bold leading-tight ring-2 ring-inset transition-colors ${
+                  className={`min-h-14 min-w-0 rounded-xl px-1 py-2 text-[15px] font-bold min-[360px]:px-2 min-[360px]:text-base leading-tight ring-2 ring-inset transition-colors ${
                     pestana === p.clave ? 'bg-brand-700 text-white ring-brand-700 shadow-sm' : 'bg-white text-slate-800 ring-slate-300 hover:ring-brand-500'
                   }`}
                 >
