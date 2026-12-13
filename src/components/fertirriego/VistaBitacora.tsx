@@ -33,6 +33,7 @@ import type { EstadoCampo, Operacion } from '@/lib/fertirriego/tipos'
 import { detalleAplicacion, indiceDeCumplimiento } from '@/lib/inyeccion/detalleBitacora'
 import type { EstadoInyeccion } from '@/lib/inyeccion/estado'
 import { InsigniaMovimiento } from './InsigniaMovimiento'
+import { Segmentos } from '@/components/campo/kit'
 import { EncabezadoDia } from '@/components/campo/EncabezadoDia'
 import { cumplimientoPorAplicacion } from '@/lib/fertirriego/cumplimiento'
 import { CumplimientoAplicacion } from './CumplimientoAplicacion'
@@ -257,42 +258,17 @@ export function VistaBitacora({
   return (
     <div className="flex flex-col gap-3" data-libro-bitacora>
       {hayIny && (
-        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Origen del movimiento" data-origen-bitacora>
-          {(
-            [
-              ['todo', 'Todo'],
-              ['fert', 'Fertirriego'],
-              ['iny', 'Inyección'],
-            ] as const
-          ).map(([v, t]) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={origen === v}
-              onClick={() => setOrigen(v)}
-              data-origen={v}
-              className={`min-h-12 rounded-xl text-base font-bold ring-2 ring-inset ${origen === v ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-800 ring-slate-300'}`}
-            >
-              {t} <span className="text-sm font-semibold opacity-80">({cuentaDe(v)})</span>
-            </button>
-          ))}
+        <div data-origen-bitacora>
+          <Segmentos etiqueta="Origen del movimiento" valor={origen} onCambiar={setOrigen} opciones={[['todo', `Todo (${cuentaDe('todo')})`], ['fert', `Fertirriego (${cuentaDe('fert')})`], ['iny', `Inyección (${cuentaDe('iny')})`]]} />
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2" role="tablist">
-        {([['libro', '📖 Libro (todo)'], ['resumen', '▦ Resumen']] as const).map(([k, n]) => (
-          <button key={k} type="button" role="tab" aria-selected={hoja === k} onClick={() => setHoja(k)} data-hoja={k} className={`min-h-14 rounded-xl text-base font-bold ring-2 ring-inset ${hoja === k ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-800 ring-slate-300'}`}>
-            {n}
-          </button>
-        ))}
+      <div data-hojas>
+        <Segmentos etiqueta="Hoja de la bitácora" valor={hoja} onCambiar={setHoja} opciones={[['libro', '📖 Libro (todo)'], ['resumen', '▦ Resumen']]} />
       </div>
 
-      <div className="grid grid-cols-4 gap-2" role="group" aria-label="Periodo" data-periodos>
-        {PERIODOS.map(([k, n, d, h]) => (
-          <button key={k} type="button" aria-pressed={periodoActivo === k} onClick={() => poner({ desde: d, hasta: h })} data-periodo={k} className={`min-h-12 rounded-xl text-base font-bold ring-2 ring-inset ${periodoActivo === k ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-800 ring-slate-300'}`}>
-            {n}
-          </button>
-        ))}
+      <div data-periodos>
+        <Segmentos etiqueta="Periodo" valor={periodoActivo} onCambiar={(k) => { const p = PERIODOS.find((x) => x[0] === k); if (p) poner({ desde: p[2], hasta: p[3] }) }} opciones={PERIODOS.map(([k, n]) => [k, n] as [string, string])} data="periodo" />
       </div>
 
       {/* ---- Barra de filtros (se abre y cierra) ---- */}

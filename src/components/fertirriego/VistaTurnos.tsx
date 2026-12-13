@@ -9,11 +9,12 @@
  */
 
 import { useState } from 'react'
-import { hoyIso, sumarDias } from '@/lib/fechas/zona'
+import { hoyIso } from '@/lib/fechas/zona'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import { nombrePersona } from '@/lib/fertirriego/bitacora'
 import { aplicacionesDelTurno, ddtsDelTurno, diasEntre, tarjetasDelTurno, textoDdt, type ProductoTarjeta, type TarjetaDdt } from '@/lib/fertirriego/ddt'
-import { ordenarTurnos } from '@/lib/fertirriego/fichaTurno'
+import { ordenarTurnos, tonoDeCiclo } from '@/lib/fertirriego/fichaTurno'
+import { Segmentos } from '@/components/campo/kit'
 import type { EstadoCampo, Estacion, Material, Operacion, Persona } from '@/lib/fertirriego/tipos'
 import { EtiquetaTurno } from './FichaTurno'
 import { puedeRegistrar } from './MarcoRegistro'
@@ -70,11 +71,11 @@ export function VistaTurnos({
   const turnos = ordenarTurnos(estado.turnos.filter((t) => t.estacion_id === estacion.id), hoy)
   const modoAcceso = useModoAcceso()
   const regla = puedeRegistrar(estacion, yo, modoAcceso)
-  const [abiertos, setAbiertos] = useState<Record<string, boolean>>({})
-  const [todo, setTodo] = useState<Record<string, boolean>>({})
+  const [sel, setSel] = useState<string>('')
+  // Orden: lo nuevo primero (por defecto) o lo viejo primero. Vista: las últimas 3 y las próximas 3, o todo.
+  const [orden, setOrden] = useState<'nuevo' | 'viejo'>('nuevo')
+  const [vista, setVista] = useState<'recientes' | 'todo'>('recientes')
   const material = (id: string): Material | undefined => estado.materiales.find((m) => m.id === id)
-  const desde = sumarDias(hoy, -14)
-  const hasta = sumarDias(hoy, 3)
 
   if (turnos.length === 0) {
     return <p className="rounded-xl bg-white px-4 py-6 text-center text-lg text-slate-700 ring-1 ring-inset ring-slate-300">La estación no tiene turnos activos publicados desde AGL.</p>
@@ -82,26 +83,60 @@ export function VistaTurnos({
 
   const estadoDe = (c: TarjetaDdt): Est => (c.tipo === 'extra' ? 'extra' : c.aplicaciones.length > 0 ? 'aplicado' : c.fecha < hoy ? 'atrasado' : c.fecha === hoy ? 'hoy' : 'proximo')
 
+  const turnoSel = turnos.find((x) => x.id === sel) ?? turnos[0]
+  /** Cuántos DDT atrasados tiene un turno (para la marca roja de su pestaña). */
+  const atrasadosDe = (id: string, siembra: string | null) =>
+    tarjetasDelTurno(ddtsDelTurno(estado.plan, id), aplicacionesDelTurno(estado.aplicaciones, cola, id, siembra)).filter((c) => c.tipo === 'plan' && c.aplicaciones.length === 0 && c.fecha < hoy).length
+
   return (
     <div className="flex flex-col gap-3" data-vista-turnos>
-      {turnos.map((t, idx) => {
+      {/* Los turnos como PESTAÑAS: cambiar de uno a otro es un toque */}
+      {turnos.length > 1 && (
+        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Turnos" data-pestanas-turnos>
+          {turnos.map((t) => {
+            const activo = t.id === turnoSel.id
+            const atr = atrasadosDe(t.id, t.fecha_siembra)
+            const tono = tonoDeCiclo(t.ciclo)
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={activo}
+                data-pestana-turno={t.turno}
+                onClick={() => setSel(t.id)}
+                className={`relative min-h-14 shrink-0 rounded-t-xl border-b-4 px-3.5 py-1.5 text-left ${activo ? 'border-brand-600 bg-white shadow-sm ring-1 ring-inset ring-slate-300' : 'border-transparent bg-slate-200 text-slate-700 hover:bg-slate-100'}`}
+              >
+                <span className="block whitespace-nowrap text-base font-extrabold text-slate-900">{t.turno}</span>
+                <span className={`block whitespace-nowrap text-xs font-bold ${tono === 'violeta' ? 'text-violet-800' : tono === 'azul' ? 'text-sky-800' : 'text-slate-700'}`}>{t.ciclo ?? 'sin ciclo'}</span>
+                {atr > 0 && <span className="absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-extrabold text-white" aria-label={`${atr} atrasados`}>{atr}</span>}
+              </button>
+            )
+          })}
+        </div>
+      )}
+      <div className="grid grid-cols-1 gap-2" data-controles-turnos>
+        <Segmentos etiqueta="Qué hojas ver" valor={vista} onCambiar={setVista} opciones={[['recientes', 'Últimas 3 · próximas 3'], ['todo', 'Todo']]} data="vista" />
+        <Segmentos etiqueta="Orden" valor={orden} onCambiar={setOrden} opciones={[['nuevo', '↓ Nuevo a viejo'], ['viejo', '↑ Viejo a nuevo']]} data="orden" />
+      </div>
+      {[turnoSel].map((t) => {
         const tarjetas = tarjetasDelTurno(ddtsDelTurno(estado.plan, t.id), aplicacionesDelTurno(estado.aplicaciones, cola, t.id, t.fecha_siembra))
         const horasDe = (fechas: string[], fecha: string) => estado.bitacora_riego.find((b) => b.turno_ciclo_id === t.id && (fechas.includes(b.fecha) || b.fecha === fecha)) ?? null
-        const abierto = abiertos[t.id] ?? (turnos.length === 1 || idx === 0)
-        const verTodo = todo[t.id] ?? false
-        const enVentana = (c: TarjetaDdt) => verTodo || (c.fecha >= desde && c.fecha <= hasta) || (c.tipo === 'plan' && c.aplicaciones.length === 0 && c.fecha < hoy) || c.fechasReales.some((f) => f >= desde && f <= hasta)
-        const visibles = tarjetas.filter(enVentana).sort((a, b) => {
-          const ra = estadoDe(a) === 'aplicado' || a.tipo === 'extra' ? 1 : 0
-          const rb = estadoDe(b) === 'aplicado' || b.tipo === 'extra' ? 1 : 0
-          return ra - rb || (ra ? b.fecha.localeCompare(a.fecha) : a.fecha.localeCompare(b.fecha))
-        })
+        const abierto = true
+        // «Últimas 3 · próximas 3»: las 3 hojas más recientes de hoy hacia atrás (aplicadas, de hoy o extra) + las 3 próximas;
+        // lo ATRASADO (plan que ya tocaba y no se aplicó) siempre se ve: es trabajo pendiente.
+        const pasadas = tarjetas.filter((c) => c.fecha <= hoy && estadoDe(c) !== 'atrasado').sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 3)
+        const futuras = tarjetas.filter((c) => c.fecha > hoy).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 3)
+        const atrasadas = tarjetas.filter((c) => estadoDe(c) === 'atrasado')
+        const elegidas = vista === 'todo' ? tarjetas : [...new Set([...atrasadas, ...pasadas, ...futuras])]
+        const visibles = [...elegidas].sort((a, b) => (orden === 'nuevo' ? b.fecha.localeCompare(a.fecha) : a.fecha.localeCompare(b.fecha)))
         const cuenta = (e: Est) => tarjetas.filter((c) => estadoDe(c) === e).length
         /** Fertilizantes (los del análisis) primero; después por nombre. */
         const ordenarProductos = (ps: ProductoTarjeta[]) =>
           [...ps].sort((a, b) => Number(Boolean(material(b.material_id)?.analisis)) - Number(Boolean(material(a.material_id)?.analisis)) || (material(a.material_id)?.descripcion ?? '').localeCompare(material(b.material_id)?.descripcion ?? '', 'es'))
         return (
           <section key={t.id} className="rounded-2xl bg-white shadow-sm ring-1 ring-inset ring-slate-300" data-turno={t.turno}>
-            <button type="button" onClick={() => setAbiertos((a) => ({ ...a, [t.id]: !abierto }))} aria-expanded={abierto} className="flex min-h-16 w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left">
+            <div className="flex min-h-16 w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left">
               <span className="min-w-0">
                 <span className="block text-lg font-bold text-slate-900"><EtiquetaTurno turno={t} siembra /></span>
                 <span className="block text-sm text-slate-700">{t.area_mz ? `${cantidad(t.area_mz)} mz` : ''}{t.orden_sap ? ` · orden ${t.orden_sap}` : ''}</span>
@@ -113,8 +148,7 @@ export function VistaTurnos({
                   {cuenta('extra') > 0 && <span className="rounded-full bg-orange-100 px-2.5 py-0.5 text-orange-900">＋ {cuenta('extra')} extra</span>}
                 </span>
               </span>
-              <span className="shrink-0 text-xl font-bold text-brand-800" aria-hidden="true">{abierto ? '▴' : '▾'}</span>
-            </button>
+            </div>
             {abierto && (
               <div className="flex flex-col gap-3 border-t border-slate-200 bg-slate-100 p-2.5">
                 {visibles.length === 0 && <p className="px-1 py-2 text-base text-slate-700">Sin hojas en estos días.</p>}
@@ -250,10 +284,6 @@ export function VistaTurnos({
                     </article>
                   )
                 })}
-                <button type="button" onClick={() => setTodo((a) => ({ ...a, [t.id]: !verTodo }))} aria-pressed={verTodo} className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-white text-base font-bold text-brand-800 ring-2 ring-inset ring-brand-600/50 hover:bg-brand-50" data-ver-todo-ciclo>
-                  <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 7v5l3 2" /></svg>
-                  {verTodo ? 'Solo las últimas 2 semanas' : 'Todo el ciclo'}
-                </button>
               </div>
             )}
           </section>

@@ -292,3 +292,27 @@ export function Ticket({
     </div>
   )
 }
+
+/**
+ * Segmentos: UNA píldora gris con opciones adentro (la elegida se levanta en blanco). Es un control de «dentro de la
+ * pantalla» (periodo, hoja, orden): se ve distinto y más chico que las pestañas principales, que son botones verdes grandes.
+ */
+export function Segmentos<T extends string>({ opciones, valor, onCambiar, etiqueta, data }: { opciones: [T, string][]; valor: T; onCambiar: (v: T) => void; etiqueta: string; data?: string }) {
+  return (
+    <div className="flex rounded-full bg-slate-200 p-1 ring-1 ring-inset ring-slate-300" role="radiogroup" aria-label={etiqueta} data-segmentos={data}>
+      {opciones.map(([v, t]) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={valor === v}
+          data-opcion={v}
+          onClick={() => onCambiar(v)}
+          className={`min-h-11 flex-1 rounded-full px-2 text-sm font-bold leading-tight transition-colors ${valor === v ? 'bg-white text-slate-900 shadow ring-1 ring-slate-400' : 'text-slate-700 hover:bg-slate-100'}`}
+        >
+          {t}
+        </button>
+      ))}
+    </div>
+  )
+}

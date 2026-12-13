@@ -105,7 +105,7 @@ export function VistaGeneralCapacidad({
         // Orden: el más lleno primero (lo que más importa evitar)
         const tanques = [...filas].sort((x, y) => (medidorCapacidad(y.saldo, y.c.capacidad).pct ?? -1) - (medidorCapacidad(x.saldo, x.c.capacidad).pct ?? -1))
         return (
-          <section key={e.id} data-tarjeta-capacidad={e.nombre} data-destino={e.id} className="flex flex-col gap-3">
+          <section key={e.id} data-tarjeta-capacidad={e.nombre} data-destino={e.id} className="flex flex-col gap-2">
             <TituloSeccion texto={e.nombre} cuenta={peor >= 100 ? '⛔ Lleno' : peor >= 85 ? '⚠ Casi lleno' : total.pct === null ? undefined : `${total.pct} %`} />
             {e.zona ? <p className="-mt-1 text-sm font-semibold text-slate-700">{e.zona}</p> : null}
             {tanques.map(({ c, saldo }) => (
@@ -137,40 +137,38 @@ const ZONA: Record<ZonaCapacidad, { relleno: string; pill: string; texto: string
   gris: { relleno: 'bg-slate-400', pill: 'bg-slate-200 text-slate-800', texto: 'Tanque prestado', icono: '↔' },
 }
 
-/** Un TANQUE: barra de VACÍO a LLENO con el % en grande, el estado con palabra y la respuesta que importa: «Puede recibir N». */
+/** Un TANQUE (compacto: caben 3 en una vista): nombre y estado, barra de VACÍO a LLENO con el % en grande, y en una sola línea lo que hay y lo que puede recibir. */
 function Tanque({ nombre, unidad, saldo, capacidad, nota }: { nombre: string; unidad: string; saldo: number; capacidad: number | null; nota: string | null }) {
   const { pct, zona } = medidorCapacidad(saldo, capacidad)
   const espacio = capacidad && capacidad > 0 ? espacioDisponible(capacidad, saldo) : null
   const z = ZONA[zona]
   return (
-    <article className="rounded-md border-2 border-dashed border-slate-400 bg-white px-3.5 py-3 shadow-sm" data-tanque={nombre} data-medidor-capacidad={zona}>
-      <header className="flex items-start justify-between gap-2">
-        <h3 className="min-w-0 break-words text-lg font-extrabold uppercase leading-tight tracking-wide text-slate-900">{nombre}</h3>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-sm font-bold ${z.pill}`}>{z.icono} {z.texto}</span>
+    <article className="rounded-md border-2 border-dashed border-slate-400 bg-white px-3 py-2 shadow-sm" data-tanque={nombre} data-medidor-capacidad={zona}>
+      <header className="flex items-center justify-between gap-2">
+        <h3 className="min-w-0 truncate text-base font-extrabold uppercase tracking-wide text-slate-900">{nombre}</h3>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${z.pill}`}>{z.icono} {z.texto}</span>
       </header>
-      <div className="mt-3 flex items-center gap-2">
-        <span aria-hidden="true" className="text-xs font-extrabold text-slate-600">VACÍO</span>
-        <div className="relative h-9 min-w-0 flex-1 overflow-hidden rounded-lg bg-slate-200 ring-2 ring-inset ring-slate-400" role="meter" aria-label={`${nombre} ${pct ?? 0} % lleno`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? 0}>
+      <div className="mt-1.5 flex items-center gap-1.5">
+        <span aria-hidden="true" className="text-[10px] font-extrabold text-slate-600">VACÍO</span>
+        <div className="relative h-7 min-w-0 flex-1 overflow-hidden rounded-md bg-slate-200 ring-2 ring-inset ring-slate-400" role="meter" aria-label={`${nombre} ${pct ?? 0} % lleno`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? 0}>
           {pct !== null && pct > 0 ? <div className={`absolute inset-y-0 left-0 ${z.relleno}`} style={{ width: `${Math.max(pct, 4)}%` }} /> : null}
           {[25, 50, 75].map((m) => <span key={m} aria-hidden="true" className="absolute inset-y-0 w-px bg-white/50" style={{ left: `${m}%` }} />)}
-          <span className="absolute inset-0 flex items-center justify-center text-lg font-extrabold text-white [text-shadow:0_1px_2px_rgba(0,0,0,.7)]">{pct === null ? '' : `${pct} %`}</span>
+          <span className="absolute inset-0 flex items-center justify-center text-base font-extrabold text-white [text-shadow:0_1px_2px_rgba(0,0,0,.7)]">{pct === null ? '' : `${pct} %`}</span>
         </div>
-        <span aria-hidden="true" className="text-xs font-extrabold text-slate-600">LLENO</span>
+        <span aria-hidden="true" className="text-[10px] font-extrabold text-slate-600">LLENO</span>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 border-t-2 border-dashed border-slate-300 pt-2.5">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-600">Hay</p>
-          <p className="text-xl font-extrabold tabular-nums text-slate-900">{cantidad(saldo)} <span className="text-base font-bold text-slate-700">{unidad}</span></p>
-          {capacidad && capacidad > 0 ? <p className="text-sm text-slate-700">de {cantidad(capacidad)} que caben</p> : null}
-        </div>
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        <p className="min-w-0 text-sm text-slate-700">
+          Hay <strong className="text-lg font-extrabold tabular-nums text-slate-900">{cantidad(saldo)}</strong> <span className="font-bold">{unidad}</span>
+          {capacidad && capacidad > 0 ? <span> de {cantidad(capacidad)}</span> : null}
+        </p>
         {espacio !== null && (
-          <div className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-right">
-            <p className="text-xs font-bold uppercase tracking-wide text-slate-600">Puede recibir</p>
-            <p className={`text-xl font-extrabold tabular-nums ${espacio === 0 ? 'text-red-700' : 'text-slate-900'}`} data-puede-recibir>{espacio === 0 ? 'Nada' : `${cantidad(espacio)} ${unidad}`}</p>
-          </div>
+          <p className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-right text-sm text-slate-700">
+            Recibe <strong className={`text-lg font-extrabold tabular-nums ${espacio === 0 ? 'text-red-700' : 'text-slate-900'}`} data-puede-recibir>{espacio === 0 ? 'nada' : cantidad(espacio)}</strong>{espacio === 0 ? '' : <span className="font-bold"> {unidad}</span>}
+          </p>
         )}
       </div>
-      {nota ? <p className="mt-2 text-sm font-semibold text-slate-700">↔ {nota}</p> : null}
+      {nota ? <p className="mt-1 text-xs font-semibold text-slate-700">↔ {nota}</p> : null}
     </article>
   )
 }
