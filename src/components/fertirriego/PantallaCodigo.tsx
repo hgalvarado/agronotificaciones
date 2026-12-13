@@ -11,6 +11,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Alerta, Boton } from '@/components/ui/Primitivos'
 import { codigoEntregaEn, pasoEntregaDe, venceCodigoEntrega, type LlavePersona } from '@/lib/fertirriego/codigo'
 import { aEntradaLocal } from '@/lib/fechas/zona'
+import { crearTarjetaCodigo } from '@/lib/fertirriego/imagenCodigo'
 
 /** «13/11 a las 12:10» (hora de Honduras). */
 function cuando(ms: number): string {
@@ -73,10 +74,21 @@ export function PantallaCodigo({
   }, [llave, clave])
 
   const partido = codigo ? `${codigo.valor.slice(0, 3)} ${codigo.valor.slice(3)}` : '··· ···'
-  const texto = codigo ? `Código de entrega de ${estacion}: ${partido} (vale hasta el ${cuando(codigo.vence)}).` : ''
+  const nombre = llave?.nombre ?? 'Tu compañero'
+  const texto = codigo ? `${nombre} te está entregando la estación ${estacion}.\nTu código: ${partido}\nVale 24 horas (hasta el ${cuando(codigo.vence)}). Escríbelo en «Recibir estación».` : ''
 
+  /** Manda una TARJETA (imagen) con «Fulano te está entregando la estación X» y el código; si el teléfono no puede mandar imágenes, el mismo mensaje en texto. */
   async function compartir() {
+    if (!codigo) return
     try {
+      const blob = await crearTarjetaCodigo({ nombre, estacion, codigo: codigo.valor, vence: cuando(codigo.vence) })
+      if (blob && typeof navigator.canShare === 'function') {
+        const archivo = new File([blob], `codigo-entrega-${codigo.valor}.png`, { type: 'image/png' })
+        if (navigator.canShare({ files: [archivo] })) {
+          await navigator.share({ files: [archivo], text: texto })
+          return
+        }
+      }
       if (navigator.share) await navigator.share({ text: texto })
       else {
         await navigator.clipboard.writeText(texto)
@@ -122,7 +134,10 @@ export function PantallaCodigo({
       ) : (
         <div className="flex flex-col gap-3">
           <div className="rounded-md border-2 border-dashed border-slate-400 bg-white px-4 py-5 text-center shadow-sm">
-            <p className="text-sm font-extrabold uppercase tracking-widest text-slate-700">Tu código</p>
+            <p className="text-lg font-bold leading-snug text-slate-900" data-frase-codigo>
+              <span className="font-extrabold">{nombre}</span> te está entregando la estación <span className="font-extrabold text-brand-800">{estacion}</span>
+            </p>
+            <p className="mt-2 text-sm font-extrabold uppercase tracking-widest text-slate-700">Tu código</p>
             <p className="my-2 font-mono text-6xl font-extrabold tracking-[0.15em] text-slate-900" data-codigo-relevo={codigo?.valor ?? ''} aria-live="polite">
               {partido}
             </p>
@@ -134,7 +149,7 @@ export function PantallaCodigo({
           </p>
           <div className="grid grid-cols-2 gap-2">
             <Boton className="min-h-14 text-base" onClick={() => void compartir()} disabled={!codigo} data-compartir-codigo>
-              Compartir
+              Compartir imagen
             </Boton>
             <Boton variante="secundario" className="min-h-14 text-base" onClick={() => void copiar()} disabled={!codigo} data-copiar-codigo>
               Copiar
