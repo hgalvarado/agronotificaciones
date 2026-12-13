@@ -1,29 +1,52 @@
 'use client'
 
 /**
- * «Por turno»: la temporada y el ciclo de cada turno de la estación y, por turno, una tarjeta por DDT del plan:
- * DDT plan / DDT real, fecha plan / fecha real y, por producto, Plan · Real · Variación (lo pendiente de enviar
- * cuenta en lo real y se marca). Las aplicaciones extra (o viejas sin DDT del plan) van en su propia tarjeta.
- * Desde cada tarjeta se aplica o se completan las horas. Piloto 1, punto 7 (pensado para un teléfono de 360 px).
+ * «Por turno»: por turno (el ciclo en curso abierto), una HOJA tipo ticket por DDT del plan con: DDT plan / DDT real, fecha
+ * plan / fecha real, «Hecho por», la tabla Producto · Plan · Real · Var (lo pendiente de enviar cuenta en lo real y se
+ * marca), el reporte de horas y los botones Aplicar / Horas. Las aplicaciones extra (o viejas sin DDT del plan) van en su
+ * propia hoja. El estado (Aplicado · Toca hoy · Atrasado · Próximo · Extra) va con color, icono y palabra.
+ * Piloto 1, punto 7 / rediseño 2026-12-13.
  */
 
 import { useState } from 'react'
-import { Boton } from '@/components/ui/Primitivos'
 import { hoyIso, sumarDias } from '@/lib/fechas/zona'
 import { cantidad } from '@/lib/fertirriego/calculos'
-import { aplicacionesDelTurno, ddtsDelTurno, tarjetasDelTurno, textoDdt, type ProductoTarjeta, type TarjetaDdt } from '@/lib/fertirriego/ddt'
+import { nombrePersona } from '@/lib/fertirriego/bitacora'
+import { aplicacionesDelTurno, ddtsDelTurno, diasEntre, tarjetasDelTurno, textoDdt, type ProductoTarjeta, type TarjetaDdt } from '@/lib/fertirriego/ddt'
+import { ordenarTurnos } from '@/lib/fertirriego/fichaTurno'
 import type { EstadoCampo, Estacion, Material, Operacion, Persona } from '@/lib/fertirriego/tipos'
+import { EtiquetaTurno } from './FichaTurno'
 import { puedeRegistrar } from './MarcoRegistro'
 import { useModoAcceso } from '@/lib/campo/modoAcceso'
 
 const DIA = new Intl.DateTimeFormat('es-HN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
 const dia = (iso: string) => DIA.format(new Date(`${iso}T12:00:00Z`))
+const HORA = new Intl.DateTimeFormat('es-HN', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Tegucigalpa' })
 
-/** Variación dentro del ±5 % del plan = bien (verde); fuera = ámbar; sin plan = gris. */
-function tonoVariacion(p: ProductoTarjeta): string {
-  if (p.plan <= 0) return 'text-slate-500'
-  if (p.real + p.pendiente === 0) return 'text-slate-400'
-  return Math.abs(p.variacion) / p.plan <= 0.05 ? 'text-brand-700' : 'text-amber-700'
+type Est = 'aplicado' | 'atrasado' | 'hoy' | 'proximo' | 'extra'
+const ESTILO: Record<Est, { texto: string; clase: string; borde: string; icono: string }> = {
+  aplicado: { texto: 'Aplicado', clase: 'bg-brand-100 text-slate-900', borde: 'border-brand-600', icono: '✔' },
+  atrasado: { texto: 'Atrasado', clase: 'bg-red-100 text-red-900', borde: 'border-red-600', icono: '⚠' },
+  hoy: { texto: 'Toca hoy', clase: 'bg-amber-100 text-amber-900', borde: 'border-amber-500', icono: '●' },
+  proximo: { texto: 'Próximo', clase: 'bg-slate-100 text-slate-800', borde: 'border-slate-400', icono: '○' },
+  extra: { texto: 'Extra', clase: 'bg-orange-100 text-orange-900', borde: 'border-orange-500', icono: '＋' },
+}
+
+/** Variación dentro del ±5 % del plan = bien (verde con ▲▼); fuera = rojo; sin plan = gris. */
+function tonoVar(p: ProductoTarjeta): { clase: string; flecha: string } {
+  if (p.plan <= 0) return { clase: 'text-slate-700', flecha: '' }
+  if (p.real + p.pendiente === 0) return { clase: 'text-slate-500', flecha: '' }
+  const ok = Math.abs(p.variacion) / p.plan <= 0.05
+  return { clase: ok ? 'text-brand-800' : 'text-red-700', flecha: p.variacion > 0 ? '▲' : p.variacion < 0 ? '▼' : '' }
+}
+
+function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs font-bold uppercase tracking-wide text-slate-600">{etiqueta}</dt>
+      <dd className="break-words text-base font-bold text-slate-900">{valor}</dd>
+    </div>
+  )
 }
 
 export function VistaTurnos({
@@ -43,159 +66,199 @@ export function VistaTurnos({
   onAplicar: (turnoId: string, fecha: string, eleccion?: string) => void
   onHoras: (turnoId: string, fecha: string) => void
 }) {
-  const turnos = estado.turnos.filter((t) => t.estacion_id === estacion.id)
+  const hoy = hoyIso()
+  const turnos = ordenarTurnos(estado.turnos.filter((t) => t.estacion_id === estacion.id), hoy)
   const modoAcceso = useModoAcceso()
   const regla = puedeRegistrar(estacion, yo, modoAcceso)
-  const [abierto, setAbierto] = useState<string | null>(turnos.length === 1 ? turnos[0].id : null)
-  const [todo, setTodo] = useState(false)
+  const [abiertos, setAbiertos] = useState<Record<string, boolean>>({})
+  const [todo, setTodo] = useState<Record<string, boolean>>({})
   const material = (id: string): Material | undefined => estado.materiales.find((m) => m.id === id)
-  const hoy = hoyIso()
   const desde = sumarDias(hoy, -14)
   const hasta = sumarDias(hoy, 3)
 
-  const grupos = new Map<string, typeof turnos>()
-  for (const t of turnos) {
-    const k = `${t.temporada} · ${t.ciclo ?? 'sin ciclo'}`
-    grupos.set(k, [...(grupos.get(k) ?? []), t])
-  }
-
   if (turnos.length === 0) {
-    return <p className="py-8 text-center text-sm text-slate-400">La estación no tiene turnos activos publicados desde AGL.</p>
+    return <p className="rounded-xl bg-white px-4 py-6 text-center text-lg text-slate-700 ring-1 ring-inset ring-slate-300">La estación no tiene turnos activos publicados desde AGL.</p>
   }
 
-  /** Fertilizantes (los del análisis) primero; después por nombre. */
-  const ordenarProductos = (ps: ProductoTarjeta[]) =>
-    [...ps].sort(
-      (a, b) =>
-        Number(Boolean(material(b.material_id)?.analisis)) - Number(Boolean(material(a.material_id)?.analisis)) ||
-        (material(a.material_id)?.descripcion ?? '').localeCompare(material(b.material_id)?.descripcion ?? '', 'es')
-    )
-
-  const enVentana = (c: TarjetaDdt) => todo || (c.fecha >= desde && c.fecha <= hasta) || c.fechasReales.some((f) => f >= desde && f <= hasta)
+  const estadoDe = (c: TarjetaDdt): Est => (c.tipo === 'extra' ? 'extra' : c.aplicaciones.length > 0 ? 'aplicado' : c.fecha < hoy ? 'atrasado' : c.fecha === hoy ? 'hoy' : 'proximo')
 
   return (
-    <div className="flex flex-col gap-4">
-      {[...grupos.entries()].map(([grupo, lista]) => (
-        <div key={grupo}>
-          <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">{grupo}</p>
-          <div className="flex flex-col gap-2">
-            {lista.map((t) => {
-              const tarjetas = tarjetasDelTurno(ddtsDelTurno(estado.plan, t.id), aplicacionesDelTurno(estado.aplicaciones, cola, t.id, t.fecha_siembra)).filter(enVentana)
-              const horasDe = (fecha: string) => estado.bitacora_riego.find((b) => b.turno_ciclo_id === t.id && b.fecha === fecha) ?? null
-              return (
-                <div key={t.id} className="overflow-hidden rounded-xl bg-white ring-1 ring-inset ring-slate-200" data-turno={t.turno}>
-                  <button type="button" onClick={() => setAbierto(abierto === t.id ? null : t.id)} aria-expanded={abierto === t.id} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left">
-                    <span className="min-w-0">
-                      <span className="block text-sm font-bold text-slate-800">{t.turno}</span>
-                      <span className="block break-words text-xs text-slate-500">
-                        Siembra {t.fecha_siembra ?? '—'} {t.area_mz ? `· ${cantidad(t.area_mz)} mz` : ''} {t.orden_sap ? `· orden ${t.orden_sap}` : ''}
-                      </span>
-                    </span>
-                    <span className="text-xs text-slate-400">{abierto === t.id ? '▾' : '▸'}</span>
-                  </button>
-                  {abierto === t.id && (
-                    <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/60 p-2">
-                      {tarjetas.length === 0 && <p className="px-1 py-2 text-sm text-slate-400">Sin plan ni aplicaciones en estos días.</p>}
-                      {tarjetas.map((c) => {
-                        const fechaHoras = c.fechasReales[0] ?? c.fecha
-                        const horas = horasDe(fechaHoras)
-                        const esHoy = c.fecha === hoy || c.fechasReales.includes(hoy)
-                        const hayPendiente = c.aplicaciones.some((a) => a.pendiente)
-                        return (
-                          <div
-                            key={c.clave}
-                            className={`rounded-xl bg-white p-2.5 ring-1 ring-inset ${c.tipo === 'extra' ? 'ring-amber-200' : esHoy ? 'ring-brand-300' : 'ring-slate-200'}`}
-                            data-dia-turno={c.fecha}
-                            data-tarjeta-ddt={c.tipo === 'extra' ? 'extra' : c.ddtPlan}
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                {c.tipo === 'plan' ? (
-                                  <p className="text-sm font-bold text-slate-800">
-                                    DDT plan {textoDdt(c.ddtPlan)}
-                                    <span className="font-semibold text-slate-500"> · DDT real {c.ddtsReales.length ? c.ddtsReales.map(textoDdt).join(', ') : '—'}</span>
-                                  </p>
-                                ) : (
-                                  <p className="text-sm font-bold text-amber-800">
-                                    {c.declarada ? 'Extra' : 'Sin DDT del plan'}
-                                    <span className="font-semibold text-slate-500"> · DDT real {c.ddtsReales.length ? c.ddtsReales.map(textoDdt).join(', ') : '—'}</span>
-                                  </p>
-                                )}
-                                <p className="text-xs text-slate-500">
-                                  {c.fechaPlan && <>Fecha plan {dia(c.fechaPlan)} · </>}
-                                  Fecha real {c.fechasReales.length ? c.fechasReales.map(dia).join(', ') : 'sin aplicar'}
-                                </p>
-                              </div>
-                            </div>
+    <div className="flex flex-col gap-3" data-vista-turnos>
+      {turnos.map((t, idx) => {
+        const tarjetas = tarjetasDelTurno(ddtsDelTurno(estado.plan, t.id), aplicacionesDelTurno(estado.aplicaciones, cola, t.id, t.fecha_siembra))
+        const horasDe = (fechas: string[], fecha: string) => estado.bitacora_riego.find((b) => b.turno_ciclo_id === t.id && (fechas.includes(b.fecha) || b.fecha === fecha)) ?? null
+        const abierto = abiertos[t.id] ?? (turnos.length === 1 || idx === 0)
+        const verTodo = todo[t.id] ?? false
+        const enVentana = (c: TarjetaDdt) => verTodo || (c.fecha >= desde && c.fecha <= hasta) || (c.tipo === 'plan' && c.aplicaciones.length === 0 && c.fecha < hoy) || c.fechasReales.some((f) => f >= desde && f <= hasta)
+        const visibles = tarjetas.filter(enVentana).sort((a, b) => {
+          const ra = estadoDe(a) === 'aplicado' || a.tipo === 'extra' ? 1 : 0
+          const rb = estadoDe(b) === 'aplicado' || b.tipo === 'extra' ? 1 : 0
+          return ra - rb || (ra ? b.fecha.localeCompare(a.fecha) : a.fecha.localeCompare(b.fecha))
+        })
+        const cuenta = (e: Est) => tarjetas.filter((c) => estadoDe(c) === e).length
+        /** Fertilizantes (los del análisis) primero; después por nombre. */
+        const ordenarProductos = (ps: ProductoTarjeta[]) =>
+          [...ps].sort((a, b) => Number(Boolean(material(b.material_id)?.analisis)) - Number(Boolean(material(a.material_id)?.analisis)) || (material(a.material_id)?.descripcion ?? '').localeCompare(material(b.material_id)?.descripcion ?? '', 'es'))
+        return (
+          <section key={t.id} className="rounded-2xl bg-white shadow-sm ring-1 ring-inset ring-slate-300" data-turno={t.turno}>
+            <button type="button" onClick={() => setAbiertos((a) => ({ ...a, [t.id]: !abierto }))} aria-expanded={abierto} className="flex min-h-16 w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left">
+              <span className="min-w-0">
+                <span className="block text-lg font-bold text-slate-900"><EtiquetaTurno turno={t} siembra /></span>
+                <span className="block text-sm text-slate-700">{t.area_mz ? `${cantidad(t.area_mz)} mz` : ''}{t.orden_sap ? ` · orden ${t.orden_sap}` : ''}</span>
+                <span className="mt-1 flex flex-wrap gap-1.5 text-sm font-bold">
+                  {cuenta('atrasado') > 0 && <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-red-900">⚠ {cuenta('atrasado')} atrasados</span>}
+                  {cuenta('hoy') > 0 && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-900">● {cuenta('hoy')} hoy</span>}
+                  {cuenta('proximo') > 0 && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-800">○ {cuenta('proximo')} próximos</span>}
+                  {cuenta('aplicado') > 0 && <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-slate-900">✔ {cuenta('aplicado')} aplicados</span>}
+                  {cuenta('extra') > 0 && <span className="rounded-full bg-orange-100 px-2.5 py-0.5 text-orange-900">＋ {cuenta('extra')} extra</span>}
+                </span>
+              </span>
+              <span className="shrink-0 text-xl font-bold text-brand-800" aria-hidden="true">{abierto ? '▴' : '▾'}</span>
+            </button>
+            {abierto && (
+              <div className="flex flex-col gap-3 border-t border-slate-200 bg-slate-100 p-2.5">
+                {visibles.length === 0 && <p className="px-1 py-2 text-base text-slate-700">Sin hojas en estos días.</p>}
+                {visibles.map((c) => {
+                  const est = estadoDe(c)
+                  const e = ESTILO[est]
+                  const fechaHoras = c.fechasReales[0] ?? c.fecha
+                  const horas = horasDe(c.fechasReales, c.fecha)
+                  const atraso = Math.max(0, diasEntre(c.fecha, hoy))
+                  // «Hecho por»: quién aplicó cada registro de esta hoja (y su segundo participante)
+                  const hechoPor = c.aplicaciones.map((a) => {
+                    const raw = estado.aplicaciones.find((x) => x.id === a.id)
+                    const nombres = a.pendiente ? yo.nombre : [nombrePersona(estado, raw?.ejecutor_id), nombrePersona(estado, raw?.ejecutor2_id)].filter(Boolean).join(' y ')
+                    return { nombres: nombres || 'Sin nombre', hora: raw?.fecha_hora ? HORA.format(new Date(raw.fecha_hora)) : '', pendiente: a.pendiente }
+                  })
+                  const hayPlan = c.tipo === 'plan'
+                  const todosOk = c.productos.length > 0 && c.productos.every((p) => p.plan <= 0 || Math.abs(p.variacion) / p.plan <= 0.05)
+                  const hayHoras = horas && (horas.horas_riego !== null || horas.horas_fertilizacion !== null || horas.ppm_cloro_cabezal != null || horas.ppm_cloro_campo != null || horas.pct_fertilizacion != null)
+                  return (
+                    <article key={c.clave} className={`rounded-md border-2 border-dashed bg-white px-3.5 py-3 shadow-sm ${e.borde}`} data-dia-turno={c.fecha} data-tarjeta-ddt={c.tipo === 'extra' ? 'extra' : c.ddtPlan}>
+                      <header className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-xl font-extrabold uppercase tracking-wide text-slate-900">{hayPlan ? `DDT ${textoDdt(c.ddtPlan)}` : c.declarada ? 'Extra' : 'Sin DDT del plan'}</h3>
+                        <span className={`rounded-full px-3 py-1 text-sm font-bold ${e.clase}`}>{e.icono} {est === 'atrasado' ? `Atrasado ${atraso} ${atraso === 1 ? 'día' : 'días'}` : e.texto}</span>
+                      </header>
 
-                            {c.productos.length > 0 && (
-                              <ul className="mt-1.5 flex flex-col text-xs">
-                                {ordenarProductos(c.productos).map((p) => (
-                                  <li key={p.material_id} className="border-t border-slate-100 py-1.5" data-producto-tarjeta={material(p.material_id)?.codigo}>
-                                    <p className="break-words font-semibold text-slate-700">{material(p.material_id)?.descripcion ?? '—'}</p>
-                                    <p className="flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
-                                      {c.tipo === 'plan' && <span className="text-slate-500">Plan <strong>{cantidad(p.plan)}</strong></span>}
-                                      <span className="text-slate-800">
-                                        Real <strong>{cantidad(p.real + p.pendiente)}</strong>
-                                        {p.pendiente > 0 && <span className="ml-1 text-[0.7rem] font-normal text-sky-700">({cantidad(p.pendiente)} por enviar)</span>}
-                                      </span>
-                                      {c.tipo === 'plan' && (
-                                        <span className={`font-bold ${tonoVariacion(p)}`}>
-                                          Var. {p.variacion > 0 ? '+' : ''}
-                                          {cantidad(p.variacion)}
-                                        </span>
-                                      )}
-                                    </p>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                            {hayPendiente && <p className="mt-1 text-xs text-sky-700">Hay aplicaciones por enviar (cuentan en lo real).</p>}
-                            {horas && (horas.horas_riego !== null || horas.horas_fertilizacion !== null || horas.ppm_cloro_cabezal != null || horas.ppm_cloro_campo != null || horas.pct_fertilizacion != null) && (
-                              <p className="mt-1 text-xs text-slate-500">
-                                Horas: fertilización {horas.horas_fertilizacion ?? '—'} · riego {horas.horas_riego ?? '—'}
-                                {horas.pct_fertilizacion != null && <> · fertilización {horas.pct_fertilizacion} %</>}
-                                {(horas.ppm_cloro_cabezal != null || horas.ppm_cloro_campo != null) && (
-                                  <> · cloro ppm cabezal {horas.ppm_cloro_cabezal ?? '—'} · campo {horas.ppm_cloro_campo ?? '—'}</>
-                                )}
-                              </p>
-                            )}
-                            {/* Piloto 2, punto 1: Aplicar y Horas grandes (para el dedo) en TODAS las tarjetas. Una tarjeta
-                                futura abre con hoy como día (no se registra en el futuro) y su DDT ya elegido. */}
-                            {estacion.permisos.aplicar && (
-                              <div className="mt-2 grid grid-cols-2 gap-2" data-acciones-tarjeta>
-                                <Boton
-                                  tamano="lg" className="w-full"
-                                  disabled={!regla.si}
-                                  onClick={() => onAplicar(t.id, c.tipo === 'plan' ? (c.fecha <= hoy ? c.fecha : hoy) : (c.fechasReales[0] ?? hoy), c.tipo === 'plan' ? `plan:${c.fecha}` : 'extra')}
-                                  data-aplicar-dia
-                                >
-                                  Aplicar
-                                </Boton>
-                                <Boton variante="secundario" tamano="lg" className="w-full" disabled={!regla.si} onClick={() => onHoras(t.id, fechaHoras <= hoy ? fechaHoras : hoy)} data-horas-dia>
-                                  Horas
-                                </Boton>
-                                {!regla.si && (
-                                  <p className="col-span-2 text-xs text-amber-800" data-sin-estacion-asignada>
-                                    {regla.motivo}
-                                  </p>
-                                )}
-                              </div>
-                            )}
+                      <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 border-t-2 border-dashed border-slate-300 pt-2.5">
+                        <Dato etiqueta="DDT plan" valor={hayPlan ? textoDdt(c.ddtPlan) : '—'} />
+                        <Dato etiqueta="DDT real" valor={c.ddtsReales.length ? c.ddtsReales.map(textoDdt).join(', ') : '—'} />
+                        <Dato etiqueta="Fecha plan" valor={c.fechaPlan ? dia(c.fechaPlan) : '—'} />
+                        <Dato etiqueta="Fecha real" valor={c.fechasReales.length ? c.fechasReales.map(dia).join(', ') : 'sin aplicar'} />
+                      </dl>
+
+                      <div className="mt-2.5 border-t-2 border-dashed border-slate-300 pt-2.5">
+                        <p className="text-xs font-bold uppercase tracking-wide text-slate-600">Hecho por</p>
+                        {hechoPor.length === 0 ? (
+                          <p className="text-base text-slate-600">Nadie todavía</p>
+                        ) : (
+                          <ul className="flex flex-col gap-1">
+                            {hechoPor.map((h, i) => (
+                              <li key={i} className="flex items-center gap-2 text-base font-bold text-slate-900">
+                                <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-extrabold">{h.nombres.slice(0, 1).toUpperCase()}</span>
+                                <span className="min-w-0 break-words">{h.nombres}</span>
+                                {h.hora ? <span className="ml-auto shrink-0 text-sm font-semibold text-slate-700">{h.hora}</span> : null}
+                                {h.pendiente ? <span className="ml-auto shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-900">por enviar</span> : null}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+
+                      {c.productos.length > 0 && (
+                        <div className="mt-2.5 border-t-2 border-dashed border-slate-300 pt-2" data-tabla-productos>
+                          <div className="grid grid-cols-[1fr_3.4rem_3.4rem_3.8rem] gap-x-1 pb-1 text-xs font-extrabold uppercase tracking-wide text-slate-600">
+                            <span>Producto</span>
+                            <span className="text-right">{hayPlan ? 'Plan' : ''}</span>
+                            <span className="text-right">Real</span>
+                            <span className="text-right">{hayPlan ? 'Var' : ''}</span>
                           </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      ))}
-      <button type="button" onClick={() => setTodo((v) => !v)} className="w-fit text-xs font-semibold text-slate-500 underline">
-        {todo ? 'Ver solo las últimas dos semanas' : 'Ver todo el ciclo'}
-      </button>
+                          {ordenarProductos(c.productos).map((p) => {
+                            const v = tonoVar(p)
+                            return (
+                              <div key={p.material_id} className="grid grid-cols-[1fr_3.4rem_3.4rem_3.8rem] items-baseline gap-x-1 border-b border-dotted border-slate-300 py-1.5 last:border-b-0" data-producto-tarjeta={material(p.material_id)?.codigo}>
+                                <span className="min-w-0 break-words text-base font-semibold leading-tight text-slate-900">
+                                  {material(p.material_id)?.descripcion ?? '—'}
+                                  <span className="ml-1 text-xs font-medium text-slate-600">{material(p.material_id)?.unidad}</span>
+                                  {p.pendiente > 0 && <span className="block text-xs font-bold text-sky-800">({cantidad(p.pendiente)} por enviar)</span>}
+                                </span>
+                                <span className="text-right text-base tabular-nums text-slate-700">{hayPlan ? cantidad(p.plan) : ''}</span>
+                                <span className="text-right text-base font-extrabold tabular-nums text-slate-900">{cantidad(p.real + p.pendiente)}</span>
+                                <span className={`text-right text-base font-extrabold tabular-nums ${v.clase}`}>{hayPlan ? `${v.flecha}${p.variacion > 0 ? '+' : ''}${cantidad(p.variacion)}` : ''}</span>
+                              </div>
+                            )
+                          })}
+                          {hayPlan && c.aplicaciones.length > 0 && (
+                            <p className={`mt-1.5 rounded-lg px-2.5 py-1.5 text-center text-sm font-bold ${todosOk ? 'bg-brand-100 text-slate-900' : 'bg-red-100 text-red-900'}`}>{todosOk ? '✔ Cumple el plan (±5 %)' : '⚠ Se aleja del plan'}</p>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="mt-2.5 border-t-2 border-dashed border-slate-300 pt-2.5" data-reporte-horas>
+                        <p className="text-xs font-bold uppercase tracking-wide text-slate-600">Reporte de horas</p>
+                        {hayHoras && horas ? (
+                          <dl className="mt-1 grid grid-cols-3 gap-2 text-center">
+                            {[
+                              ['Fertiliz.', horas.horas_fertilizacion != null ? `${horas.horas_fertilizacion} h` : '—'],
+                              ['Riego', horas.horas_riego != null ? `${horas.horas_riego} h` : '—'],
+                              ['% fert.', horas.pct_fertilizacion != null ? `${horas.pct_fertilizacion}%` : '—'],
+                              ['Cloro cabezal', horas.ppm_cloro_cabezal != null ? `${horas.ppm_cloro_cabezal} ppm` : '—'],
+                              ['Cloro campo', horas.ppm_cloro_campo != null ? `${horas.ppm_cloro_campo} ppm` : '—'],
+                              ['Horario', horas.hora_inicio && horas.hora_fin ? `${horas.hora_inicio.slice(11, 16) || horas.hora_inicio}–${horas.hora_fin.slice(11, 16) || horas.hora_fin}` : '—'],
+                            ].map(([k, val]) => (
+                              <div key={k} className="rounded-lg bg-slate-100 px-1 py-1.5">
+                                <dt className="text-[11px] font-bold uppercase leading-tight text-slate-600">{k}</dt>
+                                <dd className="text-base font-extrabold text-slate-900">{val}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        ) : (
+                          <p className="text-base text-slate-600">Sin horas registradas</p>
+                        )}
+                      </div>
+                      {c.aplicaciones.some((a) => a.pendiente) && <p className="mt-2 text-sm font-bold text-sky-800">Hay aplicaciones por enviar (cuentan en lo real).</p>}
+
+                      {/* Aplicar y Horas grandes (para el dedo) en TODAS las hojas. Una hoja futura abre con hoy como día
+                          (no se registra en el futuro) y su DDT ya elegido. */}
+                      {estacion.permisos.aplicar && (
+                        <div className="mt-3 grid grid-cols-2 gap-2" data-acciones-tarjeta>
+                          <button
+                            type="button"
+                            disabled={!regla.si}
+                            onClick={() => onAplicar(t.id, hayPlan ? (c.fecha <= hoy ? c.fecha : hoy) : (c.fechasReales[0] ?? hoy), hayPlan ? `plan:${c.fecha}` : 'extra')}
+                            className="min-h-12 rounded-xl bg-brand-700 text-base font-bold text-white hover:bg-brand-800 disabled:opacity-50"
+                            data-aplicar-dia
+                          >
+                            {est === 'aplicado' ? 'Aplicar de nuevo' : 'Aplicar'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!regla.si}
+                            onClick={() => onHoras(t.id, fechaHoras <= hoy ? fechaHoras : hoy)}
+                            className="min-h-12 rounded-xl bg-white text-base font-bold text-brand-800 ring-2 ring-inset ring-brand-600/50 hover:bg-brand-50 disabled:opacity-50"
+                            data-horas-dia
+                          >
+                            {hayHoras ? 'Cambiar horas' : 'Anotar horas'}
+                          </button>
+                          {!regla.si && (
+                            <p className="col-span-2 text-sm font-medium text-amber-900" data-sin-estacion-asignada>
+                              {regla.motivo}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  )
+                })}
+                <button type="button" onClick={() => setTodo((a) => ({ ...a, [t.id]: !verTodo }))} aria-pressed={verTodo} className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-white text-base font-bold text-brand-800 ring-2 ring-inset ring-brand-600/50 hover:bg-brand-50" data-ver-todo-ciclo>
+                  <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 7v5l3 2" /></svg>
+                  {verTodo ? 'Solo las últimas 2 semanas' : 'Todo el ciclo'}
+                </button>
+              </div>
+            )}
+          </section>
+        )
+      })}
     </div>
   )
 }
