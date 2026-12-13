@@ -19,6 +19,8 @@ import { BarraContexto, BarraEstado, TituloSeccion, EstadoEnvio, IcoAplicar, Ico
 import { RecibirDemo } from './RecibirDemo'
 import { PorTurnoDemo } from './PorTurnoDemo'
 import { TrasladosDemo } from './TrasladosDemo'
+import { BitacoraDemo } from './BitacoraDemo'
+import { CapacidadesDemo } from './CapacidadesDemo'
 
 type Pantalla = { tipo: 'inicio' } | { tipo: 'recibir' } | { tipo: 'aplicar'; turno?: string; fechaPlan?: string }
 type Pestana = 'estacion' | 'turnos' | 'bitacora' | 'relevos' | 'traslados' | 'capacidades'
@@ -106,7 +108,9 @@ export function DemoCampo({ usuarioId }: { usuarioId: string }) {
 
       {pestana === 'turnos' ? <PorTurnoDemo estado={estado} turnos={turnos} onAplicar={(t, f) => setPantalla({ tipo: 'aplicar', turno: t, fechaPlan: f })} /> : null}
       {pestana === 'traslados' ? <TrasladosDemo estado={estado} estacion={estacion} saldos={saldos} /> : null}
-      {pestana === 'bitacora' || pestana === 'relevos' || pestana === 'capacidades' ? (
+      {pestana === 'bitacora' ? <BitacoraDemo estado={estado} estacion={estacion} /> : null}
+      {pestana === 'capacidades' ? <CapacidadesDemo estado={estado} estacion={estacion} saldos={saldos} /> : null}
+      {pestana === 'relevos' ? (
         <div className="rounded-xl bg-white px-4 py-5 text-center ring-1 ring-inset ring-slate-300">
           <p className="text-lg font-bold text-slate-900">{PESTANAS.find(([k]) => k === pestana)?.[1]}</p>
           <p className="mt-1 text-base text-slate-700">Esta pestaña se rediseña después. En la demo todavía no está.</p>

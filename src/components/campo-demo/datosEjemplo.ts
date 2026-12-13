@@ -5,7 +5,7 @@
 
 import { hoyIso } from '@/lib/fechas/zona'
 import { diasEntre } from '@/lib/fertirriego/ddt'
-import type { Aplicacion, EstadoCampo, FilaPlan, Turno } from '@/lib/fertirriego/tipos'
+import type { Aplicacion, BitacoraRiego, EstadoCampo, FilaPlan, Turno } from '@/lib/fertirriego/tipos'
 
 const sumar = (iso: string, dias: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10)
 
@@ -22,6 +22,9 @@ export function datosEjemplo(estado: EstadoCampo): { estado: EstadoCampo; turnos
   const turnos: Turno[] = []
   const plan: FilaPlan[] = []
   const aplicaciones: Aplicacion[] = []
+  const horas: BitacoraRiego[] = []
+  const yo = estado.yo?.id ?? null
+  const otro = estado.estaciones.flatMap((e) => e.personas).find((p) => p.id !== yo)?.id ?? null
   def.forEach((d, ti) => {
     const id = `ejemplo-${ti}`
     const siembra = sumar(hoy, d.siembra)
@@ -39,14 +42,15 @@ export function datosEjemplo(estado: EstadoCampo): { estado: EstadoCampo; turnos
       plan.push(...filas)
       const aplicado = off < 0 && !d.atrasados.includes(off)
       if (aplicado) {
+        horas.push({ turno_ciclo_id: id, fecha, horas_fertilizacion: 2 + (k % 2) * 0.5, horas_riego: 4 + (k % 3), hora_inicio: `${fecha}T08:00:00`, hora_fin: `${fecha}T12:30:00`, ejecutor_id: yo, ejecutor2_id: null, comentario: null, ppm_cloro_cabezal: 1, ppm_cloro_campo: 0.5, pct_fertilizacion: 100 })
         aplicaciones.push({
           id: `${id}-ap-${off}`,
           estacion_id: '',
           turno_ciclo_id: id,
           fecha,
           fecha_hora: `${fecha}T09:00:00-06:00`,
-          ejecutor_id: null,
-          ejecutor2_id: null,
+          ejecutor_id: yo,
+          ejecutor2_id: off % 4 === 0 ? otro : null,
           comentario: null,
           registrado_por: '',
           anulado_at: null,
@@ -60,5 +64,8 @@ export function datosEjemplo(estado: EstadoCampo): { estado: EstadoCampo; turnos
       }
     }
   })
-  return { estado: { ...estado, plan, aplicaciones }, turnos }
+  // Una aplicación EXTRA (fuera del plan) en el primer turno
+  const m0 = mats[0]
+  aplicaciones.push({ id: 'ejemplo-extra', estacion_id: '', turno_ciclo_id: 'ejemplo-0', fecha: sumar(hoy, -5), fecha_hora: `${sumar(hoy, -5)}T15:30:00-06:00`, ejecutor_id: yo, ejecutor2_id: null, comentario: null, registrado_por: '', anulado_at: null, motivo_anulacion: null, lineas: [{ material_id: m0.id, cantidad: 12 }], ddt_plan: null, fecha_plan: null, extra: true })
+  return { estado: { ...estado, plan, aplicaciones, bitacora_riego: horas }, turnos }
 }
