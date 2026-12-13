@@ -238,26 +238,26 @@ Cuando a otra estación se le acaba un producto y la tuya tiene, se puede **tras
 
 ### Mandar producto (quien tiene la estación de origen)
 
-1. Pestaña **Traslados** › **Nuevo traslado**.
-2. **Estación de destino** (aparecen primero las de tu zona).
-3. **¿Quién lo autoriza?** (tu jefe de zona u otra persona autorizada; no puedes autorizarte tú).
-4. **Motivo** (ej. «a Zamora se le acabó el calcio»).
-5. **Productos** y cantidades.
-6. **Enviar a autorizar**.
+1. Pestaña **Traslados** › **+ Nuevo traslado** (4 pasos).
+2. **¿A dónde va?** Busca la **estación de destino** (aparecen primero las de tu zona).
+3. **¿Qué se manda?** Productos y cantidades (solo hay los que tienes en bodega).
+4. **¿Quién autoriza y por qué?** La persona autorizada (no puedes autorizarte tú) y el **motivo** (botones rápidos: «Se acabó el producto», «Sobra aquí», «Cambio de plan», o escríbelo).
+5. **Revisa** el recibo y toca **Enviar a autorizar**.
 
-**La bodega no se mueve hasta que lo autoricen.** Si cambias de idea antes: **Cancelar** en el historial.
+**La bodega no se mueve hasta que lo autoricen.** Mientras espera sale en **«Esperan autorización»**; si cambias de idea: **Cancelar traslado**.
 
 ### Autorizar (quien autoriza)
 
-Te aparece en **Traslados › «Te toca autorizar»** (o en la pantalla principal si no tienes estación). Toca
-**Autorizar** o **No autorizar** (con motivo). Al autorizar, el producto **sale** de la estación de origen y queda
-**«en camino»**.
+Te aparece en **Traslados › «Te toca autorizar»** (o en la pantalla principal si no tienes estación). La ventana te dice
+con una frase qué estás decidiendo y muestra el recibo. Toca **✔ Autorizar** o **✖ No autorizar** (con motivo). Al
+autorizar, el producto **sale** de la estación de origen y queda **«en camino»**. Si tu rol no puede autorizar, la
+pantalla te lo dice.
 
 ### Recibir lo que llega (quien tiene la estación de destino)
 
 En **Traslados › «Viene en camino a esta estación»**:
 
-- **Recibir** — escribe **cuánto llegó de verdad** (si llegó menos, queda marcado para revisar).
+- **✔ Recibir** — por cada producto toca **«Llegó completo»** o **«Llegó menos»** y escribe cuánto llegó (si llegó menos, queda marcado para revisar).
 - **Rechazar** — escribe el motivo; el producto **vuelve** a la estación de origen.
 
 ---
