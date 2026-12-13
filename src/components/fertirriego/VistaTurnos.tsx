@@ -123,12 +123,13 @@ export function VistaTurnos({
         const tarjetas = tarjetasDelTurno(ddtsDelTurno(estado.plan, t.id), aplicacionesDelTurno(estado.aplicaciones, cola, t.id, t.fecha_siembra))
         const horasDe = (fechas: string[], fecha: string) => estado.bitacora_riego.find((b) => b.turno_ciclo_id === t.id && (fechas.includes(b.fecha) || b.fecha === fecha)) ?? null
         const abierto = true
-        // «Últimas 3 · próximas 3»: las 3 hojas más recientes de hoy hacia atrás (aplicadas, de hoy o extra) + las 3 próximas;
-        // lo ATRASADO (plan que ya tocaba y no se aplicó) siempre se ve: es trabajo pendiente.
-        const pasadas = tarjetas.filter((c) => c.fecha <= hoy && estadoDe(c) !== 'atrasado').sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 3)
+        // «Últimas 3 · próximas 3»: las 3 hojas más recientes de hoy hacia atrás (sean aplicadas, de hoy, atrasadas o extra) + las
+        // 3 próximas. Lo que queda fuera se avisa abajo (sobre todo los atrasados viejos) con un botón para ver todo.
+        const pasadas = tarjetas.filter((c) => c.fecha <= hoy).sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 3)
         const futuras = tarjetas.filter((c) => c.fecha > hoy).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 3)
-        const atrasadas = tarjetas.filter((c) => estadoDe(c) === 'atrasado')
-        const elegidas = vista === 'todo' ? tarjetas : [...new Set([...atrasadas, ...pasadas, ...futuras])]
+        const elegidas = vista === 'todo' ? tarjetas : [...new Set([...pasadas, ...futuras])]
+        const ocultas = tarjetas.length - elegidas.length
+        const atrasadosOcultos = tarjetas.filter((c) => estadoDe(c) === 'atrasado' && !elegidas.includes(c)).length
         const visibles = [...elegidas].sort((a, b) => (orden === 'nuevo' ? b.fecha.localeCompare(a.fecha) : a.fecha.localeCompare(b.fecha)))
         const cuenta = (e: Est) => tarjetas.filter((c) => estadoDe(c) === e).length
         /** Fertilizantes (los del análisis) primero; después por nombre. */
@@ -152,6 +153,11 @@ export function VistaTurnos({
             {abierto && (
               <div className="flex flex-col gap-3 border-t border-slate-200 bg-slate-100 p-2.5">
                 {visibles.length === 0 && <p className="px-1 py-2 text-base text-slate-700">Este turno no tiene hojas todavía (ni plan ni aplicaciones).</p>}
+                {vista === 'recientes' && ocultas > 0 && (
+                  <button type="button" onClick={() => setVista('todo')} className={`min-h-12 rounded-xl px-3 text-base font-bold ring-2 ring-inset ${atrasadosOcultos > 0 ? 'bg-red-50 text-red-900 ring-red-400' : 'bg-white text-brand-800 ring-brand-600/50'}`} data-ver-ocultas>
+                    {atrasadosOcultos > 0 ? `⚠ ${atrasadosOcultos} atrasado${atrasadosOcultos === 1 ? '' : 's'} más viejo${atrasadosOcultos === 1 ? '' : 's'} · ` : ''}Ver las {ocultas} hojas que faltan
+                  </button>
+                )}
                 {visibles.map((c) => {
                   const est = estadoDe(c)
                   const e = ESTILO[est]
