@@ -137,7 +137,7 @@ export function Modal({
           tabIndex={-1}
           className={`relative flex outline-none max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-[var(--shadow-float)] sm:max-h-[85svh] ${anchos[ancho]}`}
         >
-          <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4">
+          <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
             <h2 className="min-w-0 text-base font-semibold text-slate-900">{titulo}</h2>
             <button
               type="button"
@@ -149,9 +149,9 @@ export function Modal({
             </button>
           </div>
 
-          <div className={`scroll-suave min-h-0 flex-1 overflow-y-auto px-5 py-4 ${fondoSuave ? 'bg-slate-100' : ''}`}>{children}</div>
+          <div className={`scroll-suave min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-5 sm:py-4 ${fondoSuave ? 'bg-slate-100' : ''}`}>{children}</div>
 
-          {pie && <div className="shrink-0 border-t border-slate-100 px-5 py-4">{pie}</div>}
+          {pie && <div className="shrink-0 border-t border-slate-100 px-3 py-3 sm:px-5 sm:py-4">{pie}</div>}
         </div>
       </div>
     </div>

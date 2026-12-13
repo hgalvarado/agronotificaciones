@@ -329,14 +329,14 @@ export function AppShell({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Encabezado móvil */}
         <header ref={medirEncabezado} className="no-imprimir sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/85 px-4 py-3 backdrop-blur-md lg:hidden">
-          <Link href="/" className="flex min-h-11 min-w-0 items-center gap-2.5" aria-label="Ir al inicio">
-            <Logo tamano={32} className="rounded-lg" />
+          <Link href="/" className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 pr-1" aria-label="Ir al inicio">
+            <Logo tamano={32} className="shrink-0 rounded-lg max-[359px]:hidden" />
             <div className="min-w-0">
-              <p className="break-words text-sm font-bold leading-tight text-slate-900">{nombre}</p>
-              <p className="break-words text-xs text-slate-600">{rolNombre}</p>
+              <p className="truncate text-sm font-bold leading-tight text-slate-900">{nombre}</p>
+              <p className="truncate text-xs text-slate-600">{rolNombre}</p>
             </div>
           </Link>
-          <div className="flex items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-0.5">
             <IndicadorConexion usuarioId={usuarioId} conCola={usaCampo} />
             <SelectorTema compacto />
             {verAvisos && <CampanaNotificaciones compacta puedeAlertas={sinMigracion || concedidos.has('alertas:ver')} />}
