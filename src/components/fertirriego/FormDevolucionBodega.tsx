@@ -24,6 +24,7 @@ import {
 import { crearOperacion, nuevoId } from '@/lib/fertirriego/operaciones'
 import type { Chofer, EstadoCampo, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
 import { SelectorChofer, SelectorVehiculo } from './ChoferVehiculo'
+import { Ticket } from '@/components/campo/kit'
 import { EditorLineas, leerLineas, SIN_LINEAS, type LineaEditable } from './EditorLineas'
 import { MarcoRegistro } from './MarcoRegistro'
 
@@ -80,6 +81,20 @@ export function FormDevolucionBodega({
   const nombre = (id: string) => estado.materiales.find((m) => m.id === id)?.descripcion ?? 'un producto'
   const vehiculoElegido = vehiculos.find((v) => v.id === vehiculo)
 
+  // ---- Asistente: a dónde y quién → qué devuelves → motivo y recibo ----
+  const [pasoN, setPasoN] = useState(1)
+  const fh = deEntradaLocal(fechaHora)
+  const futura = fh ? Date.parse(fh) > Date.now() + 5 * 60_000 : false
+  const lectura = leerLineas(lineas)
+  const excesoActual = 'lineas' in lectura ? primerExceso(lectura.lineas, saldos) : null
+  const destinoNombre = DESTINOS_DEVOLUCION.find((d) => d.id === destino)?.nombre ?? ''
+  const seguir: Record<1 | 2 | 3, { ok: boolean; motivo: string }> = {
+    1: { ok: Boolean(destino) && Boolean(chofer) && Boolean(vehiculo) && Boolean(fh) && !futura, motivo: !destino ? 'Elige a dónde va' : !chofer ? 'Elige quién retiró' : !vehiculo ? 'Elige el vehículo' : 'Revisa la fecha' },
+    2: { ok: 'lineas' in lectura && !excesoActual, motivo: excesoActual ? `No hay tanto de ${nombre(excesoActual.material_id)}` : 'Escribe la cantidad de al menos un producto' },
+    3: { ok: motivo.trim().length > 0, motivo: 'Escribe el motivo' },
+  }
+  const PREGUNTA = { 1: '¿A dónde y quién lo lleva?', 2: '¿Qué productos devuelves?', 3: 'Motivo y recibo' } as const
+
   return (
     <MarcoRegistro
       titulo="Devolver a bodega"
@@ -90,6 +105,16 @@ export function FormDevolucionBodega({
       onGuardado={onGuardado}
       borrador={borrador}
       rapido
+      textoGuardar="Devolver"
+      asistente={{
+        actual: pasoN,
+        total: 3,
+        pregunta: PREGUNTA[pasoN as 1 | 2 | 3],
+        puedeSeguir: seguir[pasoN as 1 | 2 | 3].ok,
+        motivo: seguir[pasoN as 1 | 2 | 3].motivo,
+        onAtras: () => setPasoN((n) => Math.max(1, n - 1)),
+        onSiguiente: () => setPasoN((n) => Math.min(3, n + 1)),
+      }}
       construir={({ ubicacion, enNombreDe }) => {
         if (!destino) return 'Elige a dónde se devuelve (Suministros, Bodega o Taller).'
         const fh = deEntradaLocal(fechaHora)
@@ -122,7 +147,9 @@ export function FormDevolucionBodega({
         return [...nuevos, devolucion].map((n) => ({ ...n, ubicacion }))
       }}
     >
-      <Campo etiqueta="¿A dónde se devuelve?" requerido>
+      {pasoN === 1 && (
+        <>
+      <Campo etiqueta="¿A dónde se devuelve?" requerido como="div">
         <div className="grid grid-cols-3 gap-2" data-destinos-devolucion role="group" aria-label="Destino de la devolución">
           {DESTINOS_DEVOLUCION.map((d) => {
             const marcado = destino === d.id
@@ -133,7 +160,7 @@ export function FormDevolucionBodega({
                 aria-pressed={marcado}
                 data-destino={d.id}
                 onClick={() => setDestino(d.id)}
-                className={`min-h-12 rounded-xl px-3 py-2 text-sm font-semibold ring-1 ring-inset transition-colors ${
+                className={`min-h-14 rounded-xl px-3 py-2 text-base font-bold ring-2 ring-inset transition-colors ${
                   marcado ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'
                 }`}
               >
@@ -179,6 +206,19 @@ export function FormDevolucionBodega({
           </p>
         )}
       </Campo>
+        </>
+      )}
+
+      {pasoN === 2 && (
+        <>
+      <Campo etiqueta="Productos a devolver" requerido como="div">
+        <EditorLineas materiales={conSaldo} lineas={lineas} onCambiar={setLineas} saldos={saldos} etiquetaCantidad="Devolver" estilo="asistente" />
+      </Campo>
+        </>
+      )}
+
+      {pasoN === 3 && (
+        <>
       <Campo etiqueta="Motivo" requerido>
         <AreaTexto value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} placeholder="Ej. Fin de temporada" data-motivo-devolucion />
         <button
@@ -190,9 +230,22 @@ export function FormDevolucionBodega({
           Usar «Fin de temporada»
         </button>
       </Campo>
-      <Campo etiqueta="Productos a devolver" requerido>
-        <EditorLineas materiales={conSaldo} lineas={lineas} onCambiar={setLineas} saldos={saldos} etiquetaCantidad="Devolver" />
-      </Campo>
+      <Ticket
+        titulo="Recibo de devolución"
+        subtitulo={estacion.nombre}
+        filas={[
+          { etiqueta: 'A', valor: destinoNombre || '—' },
+          { etiqueta: 'Retiró', valor: choferes.find((c) => c.id === chofer)?.nombre ?? '—' },
+          { etiqueta: 'Vehículo', valor: vehiculoElegido ? `${vehiculoElegido.placa}${vehiculoElegido.tipo ? ` · ${vehiculoElegido.tipo}` : ''}` : '—' },
+          { etiqueta: 'Cuándo', valor: fechaHora.replace('T', ' ') },
+          { etiqueta: 'Motivo', valor: motivo.trim() || '—' },
+        ]}
+        encabezadoLineas="Producto · cantidad que sale"
+        lineas={'lineas' in lectura ? lectura.lineas.map((l) => ({ nombre: nombre(l.material_id), cantidad: `${cantidad(l.cantidad)} ${estado.materiales.find((m) => m.id === l.material_id)?.unidad ?? ''}`.trim() })) : []}
+        total={{ etiqueta: 'Productos', valor: String('lineas' in lectura ? lectura.lineas.length : 0) }}
+      />
+        </>
+      )}
     </MarcoRegistro>
   )
 }
