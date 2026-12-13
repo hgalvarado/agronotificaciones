@@ -63,7 +63,7 @@ function Dato({ etiqueta, children, data }: { etiqueta: string; children: ReactN
 function Seccion({ titulo, children, data }: { titulo: string; children: ReactNode; data?: string }) {
   return (
     <div className="border-t border-slate-200 pt-2" data-seccion-detalle={data}>
-      <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">{titulo}</p>
+      <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-600">{titulo}</p>
       {children}
     </div>
   )
