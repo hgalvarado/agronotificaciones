@@ -243,7 +243,7 @@ export function FormAplicacion({
         actual: pasoN,
         total: pasos.length,
         pregunta: PREGUNTA[paso],
-        nota: paso !== 'ddt' && t ? `${t.turno}${t.ciclo ? ` · ${t.ciclo}` : ''}` · ${etiquetaDdt}`` : undefined,
+        nota: paso !== 'ddt' && t ? `${t.turno}${t.ciclo ? ` · ${t.ciclo}` : ''} · ${etiquetaDdt}` : undefined,
         puedeSeguir: seguir[paso].ok,
         motivo: seguir[paso].motivo,
         onAtras: () => setPasoN((n) => Math.max(1, n - 1)),
