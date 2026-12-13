@@ -16,7 +16,7 @@ import type { EstadoCampo, Estacion } from '@/lib/fertirriego/tipos'
 
 const HORA = new Intl.DateTimeFormat('es-HN', { timeZone: 'America/Tegucigalpa', hour: '2-digit', minute: '2-digit' })
 const DIA = new Intl.DateTimeFormat('es-HN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
-const diaLargo = (iso: string) => DIA.format(new Date(`${iso}T12:00:00Z`))
+const diaLargo = (iso: string) => { const t = DIA.format(new Date(`${iso}T12:00:00Z`)); return t.charAt(0).toUpperCase() + t.slice(1) }
 
 const PERIODOS = [
   ['hoy', 'Hoy', 0],
@@ -118,7 +118,7 @@ export function BitacoraDemo({ estado, estacion }: { estado: EstadoCampo; estaci
                 {r.delPeriodo.length === 0 ? <p className="px-3.5 py-5 text-center text-base text-slate-700">No hay movimientos en este periodo.</p> : null}
                 {[...dias.entries()].reverse().map(([d, filas]) => (
                   <section key={d}>
-                    <h4 className="border-y border-slate-300 bg-slate-200 px-3.5 py-1 text-sm font-extrabold capitalize text-slate-900">{diaLargo(d)}</h4>
+                    <h4 className="border-y border-slate-300 bg-slate-200 px-3.5 py-1 text-sm font-extrabold text-slate-900">{diaLargo(d)}</h4>
                     {[...filas].reverse().map((f) => {
                       const quien = nombrePersona(estado, f.registrado_por)
                       const turno = f.turno_ciclo_id ? estado.turnos.find((t) => t.id === f.turno_ciclo_id)?.turno : null
