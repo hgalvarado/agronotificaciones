@@ -6,24 +6,27 @@ import { useMemo, useState } from 'react'
 import { aEntradaLocal, hoyIso } from '@/lib/fechas/zona'
 import { cantidad, productosDelPlan } from '@/lib/fertirriego/calculos'
 import type { EstadoCampo, Estacion, Turno } from '@/lib/fertirriego/tipos'
+import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
+import { FichaTurno } from '@/components/fertirriego/FichaTurno'
 import { PantallaListo, FilaProducto } from './comun'
 import { BarraContexto, Contador, EncabezadoPaso, PieAsistente } from './piezas'
 
 type Linea = { id: string; marcado: boolean; cantidad: number }
 type Env = { llenos: number; vacios: number }
 
-export function RecibirDemo({ estado, estacion, onSalir }: { estado: EstadoCampo; estacion: Estacion; saldos?: Map<string, number>; turnos?: Turno[]; onSalir: () => void }) {
+export function RecibirDemo({ estado, estacion, turnos, onSalir }: { estado: EstadoCampo; estacion: Estacion; saldos?: Map<string, number>; turnos?: Turno[]; onSalir: () => void }) {
+  const turnosEstacion = turnos ?? []
   const hoy = hoyIso()
   const [paso, setPaso] = useState(1)
   const [chofer, setChofer] = useState('')
   const [vehiculo, setVehiculo] = useState('')
+  const [paraTurnos, setParaTurnos] = useState<string[]>([])
   const ahoraLocal = () => aEntradaLocal(new Date().toISOString())
   const [cuando, setCuando] = useState(ahoraLocal)
   const [propios, setPropios] = useState<{ id: string; nombre: string }[]>([])
   const [nuevoEnvase, setNuevoEnvase] = useState('')
   const plan = useMemo(() => productosDelPlan(estado.plan, estado.turnos, estacion.id, hoy, 7), [estado.plan, estado.turnos, estacion.id, hoy])
   const [lineas, setLineas] = useState<Linea[]>(() => plan.materiales.map((id) => ({ id, marcado: false, cantidad: 0 })))
-  const [otro, setOtro] = useState('')
   const tiposCatalogo = estado.envases_tipos ?? []
   const tipos = [...tiposCatalogo, ...propios]
   const [env, setEnv] = useState<Record<string, Env>>({})
@@ -73,29 +76,25 @@ export function RecibirDemo({ estado, estacion, onSalir }: { estado: EstadoCampo
 
       {paso === 1 ? (
         <div className="flex flex-col gap-4" data-paso-contenido="1">
-          <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
-            Chofer
-            <select value={chofer} onChange={(e) => setChofer(e.target.value)} className="min-h-14 rounded-xl bg-white px-3 text-lg font-medium text-slate-900 ring-1 ring-inset ring-slate-300" data-chofer>
-              <option value="">Elegir chofer…</option>
-              {estado.choferes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
-            Vehículo (opcional)
-            <select value={vehiculo} onChange={(e) => setVehiculo(e.target.value)} className="min-h-14 rounded-xl bg-white px-3 text-lg font-medium text-slate-900 ring-1 ring-inset ring-slate-300">
-              <option value="">Sin elegir</option>
-              {vehiculos.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.placa}
-                  {v.tipo ? ` · ${v.tipo}` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-col gap-1.5" data-selector-chofer>
+            <span className="text-sm font-semibold text-slate-700">Chofer</span>
+            <SelectorBuscable valor={chofer} opciones={estado.choferes.map((c) => ({ id: c.id, titulo: c.nombre }))} onCambiar={setChofer} placeholder="Elegir chofer…" etiquetaBusqueda="Buscar chofer" permitirVacio={false} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold text-slate-700">Vehículo (opcional)</span>
+            <SelectorBuscable valor={vehiculo} opciones={vehiculos.map((v) => ({ id: v.id, titulo: v.placa, subtitulo: v.tipo ?? undefined }))} onCambiar={setVehiculo} placeholder="Sin elegir" etiquetaBusqueda="Buscar placa" textoVacio="Sin elegir" />
+          </div>
+          {turnosEstacion.length > 0 ? (
+            <div className="flex flex-col gap-1.5" data-turnos-recepcion>
+              <span className="text-sm font-semibold text-slate-700">¿Para qué turnos es? (opcional, puedes marcar varios)</span>
+              <div className="flex flex-wrap gap-2">
+                {turnosEstacion.map((t) => {
+                  const marcado = paraTurnos.includes(t.id)
+                  return <FichaTurno key={t.id} turno={t} marcado={marcado} onClick={() => setParaTurnos((x) => (marcado ? x.filter((y) => y !== t.id) : [...x, t.id]))} />
+                })}
+              </div>
+            </div>
+          ) : null}
           <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
             ¿Cuándo llegó? (fecha y hora)
             <input type="datetime-local" value={cuando} max={ahoraLocal()} onChange={(e) => setCuando(e.target.value)} className="min-h-14 rounded-xl bg-white px-3 text-lg font-medium text-slate-900 ring-1 ring-inset ring-slate-300" data-cuando />
@@ -124,25 +123,16 @@ export function RecibirDemo({ estado, estacion, onSalir }: { estado: EstadoCampo
               </FilaProducto>
             ))}
           </ul>
-          <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
-            + Otro producto
-            <select
-              value={otro}
-              onChange={(e) => {
-                const id = e.target.value
-                setOtro('')
-                if (id && !lineas.some((l) => l.id === id)) setLineas((ls) => [...ls, { id, marcado: true, cantidad: 1 }])
-              }}
-              className="min-h-14 rounded-xl bg-white px-3 text-lg font-medium text-slate-900 ring-1 ring-inset ring-slate-300"
-            >
-              <option value="">Elegir producto…</option>
-              {estado.materiales.filter((m) => !lineas.some((l) => l.id === m.id)).map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.descripcion ?? m.codigo}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-col gap-1.5" data-otro-producto>
+            <span className="text-sm font-semibold text-slate-700">+ Otro producto</span>
+            <SelectorBuscable
+              valor=""
+              opciones={estado.materiales.filter((m) => !lineas.some((l) => l.id === m.id)).map((m) => ({ id: m.id, titulo: m.descripcion ?? m.codigo ?? 'Producto', subtitulo: m.codigo ?? undefined }))}
+              onCambiar={(id) => { if (id && !lineas.some((l) => l.id === id)) setLineas((ls) => [...ls, { id, marcado: true, cantidad: 1 }]) }}
+              placeholder="Buscar producto…"
+              etiquetaBusqueda="Buscar producto"
+            />
+          </div>
         </div>
       ) : null}
 
@@ -198,6 +188,7 @@ export function RecibirDemo({ estado, estacion, onSalir }: { estado: EstadoCampo
         <div className="flex flex-col gap-3" data-paso-contenido="4">
           <div className="flex flex-col gap-1.5 rounded-xl bg-white px-3.5 py-3 ring-1 ring-inset ring-slate-200" data-resumen>
             <p className="text-base"><span className="font-semibold">Entregó:</span> {choferNombre || '—'}</p>
+            {paraTurnos.length ? <p className="text-base"><span className="font-semibold">Para:</span> {turnosEstacion.filter((t) => paraTurnos.includes(t.id)).map((t) => t.turno).join(', ')}</p> : null}
             <p className="text-base"><span className="font-semibold">Llegó:</span> {cuando.replace('T', ' ')}</p>
             {marcadas.map((l) => (
               <p key={l.id} className="text-base"><span className="font-semibold">{nombreMat(l.id)}</span> · {cantidad(l.cantidad)} {mat(l.id)?.unidad}</p>

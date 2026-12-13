@@ -16,6 +16,7 @@ import { HORAS_VACIAS, type DatosHoras } from '@/lib/fertirriego/horas'
 import type { EstadoCampo, Estacion, Turno } from '@/lib/fertirriego/tipos'
 import { CamposHoras } from '@/components/fertirriego/CamposHoras'
 import { EtiquetaTurno, FichaTurno } from '@/components/fertirriego/FichaTurno'
+import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { PantallaListo, FilaProducto } from './comun'
 import { BarraContexto, Contador, EncabezadoPaso, PieAsistente } from './piezas'
 
@@ -34,7 +35,6 @@ export function AplicarDemo({ estado, estacion, saldos, turnos, turnoInicial, on
   const [elegida, setElegida] = useState<string | null>(null)
   const [verTodos, setVerTodos] = useState(false)
   const [editadas, setEditadas] = useState<Record<string, Linea>>({})
-  const [otro, setOtro] = useState('')
   const [horas, setHoras] = useState<DatosHoras>(HORAS_VACIAS)
   const [comentario, setComentario] = useState('')
   const [hecho, setHecho] = useState(false)
@@ -48,6 +48,7 @@ export function AplicarDemo({ estado, estacion, saldos, turnos, turnoInicial, on
   const fechaPlan = eleccion.startsWith('plan:') ? eleccion.slice(5) : null
   const ddtElegido = fechaPlan ? (ddts.find((d) => d.fecha === fechaPlan) ?? null) : null
   const planFilas = useMemo(() => (turno && fechaPlan ? [...planDelDia(estado.plan, turno, fechaPlan).entries()] : []), [estado.plan, turno, fechaPlan])
+  const pasados = ordenados.filter((d) => d.fecha < hoy).length
   const visibles = verTodos ? [...ordenados].sort((a, b) => a.fecha.localeCompare(b.fecha)) : (() => {
     const primeros = ordenados.slice(0, 6)
     const sel = ordenados.find((d) => d.fecha === fechaPlan)
@@ -150,9 +151,9 @@ export function AplicarDemo({ estado, estacion, saldos, turnos, turnoInicial, on
               Extra
             </button>
           </div>
-          {ordenados.length > 6 ? (
+          {ordenados.length > 6 || pasados > 0 ? (
             <button type="button" onClick={() => setVerTodos((v) => !v)} className="min-h-12 rounded-xl text-base font-semibold text-brand-800 ring-1 ring-inset ring-brand-300" data-ver-mas-ddt>
-              {verTodos ? 'Ver menos' : `Ver todos (${ordenados.length} DDT en el plan)`}
+              {verTodos ? 'Ver menos' : pasados > 0 ? `Ver DDT pasados y todos (${ordenados.length})` : `Ver todos (${ordenados.length} DDT en el plan)`}
             </button>
           ) : null}
           {ddts.length === 0 ? <p className="text-base font-medium text-amber-900">Este turno no tiene plan publicado: lo que apliques va como «Extra».</p> : null}
@@ -185,15 +186,16 @@ export function AplicarDemo({ estado, estacion, saldos, turnos, turnoInicial, on
               </FilaProducto>
             ))}
           </ul>
-          <label className="flex flex-col gap-1.5 text-sm font-semibold text-slate-700">
-            + Otro producto (Extra)
-            <select value={otro} onChange={(e) => { const id = e.target.value; setOtro(''); if (id && !lineas.some((l) => l.id === id)) setEditadas((x) => ({ ...x, [id]: { id, marcado: true, cantidad: 1, extra: true } })) }} className="min-h-14 rounded-xl bg-white px-3 text-lg font-medium text-slate-900 ring-1 ring-inset ring-slate-300">
-              <option value="">Elegir producto…</option>
-              {estado.materiales.filter((m) => !lineas.some((l) => l.id === m.id)).map((m) => (
-                <option key={m.id} value={m.id}>{m.descripcion ?? m.codigo}</option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-col gap-1.5" data-otro-producto>
+            <span className="text-sm font-semibold text-slate-700">+ Otro producto (Extra)</span>
+            <SelectorBuscable
+              valor=""
+              opciones={estado.materiales.filter((m) => !lineas.some((l) => l.id === m.id)).map((m) => ({ id: m.id, titulo: m.descripcion ?? m.codigo ?? 'Producto', subtitulo: m.codigo ?? undefined }))}
+              onCambiar={(id) => { if (id && !lineas.some((l) => l.id === id)) setEditadas((x) => ({ ...x, [id]: { id, marcado: true, cantidad: 1, extra: true } })) }}
+              placeholder="Buscar producto…"
+              etiquetaBusqueda="Buscar producto"
+            />
+          </div>
         </div>
       ) : null}
 

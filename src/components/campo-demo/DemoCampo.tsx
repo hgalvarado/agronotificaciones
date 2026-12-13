@@ -15,7 +15,7 @@ import { useCampo } from '@/lib/fertirriego/useCampo'
 import { EtiquetaTurno } from '@/components/fertirriego/FichaTurno'
 import { IconChevronRight } from '@/components/ui/Icons'
 import { AplicarDemo } from './AplicarDemo'
-import { BarraContexto, BarraEstado, EstadoEnvio, IcoAplicar, IcoContar, IcoDevolver, IcoRecibir, Mosaico, type ItemEstado } from './piezas'
+import { BarraContexto, BarraEstado, TituloSeccion, EstadoEnvio, IcoAplicar, IcoContar, IcoDevolver, IcoRecibir, Mosaico, type ItemEstado } from './piezas'
 import { RecibirDemo } from './RecibirDemo'
 
 type Pantalla = { tipo: 'inicio' } | { tipo: 'recibir' } | { tipo: 'aplicar'; turno?: string }
@@ -99,9 +99,7 @@ export function DemoCampo({ usuarioId }: { usuarioId: string }) {
       </div>
 
       <section aria-labelledby="hoy-toca" className="flex flex-col gap-2" data-k="hoy-toca">
-        <h2 id="hoy-toca" className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-          Hoy toca
-        </h2>
+        <TituloSeccion id="hoy-toca" texto="Hoy toca" />
         {hoyToca.length === 0 ? (
           <p className="rounded-xl bg-white px-3.5 py-3 text-base text-slate-600 ring-1 ring-inset ring-slate-200">Hoy no hay plan para tus turnos.</p>
         ) : (
@@ -128,9 +126,7 @@ export function DemoCampo({ usuarioId }: { usuarioId: string }) {
       </section>
 
       <section aria-labelledby="en-bodega" className="flex flex-col gap-2" data-k="bodega">
-        <h2 id="en-bodega" className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-          En bodega · {enBodega.length} productos
-        </h2>
+        <TituloSeccion id="en-bodega" texto="En bodega" cuenta={`${enBodega.length} productos`} />
         <ul className="flex flex-col gap-1.5">
           {enBodega.map(({ id, v, m }) => (
             <li key={id} className="flex min-h-11 items-center justify-between gap-3 rounded-lg bg-white px-3 py-1 ring-1 ring-inset ring-slate-200">
@@ -144,9 +140,7 @@ export function DemoCampo({ usuarioId }: { usuarioId: string }) {
       </section>
 
       <section aria-labelledby="mas" className="flex flex-col gap-2" data-k="mas">
-        <h2 id="mas" className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-          Más
-        </h2>
+        <TituloSeccion id="mas" texto="Más" />
         <div className="grid grid-cols-2 gap-2">
           {['Envases', 'Por turno', 'Bitácora', 'Relevos', 'Traslados', 'Capacidades'].map((n) => (
             <Link key={n} href="/fertirriego" className="flex min-h-12 items-center justify-center rounded-xl bg-white text-base font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:ring-brand-400">
