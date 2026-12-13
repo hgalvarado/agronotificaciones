@@ -144,7 +144,11 @@
 /* ------------------------------------------------------------------ */
 html {
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+  /* Tamaño de letra «normal» siempre: si el teléfono tiene la letra del sistema muy grande, los botones, letras y espacios
+     (todo en rem) no se agrandan y la pantalla sigue cómoda. Quien necesite letra más grande usa «Ver mejor» (abajo). */
+  font-size: 16px;
 }
 
 body {
@@ -584,7 +588,7 @@ html[data-tema='oscuro'] .campo-legible .text-slate-600 { color: #d2dae6; }
 /* «Ver mejor» (botón del encabezado, por teléfono): letra ~19 px, texto casi negro, casillas de escribir/buscar con
  * borde grueso oscuro y fondo blanco puro, ayuda (placeholder) legible y foco muy marcado. Va en <html> para cubrir
  * también las ventanas (Modal), que se dibujan fuera del módulo. */
-html.ver-mejor { font-size: 118.75%; }
+html.ver-mejor { font-size: 19px; }
 html.ver-mejor body { font-weight: 500; }
 html.ver-mejor .text-slate-300,
 html.ver-mejor .text-slate-400,

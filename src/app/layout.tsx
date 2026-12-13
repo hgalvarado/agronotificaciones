@@ -33,6 +33,25 @@ export const viewport: Viewport = {
   themeColor: '#165C27', // Verde Agrícola (guía de identidad)
 }
 
+/**
+ * Tamaño «normal» en cualquier teléfono. Si la persona tiene el teléfono con «Tamaño de pantalla» grande (la pantalla útil
+ * se encoge: 320, 300 px…), la página se diseña a 380 px y el navegador la reduce para que quepa: se ve igual que en un
+ * teléfono normal (botones, letras y espacios del mismo tamaño relativo). En horizontal, o en pantallas de 380 px o más,
+ * no toca nada. Corre ANTES de pintar para que no haya un salto.
+ */
+const GUION_VISTA = `(function(){try{
+var MIN=380,NORMAL='width=device-width,initial-scale=1,maximum-scale=1';
+function ajustar(){
+var m=document.querySelector('meta[name=viewport]');if(!m)return;
+var tactil=('ontouchstart' in window)||(navigator.maxTouchPoints>0);
+var w=Math.min(screen.width,screen.height),vertical=screen.height>=screen.width||window.innerHeight>=window.innerWidth;
+var c=(tactil&&vertical&&w>0&&w<MIN)?'width='+MIN+',user-scalable=no':NORMAL;
+if(m.getAttribute('content')!==c)m.setAttribute('content',c);
+}
+ajustar();
+window.addEventListener('resize',ajustar);window.addEventListener('orientationchange',ajustar);window.addEventListener('pageshow',ajustar);
+}catch(e){}})();`
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // La cookie llega con la petición, así que el servidor ya puede pintar
   // el tema. El guion del `<head>` sigue ahí para el caso «Automático»,
@@ -56,6 +75,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             y después salta a oscuro. Un fogonazo blanco a las cinco de la
             mañana en el campo deslumbra de verdad. */}
         <script dangerouslySetInnerHTML={{ __html: GUION_TEMA }} />
+        <script dangerouslySetInnerHTML={{ __html: GUION_VISTA }} />
       </head>
       <body className="antialiased">{children}</body>
     </html>
