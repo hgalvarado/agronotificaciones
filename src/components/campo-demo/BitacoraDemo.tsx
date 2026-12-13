@@ -51,7 +51,11 @@ export function BitacoraDemo({ estado, estacion }: { estado: EstadoCampo; estaci
   const nombre = (id: string) => mat(id)?.descripcion ?? mat(id)?.codigo ?? 'Producto'
   const unidad = (id: string) => mat(id)?.unidad ?? ''
   const ids = [...porMaterial.keys()].sort((a, b) => nombre(a).localeCompare(nombre(b), 'es'))
-  const elegido = ids.includes(producto) ? producto : (ids.map((id) => [id, porMaterial.get(id)!.length] as const).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '')
+  // Sin elegir: el producto con más movimientos EN el periodo (si ninguno, el que más tiene en total)
+  const movs = (id: string, solo: boolean) => (porMaterial.get(id) ?? []).filter((f) => !solo || f.dia >= desde).length
+  const masMovido = (solo: boolean) => ids.map((id) => [id, movs(id, solo)] as const).sort((x, y) => y[1] - x[1])[0]
+  const porDefecto = masMovido(true)?.[1] ? masMovido(true)[0] : (masMovido(false)?.[0] ?? '')
+  const elegido = ids.includes(producto) ? producto : porDefecto
 
   const resumenDe = (id: string) => {
     const filas = porMaterial.get(id) ?? []
@@ -100,7 +104,7 @@ export function BitacoraDemo({ estado, estacion }: { estado: EstadoCampo; estaci
             for (const f of r.delPeriodo) dias.set(f.dia, [...(dias.get(f.dia) ?? []), f])
             return (
               <article className="overflow-hidden rounded-md border-2 border-slate-500 bg-white shadow-sm" data-libro>
-                <header className="bg-slate-800 px-3.5 py-2.5 text-white">
+                <header className="bg-brand-700 px-3.5 py-2.5 text-white">
                   <p className="text-xs font-bold uppercase tracking-widest text-white/80">Libro de bodega · {estacion.nombre}</p>
                   <h3 className="text-xl font-extrabold leading-tight">{nombre(elegido)} <span className="text-base font-bold text-white/80">({unidad(elegido)})</span></h3>
                 </header>
@@ -157,7 +161,7 @@ export function BitacoraDemo({ estado, estacion }: { estado: EstadoCampo; estaci
         </>
       ) : (
         <article className="overflow-hidden rounded-md border-2 border-slate-500 bg-white shadow-sm" data-resumen-libro>
-          <header className="bg-slate-800 px-3.5 py-2.5 text-white">
+          <header className="bg-brand-700 px-3.5 py-2.5 text-white">
             <p className="text-xs font-bold uppercase tracking-widest text-white/80">Resumen · {estacion.nombre}</p>
             <h3 className="text-xl font-extrabold">Todos los productos</h3>
           </header>
