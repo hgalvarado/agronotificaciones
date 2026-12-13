@@ -9,6 +9,7 @@
 -- Qué copia de zona se corrige (solo temporada «Temporada 2026-2027»; nunca temporadas pasadas):
 --   mot_tanques.zona_id      <- estaciones_riego.zona_id de su estación (solo tanques con estación; sin temporada propia: son recursos vigentes)
 --   iny_aplicaciones.zona_id <- lotes_temporada.zona_id de su lote (lote_temporada_id); si no trae lote, la de su estación. Si zona_id está NULL se deja NULL.
+--                               Temporada: la del lote (lotes_temporada.temporada_id -> temporadas.nombre); a.temporada solo si no hay lote (puede venir NULL).
 --                               OJO: zona_id entra en la huella de la bajada a AGL; las ya bajadas vuelven a «por bajar» con la zona corregida (AGL las
 --                               reescribe por id).
 --   lab_registros.zona_id    <- coalesce(estación del turno_ciclo, turnos_ciclo.zona_id)   (misma regla que leen las pantallas)
@@ -49,8 +50,9 @@ with d as (
     select a.id, a.zona_id as antes, coalesce(lt.zona_id, e.zona_id) as nuevo
       from public.iny_aplicaciones a
       left join public.lotes_temporada lt on lt.id = a.lote_temporada_id
+      left join public.temporadas tp on tp.id = lt.temporada_id
       left join public.estaciones_riego e on e.id = a.estacion_id and a.lote_temporada_id is null
-     where a.temporada = 'Temporada 2026-2027'
+     where coalesce(tp.nombre, a.temporada) = 'Temporada 2026-2027'
        and a.zona_id is not null
        and coalesce(lt.zona_id, e.zona_id) is not null
        and a.zona_id is distinct from coalesce(lt.zona_id, e.zona_id)

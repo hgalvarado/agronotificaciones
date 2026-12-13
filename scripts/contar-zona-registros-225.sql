@@ -8,8 +8,9 @@ with c as (
     select 'iny_aplicaciones', coalesce(lt.zona_id, e.zona_id)
       from public.iny_aplicaciones a
       left join public.lotes_temporada lt on lt.id = a.lote_temporada_id
+      left join public.temporadas tp on tp.id = lt.temporada_id
       left join public.estaciones_riego e on e.id = a.estacion_id and a.lote_temporada_id is null
-     where a.temporada = 'Temporada 2026-2027' and a.zona_id is not null
+     where coalesce(tp.nombre, a.temporada) = 'Temporada 2026-2027' and a.zona_id is not null
        and coalesce(lt.zona_id, e.zona_id) is not null and a.zona_id is distinct from coalesce(lt.zona_id, e.zona_id)
     union all
     select 'lab_registros', coalesce(e.zona_id, tc.zona_id)
