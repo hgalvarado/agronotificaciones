@@ -17,7 +17,10 @@
  */
 
 import { useMemo, useState } from 'react'
-import { Alerta, Campo, Entrada } from '@/components/ui/Primitivos'
+import { Alerta, Boton, Campo, Entrada } from '@/components/ui/Primitivos'
+import { Modal } from '@/components/ui/Modal'
+import { avisoDeTurno, ordenarTurnos } from '@/lib/fertirriego/fichaTurno'
+import { FichaTurno } from './FichaTurno'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { ayerIso, hoyIso } from '@/lib/fechas/zona'
 import { cantidad, planDelDia } from '@/lib/fertirriego/calculos'
@@ -85,10 +88,13 @@ export function FormAplicacion({
   onGuardado: (m: string) => void
 }) {
   const con99 = Array.isArray(estado.envases_tipos)
+  // Ciclo en curso primero y el ciclo siempre a la vista: el mismo turno existe en Ciclo 1 y en Ciclo 2
   const turnos = useMemo(
-    () => estado.turnos.filter((t) => t.estacion_id === estacion.id).sort((a, b) => a.turno.localeCompare(b.turno, 'es', { numeric: true })),
+    () => ordenarTurnos(estado.turnos.filter((t) => t.estacion_id === estacion.id), hoyIso()),
     [estado.turnos, estacion.id]
   )
+  // Turno que NO es del ciclo en curso (o con siembra lejana): se pregunta antes de seguir
+  const [porConfirmar, setPorConfirmar] = useState<{ id: string; aviso: string } | null>(null)
   // Un borrador por turno y día cuando se abre desde uno (Por turno); si no, uno general de la estación.
   // Al corregir (sql/170), uno propio de esa corrección
   const correccion = useCorreccion()
@@ -121,6 +127,12 @@ export function FormAplicacion({
   useAutoguardado(borrador, { turno, fecha, ejecutor2, editadas, eleccion: elegida, productosNuevos: productos.nuevos, horas: horasEditadas, horasAbierto })
 
   const t = turnos.find((x) => x.id === turno)
+  const elegirTurno = (id: string) => {
+    setTurno(id)
+    setElegida(null)
+    setEditadas(null)
+    setVerTodos(false)
+  }
   const ddts = useMemo(() => ddtsDelTurno(estado.plan, turno), [estado.plan, turno])
   const aplicadas = useMemo(
     () => fechasPlanAplicadas(ddts, aplicacionesDelTurno(estado.aplicaciones, cola, turno, t?.fecha_siembra)),
@@ -278,27 +290,48 @@ export function FormAplicacion({
         <Campo etiqueta="Turno" requerido>
           <div className="flex flex-wrap gap-2" data-selector-turno>
             {turnos.map((x) => (
-              <button
+              <FichaTurno
                 key={x.id}
-                type="button"
-                aria-pressed={turno === x.id}
-                data-turno-chip={x.turno}
+                turno={x}
+                marcado={turno === x.id}
                 onClick={() => {
-                  setTurno(x.id)
-                  setElegida(null)
-                  setEditadas(null)
-                  setVerTodos(false)
+                  const aviso = turno === x.id ? null : avisoDeTurno(x, turnos, hoyIso())
+                  if (aviso) {
+                    setPorConfirmar({ id: x.id, aviso })
+                    return
+                  }
+                  elegirTurno(x.id)
                 }}
-                className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-inset transition-colors ${
-                  turno === x.id ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'
-                }`}
-              >
-                {x.turno}
-              </button>
+              />
             ))}
           </div>
         </Campo>
       )}
+
+      <Modal
+        abierto={Boolean(porConfirmar)}
+        onCerrar={() => setPorConfirmar(null)}
+        titulo="¿Es este turno?"
+        pie={
+          <>
+            <Boton variante="secundario" type="button" data-confirmar-turno="no" onClick={() => setPorConfirmar(null)}>
+              No, cambiar
+            </Boton>
+            <Boton
+              type="button"
+              data-confirmar-turno="si"
+              onClick={() => {
+                if (porConfirmar) elegirTurno(porConfirmar.id)
+                setPorConfirmar(null)
+              }}
+            >
+              Sí, es este
+            </Boton>
+          </>
+        }
+      >
+        <p className="text-base font-medium text-slate-800">{porConfirmar?.aviso}</p>
+      </Modal>
 
       <Campo etiqueta="Día de aplicación" requerido>
         <div className="flex flex-wrap items-center gap-2">

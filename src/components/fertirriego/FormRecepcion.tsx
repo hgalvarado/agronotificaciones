@@ -19,6 +19,8 @@
 
 import { useMemo, useState } from 'react'
 import { AreaTexto, Campo, Entrada } from '@/components/ui/Primitivos'
+import { ordenarTurnos } from '@/lib/fertirriego/fichaTurno'
+import { FichaTurno } from './FichaTurno'
 import { aEntradaLocal, ahoraIso, deEntradaLocal, hoyIso } from '@/lib/fechas/zona'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
 import { cantidad, productosDelPlan } from '@/lib/fertirriego/calculos'
@@ -83,7 +85,7 @@ export function FormRecepcion({
   // La base ya tiene la 99 (manda la lista de envases): se ofrecen envases y productos nuevos
   const con99 = Array.isArray(estado.envases_tipos)
   const turnosEstacion = useMemo(
-    () => estado.turnos.filter((t) => t.estacion_id === estacion.id && t.activo !== false).sort((a, b) => a.turno.localeCompare(b.turno, 'es', { numeric: true })),
+    () => ordenarTurnos(estado.turnos.filter((t) => t.estacion_id === estacion.id && t.activo !== false), hoyIso()),
     [estado.turnos, estacion.id]
   )
   // Lo que necesitan los turnos de ESTA estación: sus productos van por defecto, con lo de los próximos días
@@ -251,19 +253,13 @@ export function FormRecepcion({
             {turnosEstacion.map((t) => {
               const marcado = turnos.includes(t.id)
               return (
-                <button
+                <FichaTurno
                   key={t.id}
-                  type="button"
-                  aria-pressed={marcado}
-                  data-turno-chip={t.turno}
+                  turno={t}
+                  marcado={marcado}
+                  conMarca
                   onClick={() => setTurnos((x) => (marcado ? x.filter((y) => y !== t.id) : [...x, t.id]))}
-                  className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-inset transition-colors ${
-                    marcado ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'
-                  }`}
-                >
-                  {marcado ? '✓ ' : ''}
-                  {t.turno}
-                </button>
+                />
               )
             })}
           </div>
