@@ -187,7 +187,7 @@ export default async function ReportePage({
   const desde = desdePedido > hasta ? hasta : desdePedido
   const esRango = desde !== hasta
 
-  const [{ data: avance }, { data: porZona }, diariaRpc, mapaOficial, { data: zonasVisibles }] = await Promise.all([
+  const [{ data: avance }, { data: porZona }, diariaRpc, mapaOficial] = await Promise.all([
     supabase.rpc('fn_plan_avance_lote', {
       p_temporada_id: temporada.id,
       p_proceso_id: proceso.id,
@@ -208,8 +208,6 @@ export default async function ReportePage({
     }),
     // sql/223: mapa zona -> oficial (RPC sin filtro de zonas). Sin la migración devuelve [] y se usa la zona misma.
     leerMapaOficial(supabase),
-    // los nombres de las zonas que el usuario ve (el avance del plan trae nombres, no ids)
-    supabase.from('zonas').select('id, nombre'),
   ])
 
   // Respaldo mientras la migración 21 no esté corrida: se leen las líneas
@@ -233,7 +231,7 @@ export default async function ReportePage({
 
   const lotes = (avance as AvanceRow[] | null) ?? []
   // «Avance por zona y encargado» va por zona OFICIAL; el detalle de lotes y días sigue con la zona vieja.
-  const { oficialDe } = indiceDeMapa(mapaOficial, (zonasVisibles as { id: string; nombre: string }[] | null) ?? [])
+  const { oficialDe } = indiceDeMapa(mapaOficial)
   const zonas = fusionarPorOficial((porZona as ZonaRow[] | null) ?? [], oficialDe) as ZonaRow[]
 
   /* ------------------------------ Números ----------------------------- */

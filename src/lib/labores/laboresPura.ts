@@ -252,7 +252,8 @@ export interface ResumenGlobal {
 }
 
 /** Todo lo que un jefe necesita para decidir, de una sola pasada sobre los lotes dados (ya filtrados por zona, etc.). */
-export function resumenGlobal(lotes: LoteTurno[], catalogo: Labor[], registros: RegistroLabor[], hoy: string): ResumenGlobal {
+export function resumenGlobal(lotes: LoteTurno[], catalogo: Labor[], registros: RegistroLabor[], hoy: string,
+  zonaDe: (zona: string | null | undefined) => string = (z) => z ?? 'Sin zona'): ResumenGlobal {
   let atrasadas = 0, hoyN = 0, enCurso = 0
   let debidas = 0, hechasDebidas = 0
   let personasT = 0, hechasT = 0, jornalPlanPonderado = 0
@@ -262,8 +263,10 @@ export function resumenGlobal(lotes: LoteTurno[], catalogo: Labor[], registros: 
   const sem = (iso: string) => { const k = lunesDe(iso); const v = semanas.get(k) ?? { necesarios: 0, usados: 0 }; semanas.set(k, v); return v }
 
   for (const l of lotes) {
-    const z = zonas.get(l.zona ?? 'Sin zona') ?? { lotes: 0, debidas: 0, hechas: 0, atrasadas: 0, hoy: 0 }
-    zonas.set(l.zona ?? 'Sin zona', z)
+    // «Cómo va cada zona» agrupa por la zona OFICIAL (zonaDe); lo demás del lote sigue con su zona
+    const claveZona = zonaDe(l.zona)
+    const z = zonas.get(claveZona) ?? { lotes: 0, debidas: 0, hechas: 0, atrasadas: 0, hoy: 0 }
+    zonas.set(claveZona, z)
     z.lotes += 1
     for (const f of planDeLote(l, catalogo, registros, hoy)) {
       if (!f.fueraDePlan) {

@@ -68,7 +68,7 @@ select pg_temp.ok((select zona_oficial_id from public.zonas where agl_id in ('QA
 select pg_temp.ok(public.fn_zona_oficial((select id from public.zonas where agl_id = 'QA-Z2B')) = (select id from public.zonas where agl_id = 'QA-Z3A'), 'fn_zona_oficial(Zona-2B) = Zona-3A');
 
 -- 4 · Mapa para reportes (sin filtro RLS): trae las zonas con su oficial
-select pg_temp.ok((select oficial_nombre from public.fn_mapa_zona_oficial() where zona_id = (select id from public.zonas where agl_id = 'QA-Z2B')) = 'Zona-3A', 'fn_mapa_zona_oficial: 2B -> Zona-3A');
+select pg_temp.ok((select oficial_nombre || '|' || zona_nombre from public.fn_mapa_zona_oficial() where zona_id = (select id from public.zonas where agl_id = 'QA-Z2B')) = 'Zona-3A|Zona-2B', 'fn_mapa_zona_oficial: 2B -> Zona-3A (con el nombre de la zona)');
 select pg_temp.ok((select oficial_id from public.fn_mapa_zona_oficial() where zona_id = (select id from public.zonas where agl_id = 'QA-Z3A')) = (select id from public.zonas where agl_id = 'QA-Z3A'), 'fn_mapa_zona_oficial: la propia si no tiene otra');
 select pg_temp.ok(not has_function_privilege('anon', 'public.fn_mapa_zona_oficial()', 'execute') and has_function_privilege('authenticated', 'public.fn_mapa_zona_oficial()', 'execute'), 'mapa: solo authenticated');
 select pg_temp.ok(not has_function_privilege('anon', 'public.fn_zona_oficial(uuid)', 'execute'), 'fn_zona_oficial: anon sin acceso');

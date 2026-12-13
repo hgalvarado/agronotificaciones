@@ -15,6 +15,8 @@ import {
   leerPorZona,
 } from '@/lib/rotacion/repositorio'
 import { esFechaIso, hoyIso } from '@/lib/fechas'
+import { fusionarRotacionPorOficial, indiceDeMapa } from '@/lib/zonas/oficial'
+import { leerMapaOficial } from '@/lib/zonas/mapaOficial'
 
 type Temporada = { id: string; nombre: string; activa: boolean }
 
@@ -86,14 +88,17 @@ export default async function ReporteRotacionPage({
   // El acumulado va hasta la FECHA DE CORTE; el detalle diario, sólo del
   // rango. Son dos preguntas distintas: «cómo vamos» y «qué se hizo estos
   // días».
-  const [estadisticas, porVariedad, porZona, porLote, porTipo, avance] = await Promise.all([
+  const [estadisticas, porVariedad, porZona, porLote, porTipo, avance, mapaOficial] = await Promise.all([
     leerEstadisticas(temporada.id, hasta),
     leerPorVariedad(temporada.id, hasta),
     leerPorZona(temporada.id, hasta),
     leerPorLote(temporada.id, hasta),
     leerPorTipoSiembra(temporada.id, hasta),
     leerAvance(temporada.id, hasta),
+    // sql/223: mapa zona -> oficial; el resumen por zona de gerencia agrupa por la oficial (sin mapa: la zona misma)
+    leerMapaOficial(supabase),
   ])
+  const { oficialDe } = indiceDeMapa(mapaOficial)
 
   // El detalle del rango se recorta aquí y no en otra consulta: lo de
   // arriba ya trajo todo hasta el corte, y pedirlo dos veces sólo
@@ -154,7 +159,7 @@ export default async function ReporteRotacionPage({
         estadisticas={estadisticas.datos}
         avance={delRango}
         porVariedad={porVariedad.datos}
-        porZona={porZona.datos}
+        porZona={fusionarRotacionPorOficial(porZona.datos, oficialDe)}
         porLote={porLote.datos}
         porTipo={porTipo.datos}
       />

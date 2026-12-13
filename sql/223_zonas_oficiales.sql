@@ -31,14 +31,15 @@ comment on function public.fn_zona_oficial(uuid) is '223: id de la zona oficial 
 revoke all on function public.fn_zona_oficial(uuid) from public, anon;
 grant execute on function public.fn_zona_oficial(uuid) to authenticated;
 
-/** Mapa zona -> zona oficial para AGRUPAR reportes. Sin filtro de zonas (RLS): quien solo ve la 2B igual ve el grupo «Zona-3A».
+/** Mapa zona -> zona oficial para AGRUPAR reportes (por id o por nombre de la zona vieja). Sin filtro de zonas (RLS): quien solo ve la 2B igual ve el grupo «Zona-3A».
     Solo ids y nombres de zonas (no sensibles); no da acceso a ningún dato de campo. */
-create or replace function public.fn_mapa_zona_oficial()
-returns table (zona_id uuid, oficial_id uuid, oficial_nombre text)
+drop function if exists public.fn_mapa_zona_oficial();   -- (cambió el resultado: se agregó zona_nombre; los permisos se dan abajo)
+create function public.fn_mapa_zona_oficial()
+returns table (zona_id uuid, oficial_id uuid, oficial_nombre text, zona_nombre text)
 language sql stable security definer
 set search_path = public, pg_temp
 as $$
-    select z.id, o.id, o.nombre
+    select z.id, o.id, o.nombre, z.nombre
       from public.zonas z
       join public.zonas o on o.id = coalesce(z.zona_oficial_id, z.id)
 $$;
