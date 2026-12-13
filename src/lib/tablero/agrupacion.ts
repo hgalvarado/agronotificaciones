@@ -80,8 +80,8 @@ function claveDe(fila: FilaLote, dimension: Agrupacion): {
       }
     case 'zona':
       return {
-        clave: fila.zona_id ?? '__sin__',
-        etiqueta: fila.zona ?? 'Sin zona',
+        clave: fila.zona_oficial_id ?? fila.zona_id ?? '__sin__',
+        etiqueta: fila.zona_oficial ?? fila.zona ?? 'Sin zona',
         detalle: fila.encargado,
       }
     case 'lote':
@@ -124,6 +124,17 @@ export function agrupar(filas: FilaLote[], por: Agrupacion[]): Nodo[] {
   return construir(filas, niveles, '')
 }
 
+/**
+ * Encargado de una zona agrupada por su zona OFICIAL: el de las filas de la zona oficial misma; si esa zona no tiene filas
+ * en el grupo, los encargados de las zonas viejas sin repetir. Sin zona oficial (clave = la zona) es el de sus filas.
+ */
+export function encargadoDeZona(filas: FilaLote[], claveZona: string): string | null {
+  const propias = filas.find((f) => f.zona_id === claveZona && f.encargado)
+  if (propias) return propias.encargado
+  const todos = [...new Set(filas.map((f) => f.encargado).filter((e): e is string => !!e))]
+  return todos.length > 0 ? todos.join(', ') : null
+}
+
 function construir(filas: FilaLote[], niveles: Agrupacion[], prefijo: string): Nodo[] {
   const [dimension, ...resto] = niveles
 
@@ -141,7 +152,7 @@ function construir(filas: FilaLote[], niveles: Agrupacion[], prefijo: string): N
   return [...grupos.entries()].map(([clave, grupo]) => ({
     clave: `${prefijo}${dimension}:${clave}`,
     etiqueta: grupo.etiqueta,
-    detalle: grupo.detalle,
+    detalle: dimension === 'zona' ? encargadoDeZona(grupo.filas, clave) : grupo.detalle,
     dimension,
     totales: totalesDe(grupo.filas),
     hijos: resto.length > 0 ? construir(grupo.filas, resto, `${prefijo}${dimension}:${clave}|`) : [],
@@ -163,12 +174,13 @@ export type ResumenZona = {
 
 export function costosPorZona(filas: FilaLote[]): ResumenZona[] {
   const zonas = new Map<string, ResumenZona>()
+  const filasPorZona = new Map<string, FilaLote[]>()
 
   for (const f of filas) {
-    const clave = f.zona_id ?? '__sin__'
+    const clave = f.zona_oficial_id ?? f.zona_id ?? '__sin__'
     const zona = zonas.get(clave) ?? {
-      zona: f.zona ?? 'Sin zona',
-      encargado: f.encargado,
+      zona: f.zona_oficial ?? f.zona ?? 'Sin zona',
+      encargado: null as string | null,
       gasto: 0,
       lotes: [],
     }
@@ -185,11 +197,13 @@ export function costosPorZona(filas: FilaLote[]): ResumenZona[] {
       })
 
     zonas.set(clave, zona)
+    filasPorZona.set(clave, [...(filasPorZona.get(clave) ?? []), f])
   }
 
-  return [...zonas.values()]
-    .map((z) => ({
+  return [...zonas.entries()]
+    .map(([clave, z]) => ({
       ...z,
+      encargado: encargadoDeZona(filasPorZona.get(clave) ?? [], clave),
       gasto: redondear(z.gasto),
       lotes: z.lotes
         .map((l) => ({ ...l, gasto: redondear(l.gasto) }))

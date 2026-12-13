@@ -6,7 +6,10 @@
  * con barras simples, colores de semáforo y frases cortas.
  */
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import { indiceDeMapa, type FilaMapaOficial } from '@/lib/zonas/oficial'
+import { mapaOficialCacheado } from '@/lib/zonas/mapaOficial'
 import { Insignia } from '@/components/ui/Primitivos'
 import { fraseQpm, lunesDe, resumenGlobal, sumarDiasIso, type Semaforo } from '@/lib/labores/laboresPura'
 import type { EstadoLabores } from '@/lib/labores/labores'
@@ -41,7 +44,17 @@ export function ResumenLabores({ estado }: { estado: EstadoLabores }) {
   const [zona, setZona] = useState('')
   const zonas = useMemo(() => [...new Set(estado.lotes.map((l) => l.zona).filter(Boolean) as string[])].sort(), [estado.lotes])
   const lotes = useMemo(() => estado.lotes.filter((l) => !zona || l.zona === zona), [estado.lotes, zona])
-  const r = useMemo(() => resumenGlobal(lotes, estado.catalogo, estado.registros, estado.hoy), [lotes, estado])
+  // Mapa zona -> oficial (RPC en caché; sin señal o sin la sql/223, cada zona es la suya)
+  const [mapaOficial, setMapaOficial] = useState<FilaMapaOficial[]>([])
+  useEffect(() => {
+    let vivo = true
+    mapaOficialCacheado(createClient()).then((m) => { if (vivo) setMapaOficial(m) })
+    return () => { vivo = false }
+  }, [])
+  const r = useMemo(() => {
+    const { oficialDe } = indiceDeMapa(mapaOficial)
+    return resumenGlobal(lotes, estado.catalogo, estado.registros, estado.hoy, (z) => oficialDe(z)?.nombre ?? z ?? 'Sin zona')
+  }, [lotes, estado, mapaOficial])
 
   // Ventana de semanas alrededor de hoy: 2 atrás y 4 adelante (las semanas sin nada también se muestran para ver el hueco)
   const semanas = useMemo(() => {

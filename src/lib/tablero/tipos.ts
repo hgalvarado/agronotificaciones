@@ -117,6 +117,9 @@ export type FilaLote = {
   lote_nombre: string | null
   zona_id: string | null
   zona: string | null
+  /** sql/223: zona OFICIAL (solo para agrupar reportes); el repositorio la completa. Ausente = la zona misma. */
+  zona_oficial_id?: string | null
+  zona_oficial?: string | null
   encargado: string | null
   labor_id: string
   labor_nombre: string

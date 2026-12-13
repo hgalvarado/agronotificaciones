@@ -1,6 +1,6 @@
 # Catálogos de maquinaria con AGL dueño · marco y bloque 1 (2026-12-07)
 
-Pedido: «AGL manda y todo lo migramos aquí; Supabase solo intermediario». Análisis previo: `maquinaria-fase1-analisis.md`.
+Pedido: «AGL manda y todo lo migramos aquí; Supabase solo intermediario». Análisis previo: «documento eliminado 2026-12-12 (ver git)».
 Patrón: el de la 105 (zonas, temporadas, estaciones, turnos), generalizado.
 
 ## El marco (cómo se agrega el siguiente catálogo)
