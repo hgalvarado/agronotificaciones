@@ -218,7 +218,17 @@ export function VistaBitacora({
     }
     if (esInyeccion(x)) {
       const dI = detalleIny(x)
-      if (dI) out.push({ k: 'Lote', v: `${dI.loteRotulo}${dI.area_mz ? ` · ${cantidad(dI.area_mz)} mz` : ''}` })
+      if (dI) {
+        out.push({ k: 'De dónde', v: 'Bodega de la estación' })
+        out.push({ k: 'A dónde', v: `${dI.loteRotulo}${dI.area_mz ? ` · ${cantidad(dI.area_mz)} mz` : ''}` })
+        out.push({ k: 'Aplicado el', v: fechaCorta(dI.fecha) })
+        const l = dI.linea
+        if (l) {
+          if (!l.en_plan) out.push({ k: 'Plan', v: 'Fuera del plan', tono: 'ambar' })
+          else if (l.ddt_plan !== null) out.push({ k: 'Plan', v: `DDT ${l.ddt_plan}${l.ddt_real !== null && l.ddt_real !== l.ddt_plan ? ` (real ${l.ddt_real})` : ''}${l.fecha_plan ? ` · ${fechaCorta(l.fecha_plan)}` : ''}` })
+          if (l.objetivos.length > 0) out.push({ k: 'Objetivo', v: l.objetivos.join(', ') })
+        }
+      }
     }
     return out
   }
