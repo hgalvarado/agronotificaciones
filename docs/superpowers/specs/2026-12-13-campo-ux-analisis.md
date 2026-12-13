@@ -68,13 +68,19 @@ El formulario de login (`FormularioLogin.tsx`, `<form onSubmit>`) no declara mé
 
 Todos los botones ≥ 48 px, acción principal ancha y fija abajo. Claro y oscuro (el claro se revisa en la demo).
 
-### 4.1 Cómo quedaría Recibir (boceto)
+### 4.1 Cómo quedaría Recibir (boceto) · DECIDIDO: los envases se quedan DENTRO de Recibir
+Cada vez que entregan producto también entran o salen envases, por eso el paso de envases no es opcional: pasa a ser un paso propio, corto y con controles grandes.
 ```
-Paso 1 de 3 · ¿Quién entregó?            [chofer ▾] [vehículo ▾]
-Paso 2 de 3 · ¿Qué llegó?                [lista del plan para marcar ✔ + «Otro producto»]
-Paso 3 de 3 · Revisa y guarda             Resumen: 3 productos · chofer · fecha   [Guardar]
+Paso 1 de 4 · ¿Quién entregó?      [chofer ▾] [vehículo ▾]        (+ fecha y hora, ya puesta)
+Paso 2 de 4 · ¿Qué llegó?          [lista del plan para marcar ✔ + cantidad]  [+ Otro producto]
+Paso 3 de 4 · Envases              Barril    Llegaron llenos [ − 2 + ]   Se llevó vacíos [ − 2 + ]   (hay 4 en la estación)
+                                   Caneca    Llegaron llenos [ − 0 + ]   Se llevó vacíos [ − 0 + ]   [+ Otro envase]
+                                   ¿No hubo envases?  [ Sin envases ]
+Paso 4 de 4 · Revisa y guarda      Resumen: 3 productos · 2 barriles llenos · 2 vacíos · chofer · fecha   [Guardar]
 ```
-Turno, documento, envases y comentarios pasan a «Más datos» (plegado) salvo lo obligatorio. Envases: paso opcional propio («¿Barriles? Sí / No»).
+- Envases con botones − / + grandes (no teclear) y los dos números en la misma fila con palabras («Llegaron llenos» / «Se llevó vacíos») en lugar de la frase explicativa; botón «Sin envases» para confirmar que no hubo, así no queda dudoso.
+- El saldo de envases aparece como dato («hay 4 en la estación»), sin asustar con negativos; si queda negativo, un aviso de una línea con la acción («Falta registrar un conteo»).
+- Documento, comentarios y turnos pasan a «Más datos» plegado en el paso 1 o 4; el turno (con ciclo) se elige en el paso 2 solo si hace falta repartir el producto.
 
 ### 4.2 Cómo quedaría Aplicar (boceto)
 ```
@@ -110,8 +116,8 @@ Paso 3 de 3 · Revisa y guarda  (horas de riego opcionales)            [Guardar]
 - Apertura del Ciclo 2: acción explícita en AGL (ya construida y publicada).
 
 ## 8. Preguntas abiertas (no bloquean la fase 2)
-- ¿Un color distinto por ciclo (con la palabra «Ciclo 2» siempre)? Propuesta: sí, dos colores muy distintos entre sí y del verde de marca.
-- ¿«Envases» sigue siendo parte de Recibir o es un paso opcional aparte? Propuesta: paso opcional.
+- (Resuelta 2026-12-13) Color por ciclo aprobado, siempre con la palabra: Ciclo 1 azul, Ciclo 2 violeta (ya construido en la ficha de turno).
+- (Resuelta 2026-12-13) Envases se quedan dentro de Recibir, como paso propio con botones − / + y «Sin envases».
 - ¿Qué roles usan Recibir/Aplicar en la práctica (estacionero, jefe)? Para probar con el rol correcto.
 
 ## 9. Entorno de prueba usado
