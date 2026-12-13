@@ -28,6 +28,23 @@ as $$
     select coalesce((select z.zona_oficial_id from public.zonas z where z.id = p_zona_id), p_zona_id)
 $$;
 comment on function public.fn_zona_oficial(uuid) is '223: id de la zona oficial de una zona (la propia si no tiene otra). Solo para agrupar reportes.';
+revoke all on function public.fn_zona_oficial(uuid) from public, anon;
+grant execute on function public.fn_zona_oficial(uuid) to authenticated;
+
+/** Mapa zona -> zona oficial para AGRUPAR reportes. Sin filtro de zonas (RLS): quien solo ve la 2B igual ve el grupo «Zona-3A».
+    Solo ids y nombres de zonas (no sensibles); no da acceso a ningún dato de campo. */
+create or replace function public.fn_mapa_zona_oficial()
+returns table (zona_id uuid, oficial_id uuid, oficial_nombre text)
+language sql stable security definer
+set search_path = public, pg_temp
+as $$
+    select z.id, o.id, o.nombre
+      from public.zonas z
+      join public.zonas o on o.id = coalesce(z.zona_oficial_id, z.id)
+$$;
+comment on function public.fn_mapa_zona_oficial() is '223: zona -> oficial (id y nombre) de TODAS las zonas, sin filtro RLS. Solo para agrupar reportes.';
+revoke all on function public.fn_mapa_zona_oficial() from public, anon;
+grant execute on function public.fn_mapa_zona_oficial() to authenticated;
 
 -- ---------------------------------------------------------------- 2 · «Zona 2B/2C/3C» -> «Zona-2B/2C/3C» (activas)
 update public.zonas z
@@ -62,6 +79,8 @@ update public.zonas z
 -- (1, 2A, 3A, 3B e I+D son su propia oficial: se quedan en nulo)
 
 -- ---------------------------------------------------------------- 4 · AGL publica zona_oficial (parche de fn_agl_publicar_catalogos)
+-- Tres parches: «antes» y «después» del plan de zonas llevan `zona_oficial_agl_id` (un cambio SOLO de oficial aparece como
+-- «actualizar», entra en la huella y habilita Publicar) y la escritura. Una oficial que no viene o no se encuentra NO borra la actual.
 create or replace function pg_temp.parchar(p_fn text, p_viejo text, p_nuevo text, p_marca text)
 returns void language plpgsql as $$
 declare
@@ -78,20 +97,34 @@ begin
 end $$;
 
 select pg_temp.parchar('public.fn_agl_publicar_catalogos(jsonb)',
-    E'             where pl.catalogo = ''zonas'' and pl.accion = ''actualizar'' and z.id = pl.local_id;\n',
-    E'             where pl.catalogo = ''zonas'' and pl.accion = ''actualizar'' and z.id = pl.local_id;\n'
-    || E'            -- 223: zona oficial (solo reportes). Solo si el paquete la trae (un AGL viejo no la manda: queda como está).\n'
-    || E'            -- Se busca por el id de AGL de la oficial y, si no, por nombre; la que es su propia oficial queda en nulo.\n'
+    E'\'activo\', z.activo, \'agl_id\', z.agl_id)\n                    from public.zonas z where z.id = pl.local_id),',
+    E'\'activo\', z.activo, \'agl_id\', z.agl_id,\n'
+    || E'                                              \'zona_oficial_agl_id\', (select o.agl_id from public.zonas o where o.id = z.zona_oficial_id))   -- 223a: zona oficial\n'
+    || E'                    from public.zonas z where z.id = pl.local_id),',
+    '223a: zona oficial');
+
+select pg_temp.parchar('public.fn_agl_publicar_catalogos(jsonb)',
+    E'                       \'activo\', true, \'agl_id\', i.agl_id)\n      from _agl_in i\n     where pl.catalogo = \'zonas\'',
+    E'                       \'activo\', true, \'agl_id\', i.agl_id,\n'
+    || E'                       -- 223b: la oficial que viene de AGL; si no viene (AGL viejo o vacía) queda la actual; la propia = nulo\n'
+    || E'                       \'zona_oficial_agl_id\', case\n'
+    || E'                           when nullif(btrim(i.datos->>\'zona_oficial_agl_id\'), \'\') is null\n'
+    || E'                               then (select o.agl_id from public.zonas z2 join public.zonas o on o.id = z2.zona_oficial_id where z2.id = pl.local_id)\n'
+    || E'                           when btrim(i.datos->>\'zona_oficial_agl_id\') = i.agl_id then null\n'
+    || E'                           else btrim(i.datos->>\'zona_oficial_agl_id\') end)\n'
+    || E'      from _agl_in i\n     where pl.catalogo = \'zonas\'',
+    '223b: la oficial que viene');
+
+select pg_temp.parchar('public.fn_agl_publicar_catalogos(jsonb)',
+    E'             where pl.catalogo = \'zonas\' and pl.accion = \'actualizar\' and z.id = pl.local_id;\n',
+    E'             where pl.catalogo = \'zonas\' and pl.accion = \'actualizar\' and z.id = pl.local_id;\n'
+    || E'            -- 223c: zona oficial (solo reportes). Solo si AGL manda el id de la oficial Y esa zona existe: si no viene o no se\n'
+    || E'            -- encuentra, la actual NO se borra. La que es su propia oficial queda en nulo.\n'
     || E'            update public.zonas z\n'
-    || E'               set zona_oficial_id = case when x.oficial_id = z.id then null else x.oficial_id end\n'
+    || E'               set zona_oficial_id = case when o.id = z.id then null else o.id end\n'
     || E'              from _agl_in i\n'
-    || E'              left join lateral (\n'
-    || E'                    select o.id as oficial_id from public.zonas o\n'
-    || E'                     where (nullif(btrim(i.datos->>''zona_oficial_agl_id''), '''') is not null and o.agl_id = btrim(i.datos->>''zona_oficial_agl_id''))\n'
-    || E'                        or (nullif(btrim(i.datos->>''zona_oficial_agl_id''), '''') is null\n'
-    || E'                            and nullif(btrim(i.datos->>''zona_oficial''), '''') is not null\n'
-    || E'                            and public._fert_llave(o.nombre) = public._fert_llave(i.datos->>''zona_oficial''))\n'
-    || E'                     order by (o.agl_id is not null) desc limit 1) x on true\n'
-    || E'             where i.catalogo = ''zonas'' and i.datos ? ''zona_oficial'' and z.agl_id = i.agl_id\n'
-    || E'               and z.zona_oficial_id is distinct from (case when x.oficial_id = z.id then null else x.oficial_id end);\n',
-    '223: zona oficial');
+    || E'              join public.zonas o on o.agl_id = btrim(i.datos->>\'zona_oficial_agl_id\')\n'
+    || E'             where i.catalogo = \'zonas\' and nullif(btrim(i.datos->>\'zona_oficial_agl_id\'), \'\') is not null\n'
+    || E'               and z.agl_id = i.agl_id\n'
+    || E'               and z.zona_oficial_id is distinct from (case when o.id = z.id then null else o.id end);\n',
+    '223c: zona oficial (solo reportes)');

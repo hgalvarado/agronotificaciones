@@ -6,7 +6,10 @@
  * más críticas (más llenas) arriba. Con el permiso «Capacidad de almacenaje»: cambiar la capacidad (sql/162) y prestar el tanque.
  */
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { createClient } from '@/lib/supabase/client'
+import { indiceDeMapa, type FilaMapaOficial } from '@/lib/zonas/oficial'
+import { mapaOficialCacheado } from '@/lib/zonas/mapaOficial'
 import { Insignia, Boton } from '@/components/ui/Primitivos'
 import { IconChevronRight } from '@/components/ui/Icons'
 import { capacidadesDeEstacion, resumenDeNiveles, type CapacidadSolucion } from '@/lib/fertirriego/capacidad'
@@ -30,6 +33,14 @@ export function VistaGeneralCapacidad({
   const [abiertas, setAbiertas] = useState<string[]>([])
   const [zonaSel, setZonaSel] = useState('')
   const [estacionSel, setEstacionSel] = useState('')
+  // Mapa zona -> oficial (RPC sin filtro de zonas, en caché); si falla o no hay señal, cada zona es la suya
+  const [mapaOficial, setMapaOficial] = useState<FilaMapaOficial[]>([])
+  useEffect(() => {
+    let vivo = true
+    mapaOficialCacheado(createClient()).then((m) => { if (vivo) setMapaOficial(m) })
+    return () => { vivo = false }
+  }, [])
+  const { oficialDe } = useMemo(() => indiceDeMapa(mapaOficial), [mapaOficial])
   const nombre = (id: string) => estado.materiales.find((m) => m.id === id)?.descripcion ?? 'Solución'
   const unidad = (id: string) => estado.materiales.find((m) => m.id === id)?.unidad ?? 'L'
 
@@ -53,7 +64,7 @@ export function VistaGeneralCapacidad({
   }, [estado.estaciones, estado.capacidades, estado.materiales, saldosPorEstacion])
 
   // Agrupa por zona OFICIAL (sql/223); sin ella, por la zona misma
-  const zonaDe = (e: { zona: string | null; zona_oficial?: string | null }) => e.zona_oficial || e.zona || 'Sin zona'
+  const zonaDe = (e: { zona_id: string | null; zona: string | null }) => oficialDe(e.zona_id)?.nombre || e.zona || 'Sin zona'
   const zonas = [...new Set(tarjetas.map((t) => zonaDe(t.e)))].sort((a, b) => a.localeCompare(b, 'es'))
   const zonaActiva = zonas.includes(zonaSel) ? zonaSel : ''
   const deLaZona = tarjetas.filter((t) => !zonaActiva || zonaDe(t.e) === zonaActiva)

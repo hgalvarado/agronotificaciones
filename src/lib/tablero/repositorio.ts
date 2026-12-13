@@ -11,7 +11,8 @@
  */
 
 import { createClient } from '@/lib/supabase/client'
-import { indiceDeZonas, type ZonaCatalogo } from '@/lib/zonas/oficial'
+import { indiceDeMapa } from '@/lib/zonas/oficial'
+import { mapaOficialCacheado } from '@/lib/zonas/mapaOficial'
 import type { FilaLabor, FilaLote, FilaZona, Filtros } from './tipos'
 
 /** Los argumentos que esperan las tres funciones del tablero. */
@@ -45,14 +46,14 @@ export async function leerTablero(filtros: Filtros): Promise<Tablero> {
     supabase.rpc('fn_tablero_avance', args),
     supabase.rpc('fn_tablero_por_zona', args),
     supabase.rpc('fn_tablero_por_lote', args),
-    // sql/223: zonas oficiales (solo agrupan el reporte). Si la migración aún no está, el reporte sigue con la zona misma.
-    supabase.from('zonas').select('id, nombre, zona_oficial_id'),
+    // sql/223: mapa zona -> oficial (RPC sin filtro de zonas; una llamada cada 10 min). Sin la migración: la zona misma.
+    mapaOficialCacheado(supabase),
   ])
 
   const error = avance.error ?? zona.error ?? lote.error
   if (error) return { porLabor: [], porZona: [], porLote: [], error: error.message }
 
-  const { oficialDe } = indiceDeZonas(zonas.error ? [] : ((zonas.data as ZonaCatalogo[] | null) ?? []))
+  const { oficialDe } = indiceDeMapa(zonas)
   const porLote = ((lote.data as FilaLote[] | null) ?? []).map((f) => {
     const o = oficialDe(f.zona_id)
     return o ? { ...f, zona_oficial_id: o.id, zona_oficial: o.nombre } : f
