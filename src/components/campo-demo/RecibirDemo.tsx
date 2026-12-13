@@ -99,6 +99,7 @@ export function RecibirDemo({ estado, estacion, onSalir }: { estado: EstadoCampo
 
       {paso === 2 ? (
         <div className="flex flex-col gap-3" data-paso-contenido="2">
+          {plan.materiales.length === 0 ? <p className="rounded-xl bg-white px-3.5 py-2.5 text-base text-slate-600 ring-1 ring-inset ring-slate-200">No hay plan para los próximos 7 días: agrega lo que llegó.</p> : null}
           <ul className="flex flex-col gap-2">
             {lineas.map((l) => (
               <FilaProducto
@@ -146,7 +147,11 @@ export function RecibirDemo({ estado, estacion, onSalir }: { estado: EstadoCampo
               <div key={t.id} className="flex flex-col gap-2.5 rounded-xl bg-white px-3.5 py-3 ring-1 ring-inset ring-slate-200" data-envase={t.nombre}>
                 <p className="flex items-baseline justify-between">
                   <span className="text-lg font-semibold text-slate-900">{t.nombre}</span>
-                  <span className="text-sm text-slate-500">hay {saldoEnvase(t.id)} en la estación</span>
+                  {saldoEnvase(t.id) < 0 ? (
+                    <span className="text-sm font-semibold text-amber-800">falta contar (hay {saldoEnvase(t.id)})</span>
+                  ) : (
+                    <span className="text-sm text-slate-500">hay {saldoEnvase(t.id)} en la estación</span>
+                  )}
                 </p>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-slate-700">Llegaron llenos</span>
