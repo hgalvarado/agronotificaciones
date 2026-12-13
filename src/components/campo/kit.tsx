@@ -214,9 +214,9 @@ export function Contador({ valor, onCambiar, min = 0, paso = 1, etiqueta }: { va
 /** Título de sección con marco y franja de color: se distingue sin leer (para quien ve poco o lee poco). */
 export function TituloSeccion({ texto, id, cuenta }: { texto: string; id?: string; cuenta?: string }) {
   return (
-    <h2 id={id} className="flex items-center justify-between gap-2 rounded-lg border-l-4 border-brand-600 bg-brand-100 px-3 py-2.5 text-base font-bold uppercase tracking-wide text-brand-900 ring-1 ring-inset ring-brand-600/25" data-titulo-seccion>
+    <h2 id={id} className="flex items-center justify-between gap-2 rounded-lg border-l-4 border-brand-600 bg-brand-100 px-3 py-2.5 text-base font-bold uppercase tracking-wide text-slate-900 ring-1 ring-inset ring-brand-600/25" data-titulo-seccion>
       <span>{texto}</span>
-      {cuenta ? <span className="rounded-full bg-white/70 px-2.5 py-0.5 text-sm font-bold normal-case tracking-normal text-brand-900">{cuenta}</span> : null}
+      {cuenta ? <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-sm font-bold normal-case tracking-normal text-slate-900 ring-1 ring-inset ring-brand-600/30">{cuenta}</span> : null}
     </h2>
   )
 }
