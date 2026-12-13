@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import type { EstadoCampo, Estacion, Traslado } from '@/lib/fertirriego/tipos'
-import { BarraContexto, Contador, EncabezadoPaso, PieAsistente } from '@/components/campo/kit'
+import { BarraContexto, Contador, EncabezadoPaso, PieAsistente, Ticket } from '@/components/campo/kit'
 import { PantallaListo } from './comun'
 
 const ESTADO: Record<Traslado['estado'], { texto: string; clase: string; icono: string }> = {
@@ -141,13 +141,18 @@ function NuevoTraslado({ estado, estacion, saldos, onSalir, mat }: { estado: Est
         </div>
       ) : null}
       {paso === 4 ? (
-        <div className="flex flex-col gap-1.5 rounded-xl bg-white px-3.5 py-3 shadow-sm ring-1 ring-inset ring-slate-300" data-resumen>
-          <p className="text-base"><span className="font-semibold">De:</span> {estacion.nombre}</p>
-          <p className="text-base"><span className="font-semibold">A:</span> {nombreDestino}</p>
-          {elegidos.map(([id]) => <p key={id} className="text-base"><span className="font-semibold">{mat(id)?.descripcion}</span> · {cantidad(cant[id] ?? 0)} {mat(id)?.unidad}</p>)}
-          <p className="text-base"><span className="font-semibold">Autoriza:</span> {nombreAutoriza}</p>
-          <p className="text-base"><span className="font-semibold">Motivo:</span> {motivo}</p>
-        </div>
+        <Ticket
+          titulo="Traslado de productos"
+          filas={[
+            { etiqueta: 'De', valor: estacion.nombre },
+            { etiqueta: 'A', valor: nombreDestino },
+            { etiqueta: 'Autoriza', valor: nombreAutoriza },
+            { etiqueta: 'Motivo', valor: motivo },
+          ]}
+          encabezadoLineas="Producto · cantidad"
+          lineas={elegidos.map(([id]) => ({ nombre: mat(id)?.descripcion ?? 'Producto', cantidad: `${cantidad(cant[id] ?? 0)} ${mat(id)?.unidad ?? ''}`.trim() }))}
+          total={{ etiqueta: 'Productos', valor: String(elegidos.length) }}
+        />
       ) : null}
       <PieAsistente onAtras={paso > 1 ? () => setPaso(paso - 1) : undefined} onSiguiente={() => (paso < 4 ? setPaso(paso + 1) : setHecho(true))} siguiente={paso < 4 ? 'Siguiente' : 'Enviar a autorizar'} deshabilitado={!ok[paso][0]} motivo={ok[paso][1]} />
     </>

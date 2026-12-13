@@ -103,7 +103,10 @@ export function MarcoRegistro({
   permisoHistorico = false,
   avisoPie,
   asistente,
+  fondoSuave = false,
 }: {
+  /** Fondo gris suave aunque no sea un asistente (las tarjetas blancas resaltan). */
+  fondoSuave?: boolean
   /** Un paso por pantalla (Atrás / Siguiente; Guardar solo en el último). Sin esto, el marco es el de siempre. */
   asistente?: Asistente
   /** Aviso compacto fijo sobre los botones del pie (no tapa el formulario). */
@@ -288,7 +291,7 @@ export function MarcoRegistro({
   return (
     <Modal
       abierto
-      fondoSuave={Boolean(asistente)}
+      fondoSuave={Boolean(asistente) || fondoSuave}
       onCerrar={onCerrar}
       titulo={`${correccion ? 'Corregir · ' : ''}${titulo}${titulo.includes(estacion.nombre) ? '' : ` · ${estacion.nombre}`}`}
       pie={

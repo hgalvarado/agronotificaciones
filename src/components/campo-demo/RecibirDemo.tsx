@@ -9,7 +9,7 @@ import type { EstadoCampo, Estacion, Turno } from '@/lib/fertirriego/tipos'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { FichaTurno } from '@/components/fertirriego/FichaTurno'
 import { PantallaListo, FilaProducto } from './comun'
-import { BarraContexto, Contador, EncabezadoPaso, PieAsistente } from '@/components/campo/kit'
+import { BarraContexto, Contador, EncabezadoPaso, PieAsistente, Ticket } from '@/components/campo/kit'
 
 type Linea = { id: string; marcado: boolean; cantidad: number }
 type Env = { llenos: number; vacios: number }
@@ -186,18 +186,21 @@ export function RecibirDemo({ estado, estacion, turnos, onSalir }: { estado: Est
 
       {paso === 4 ? (
         <div className="flex flex-col gap-3" data-paso-contenido="4">
-          <div className="flex flex-col gap-1.5 rounded-xl bg-white px-3.5 py-3 ring-1 ring-inset ring-slate-200" data-resumen>
-            <p className="text-base"><span className="font-semibold">Entregó:</span> {choferNombre || '—'}</p>
-            {paraTurnos.length ? <p className="text-base"><span className="font-semibold">Para:</span> {turnosEstacion.filter((t) => paraTurnos.includes(t.id)).map((t) => t.turno).join(', ')}</p> : null}
-            <p className="text-base"><span className="font-semibold">Llegó:</span> {cuando.replace('T', ' ')}</p>
-            {marcadas.map((l) => (
-              <p key={l.id} className="text-base"><span className="font-semibold">{nombreMat(l.id)}</span> · {cantidad(l.cantidad)} {mat(l.id)?.unidad}</p>
-            ))}
-            <p className="text-base">
-              <span className="font-semibold">Envases:</span>{' '}
-              {sinEnvases ? 'sin envases' : tipos.filter((t) => (env[t.id]?.llenos ?? 0) + (env[t.id]?.vacios ?? 0) > 0).map((t) => `${t.nombre} ${env[t.id]?.llenos ?? 0} llenos · ${env[t.id]?.vacios ?? 0} vacíos`).join(' / ') || '—'}
-            </p>
-          </div>
+          <Ticket
+            titulo="Recibo de entrega"
+            subtitulo={estacion.nombre}
+            filas={[
+              { etiqueta: 'Entregó', valor: choferNombre || '—' },
+              { etiqueta: 'Llegó', valor: cuando.replace('T', ' ') },
+              ...(paraTurnos.length ? [{ etiqueta: 'Para', valor: turnosEstacion.filter((t) => paraTurnos.includes(t.id)).map((t) => t.turno).join(', ') }] : []),
+            ]}
+            encabezadoLineas="Producto · cantidad"
+            lineas={[
+              ...marcadas.map((l) => ({ nombre: nombreMat(l.id), cantidad: `${cantidad(l.cantidad)} ${mat(l.id)?.unidad ?? ''}`.trim() })),
+              ...(sinEnvases ? [{ nombre: 'Sin envases', cantidad: '—' }] : tipos.filter((t) => (env[t.id]?.llenos ?? 0) + (env[t.id]?.vacios ?? 0) > 0).map((t) => ({ nombre: `Envase: ${t.nombre}`, detalle: `Llegaron llenos ${env[t.id]?.llenos ?? 0} · Se llevó vacíos ${env[t.id]?.vacios ?? 0}`, cantidad: String(env[t.id]?.llenos ?? 0) }))),
+            ]}
+            total={{ etiqueta: 'Productos', valor: String(marcadas.length) }}
+          />
           <details open className="rounded-xl bg-white px-3.5 py-2 ring-1 ring-inset ring-slate-200">
             <summary className="flex min-h-12 cursor-pointer items-center text-base font-semibold text-slate-700">Más datos (opcional)</summary>
             <div className="flex flex-col gap-3 pb-2">

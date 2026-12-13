@@ -114,3 +114,49 @@ export async function verificarCodigo(
   }
   return null
 }
+
+/*
+ * CÓDIGO ÚNICO DE ENTREGA (sql/226): 6 dígitos que valen 24 horas. Reemplaza al de 30 s y al de 8 dígitos (quedaban
+ * dos códigos y la gente los confundía). Pasos de 10 minutos, contador 2^41 + paso, 6 dígitos. Lo verifica la base
+ * con fn_fert_codigo_largo_valido (método 'CODIGO_LARGO').
+ */
+export const PASO_ENTREGA_SEGUNDOS = 600
+export const PASOS_VALIDEZ_ENTREGA = 144
+
+export function pasoEntregaDe(ms: number): number {
+  return Math.floor(ms / 1000 / PASO_ENTREGA_SEGUNDOS)
+}
+
+export async function codigoEntregaEn(llave: CryptoKey, paso: number): Promise<string> {
+  const contador = new ArrayBuffer(8)
+  const vista = new DataView(contador)
+  vista.setUint32(0, 512 + Math.floor(paso / 2 ** 32)) // 2^41 = 512 · 2^32
+  vista.setUint32(4, paso >>> 0)
+  const h = new Uint8Array(await crypto.subtle.sign('HMAC', llave, contador))
+  const o = h[19] & 15
+  const v = ((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]
+  return String(v % 1_000_000).padStart(6, '0')
+}
+
+/** Hasta cuándo vale un código generado en `ms` (24 horas desde el inicio de su paso, más ese paso). */
+export function venceCodigoEntrega(ms: number): number {
+  return (pasoEntregaDe(ms) + PASOS_VALIDEZ_ENTREGA + 1) * PASO_ENTREGA_SEGUNDOS * 1000
+}
+
+/** ¿De quién es este código de entrega? (generado en las últimas 24 horas). Un código inválido NUNCA pasa. */
+export async function verificarCodigoEntrega(
+  codigo: string,
+  llaves: LlavePersona[],
+  yoId: string,
+  ms = Date.now()
+): Promise<LlavePersona | null> {
+  if (!/^\d{6}$/.test(codigo)) return null
+  const paso = pasoEntregaDe(ms)
+  for (const l of llaves) {
+    if (l.perfil_id === yoId) continue
+    for (let d = 1; d >= -PASOS_VALIDEZ_ENTREGA; d--) {
+      if ((await codigoEntregaEn(l.llave, paso + d)) === codigo) return l
+    }
+  }
+  return null
+}

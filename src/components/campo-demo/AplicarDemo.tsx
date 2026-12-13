@@ -18,7 +18,7 @@ import { CamposHoras } from '@/components/fertirriego/CamposHoras'
 import { EtiquetaTurno, FichaTurno } from '@/components/fertirriego/FichaTurno'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { PantallaListo, FilaProducto } from './comun'
-import { BarraContexto, Contador, EncabezadoPaso, PieAsistente } from '@/components/campo/kit'
+import { BarraContexto, Contador, EncabezadoPaso, PieAsistente, Ticket } from '@/components/campo/kit'
 
 type Linea = { id: string; marcado: boolean; cantidad: number; extra: boolean }
 const EXTRA = 'extra'
@@ -208,15 +208,19 @@ export function AplicarDemo({ estado, estacion, saldos, turnos, turnoInicial, fe
 
       {paso === 5 ? (
         <div className="flex flex-col gap-3" data-paso-contenido="5">
-          <div className="flex flex-col gap-1.5 rounded-xl bg-white px-3.5 py-3 ring-1 ring-inset ring-slate-200" data-resumen>
-            <p className="text-base font-semibold">{t ? <EtiquetaTurno turno={t} siembra /> : '—'}</p>
-            <p className="text-base"><span className="font-semibold">Plan:</span> {etiquetaDdt}</p>
-            <p className="text-base"><span className="font-semibold">Aplicado:</span> {cuando.replace('T', ' ')}</p>
-            {marcadas.map((l) => (
-              <p key={l.id} className="text-base"><span className="font-semibold">{nombreMat(l.id)}</span> · {cantidad(l.cantidad)} {mat(l.id)?.unidad}{l.extra ? ' · Extra' : ''}</p>
-            ))}
-            <p className="text-base"><span className="font-semibold">Horas de riego:</span> {hayHoras ? `${horas.hr || 0} h riego · ${horas.hf || 0} h fert.${horas.pct ? ` · ${horas.pct}%` : ''}` : 'sin registrar'}</p>
-          </div>
+          <Ticket
+            titulo="Recibo de aplicación"
+            subtitulo={estacion.nombre}
+            filas={[
+              { etiqueta: 'Turno', valor: t ? `${t.turno}${t.ciclo ? ` · ${t.ciclo}` : ''}` : '—' },
+              { etiqueta: 'Plan', valor: etiquetaDdt },
+              { etiqueta: 'Aplicado', valor: cuando.replace('T', ' ') },
+              { etiqueta: 'Horas de riego', valor: hayHoras ? `${horas.hr || 0} h riego · ${horas.hf || 0} h fert.${horas.pct ? ` · ${horas.pct}%` : ''}` : 'sin registrar' },
+            ]}
+            encabezadoLineas="Producto · cantidad al tanque"
+            lineas={marcadas.map((l) => ({ nombre: `${nombreMat(l.id)}${l.extra ? ' (Extra)' : ''}`, cantidad: `${cantidad(l.cantidad)} ${mat(l.id)?.unidad ?? ''}`.trim() }))}
+            total={{ etiqueta: 'Productos', valor: String(marcadas.length) }}
+          />
           <details open className="rounded-xl bg-white px-3.5 py-2 ring-1 ring-inset ring-slate-200">
             <summary className="flex min-h-12 cursor-pointer items-center text-base font-semibold text-slate-700">Más datos (opcional)</summary>
             <div className="pb-2">
