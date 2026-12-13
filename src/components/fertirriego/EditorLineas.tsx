@@ -62,7 +62,13 @@ export function EditorLineas({
   etiquetaCantidad = 'Cantidad',
   crearProducto,
   pie,
+  estilo = 'lista',
 }: {
+  /**
+   * 'asistente' (Recibir / Aplicar): los productos vienen ya puestos (nombre fijo, no se cambia por descuido), el
+   * botón «Quitar» se ve y se entiende, y agregar otro es un CAMPO para buscarlo (no un botón).
+   */
+  estilo?: 'lista' | 'asistente'
   /** Contenido bajo cada fila (Inyección: ingrediente activo y dosis/mz). */
   pie?: (linea: LineaEditable) => React.ReactNode
   /**
@@ -98,34 +104,56 @@ export function EditorLineas({
   return (
     <div className="flex flex-col gap-2" data-lineas>
       {lineas.map((l, i) => {
+        // Estilo asistente: una fila sin producto no se muestra (se agrega con el campo de abajo)
+        if (estilo === 'asistente' && !l.material_id) return null
         const saldo = saldos?.get(l.material_id)
         const planificado = plan?.get(l.material_id)
         return (
           <div
             key={l.clave}
-            className="rounded-xl p-2.5 ring-1 ring-inset ring-slate-200"
+            className={`rounded-xl p-2.5 ring-1 ring-inset ${estilo === 'asistente' ? 'bg-white shadow-sm ring-slate-300' : 'ring-slate-200'}`}
             data-linea={i}
             data-linea-codigo={materiales.find((m) => m.id === l.material_id)?.codigo ?? ''}
           >
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
-                <SelectorBuscable
-                  valor={l.material_id}
-                  opciones={opcionesDe(l.material_id)}
-                  onCambiar={(id) => cambiar(l.clave, { material_id: id })}
-                  placeholder="Elegir producto…"
-                  etiquetaBusqueda="Buscar producto"
-                  creacionRapida={creacionDeProducto(crearProducto)}
-                />
+                {estilo === 'asistente' && l.material_id ? (
+                  <p className="py-1" data-producto-fijo>
+                    <span className="block break-words text-lg font-bold leading-snug text-slate-900">{materiales.find((m) => m.id === l.material_id)?.descripcion ?? 'Producto'}</span>
+                    <span className="block text-sm text-slate-600">{materiales.find((m) => m.id === l.material_id)?.codigo ?? ''}</span>
+                  </p>
+                ) : (
+                  <SelectorBuscable
+                    valor={l.material_id}
+                    opciones={opcionesDe(l.material_id)}
+                    onCambiar={(id) => cambiar(l.clave, { material_id: id })}
+                    placeholder="Elegir producto…"
+                    etiquetaBusqueda="Buscar producto"
+                    creacionRapida={creacionDeProducto(crearProducto)}
+                  />
+                )}
               </div>
-              <button
-                type="button"
-                aria-label="Quitar producto"
-                onClick={() => onCambiar(lineas.filter((x) => x.clave !== l.clave))}
-                className="mt-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-50 hover:text-red-600"
-              >
-                <IconTrash className="h-4 w-4" />
-              </button>
+              {estilo === 'asistente' ? (
+                <button
+                  type="button"
+                  aria-label="Quitar producto"
+                  onClick={() => onCambiar(lineas.filter((x) => x.clave !== l.clave))}
+                  data-quitar-linea
+                  className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-red-50 px-3 text-sm font-bold text-red-700 ring-1 ring-inset ring-red-300 hover:bg-red-100"
+                >
+                  <IconTrash className="h-4 w-4" />
+                  Quitar
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  aria-label="Quitar producto"
+                  onClick={() => onCambiar(lineas.filter((x) => x.clave !== l.clave))}
+                  className="mt-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-50 hover:text-red-600"
+                >
+                  <IconTrash className="h-4 w-4" />
+                </button>
+              )}
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <label className="flex flex-wrap items-center gap-2">
@@ -158,15 +186,33 @@ export function EditorLineas({
           </div>
         )
       })}
-      <button
-        type="button"
-        data-agregar-linea
-        onClick={() => onCambiar([...lineas, { clave: nuevoId(), material_id: '', cantidad: '' }])}
-        className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50"
-      >
-        <IconPlus className="h-4 w-4" />
-        Agregar producto
-      </button>
+      {estilo === 'asistente' ? (
+        <div data-agregar-linea className="flex flex-col gap-1.5">
+          <span className="text-sm font-bold text-slate-700">+ Agregar otro producto</span>
+          <SelectorBuscable
+            valor=""
+            opciones={todas.filter((o) => !usados.has(o.id))}
+            onCambiar={(id) => {
+              if (!id) return
+              onCambiar([...lineas.filter((x) => x.material_id), { clave: nuevoId(), material_id: id, cantidad: '' }])
+            }}
+            placeholder="Buscar producto…"
+            etiquetaBusqueda="Buscar producto"
+            permitirVacio={false}
+            creacionRapida={creacionDeProducto(crearProducto)}
+          />
+        </div>
+      ) : (
+        <button
+          type="button"
+          data-agregar-linea
+          onClick={() => onCambiar([...lineas, { clave: nuevoId(), material_id: '', cantidad: '' }])}
+          className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50"
+        >
+          <IconPlus className="h-4 w-4" />
+          Agregar producto
+        </button>
+      )}
     </div>
   )
 }

@@ -316,6 +316,7 @@ export function FormRecepcion({
           plan={proximos}
           etiquetaPlan={`Plan ${DIAS_PLAN} días`}
           etiquetaCantidad="Recibido"
+          estilo="asistente"
           crearProducto={productos.crearProducto}
         />
       </Campo>

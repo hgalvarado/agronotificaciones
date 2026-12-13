@@ -127,46 +127,6 @@ export function PanelEstacion({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* ---- Custodia ---- */}
-      <div className={`rounded-2xl p-3.5 ring-1 ring-inset ${estacion.custodio_id === yo.id ? 'bg-brand-50 ring-brand-200' : 'bg-amber-50 ring-amber-200'}`} data-custodia>
-        <p className="text-sm font-semibold text-slate-800">
-          {estacion.custodio_id === yo.id
-            ? 'La estación está a tu cargo'
-            : estacion.custodio_id
-              ? `A cargo de ${estacion.custodio}`
-              : 'Nadie tiene la estación a cargo'}
-        </p>
-        {estacion.custodia_desde && <p className="text-xs text-slate-500">Desde {formatearFechaHoraCorta(estacion.custodia_desde)}</p>}
-        {!regla.si && <p className="mt-1 text-xs text-amber-800">{regla.motivo}</p>}
-        {regla.porOtro && <p className="mt-1 text-xs text-amber-800">Puedes registrar a nombre de un estacionero de la estación.</p>}
-        {/* ---- Relevo ---- */}
-        <div className="mt-2 flex flex-wrap gap-2">
-          {estacion.permisos.relevo && estacion.custodio_id === yo.id && estacion.custodia_estado === 'ACTIVA' && (
-            <Boton tamano="md" variante="secundario" onClick={() => onAccion('entregar')} data-entregar-estacion>
-              Entregar estación{borradores.has('relevo') ? ' (borrador)' : ''}
-            </Boton>
-          )}
-          {estacion.custodio_id === yo.id && estacion.custodia_estado === 'EN_ENTREGA' && (
-            <Boton tamano="md" onClick={() => onAccion('codigo')} data-ver-codigo>
-              Mostrar mi código de entrega
-            </Boton>
-          )}
-          {estacion.permisos.relevo && estacion.custodio_id !== yo.id && (
-            <Boton tamano="md" onClick={() => onAccion('recibir_relevo')} data-recibir-estacion>
-              {tieneEntregaPendiente ? 'Recibir la estación (te la entregaron)' : 'Recibir estación'}
-            </Boton>
-          )}
-        </div>
-        {estacion.custodio_id === yo.id && estacion.custodia_estado === 'EN_ENTREGA' && (
-          <p className="mt-1 text-xs text-amber-800">Entregaste la estación: ya no puedes registrar en ella hasta que la vuelvas a recibir.</p>
-        )}
-        {estacion.permisos.administrar && (
-          <button type="button" disabled={!enLinea} onClick={() => onAccion('custodia')} data-asignar-custodia className="mt-1 min-h-11 text-sm font-bold text-brand-700 underline disabled:text-slate-400 disabled:no-underline">
-            {enLinea ? 'Asignar la estación a una persona' : 'Asignar la estación (necesita señal)'}
-          </button>
-        )}
-      </div>
-
       {/* ---- Acciones: mosaicos grandes (icono + palabra); cada uno con su permiso de siempre ---- */}
       <div className="grid grid-cols-2 gap-3" data-acciones>
         {estacion.permisos.recibir && (

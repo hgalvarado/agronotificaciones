@@ -56,6 +56,7 @@ import { RechazarRelevo } from './RechazarRelevo'
 import { ResolverTraslado, type AccionTraslado } from './ResolverTraslado'
 import { FormRecepcion } from './FormRecepcion'
 import { PanelEstacion } from './PanelEstacion'
+import { BarraCustodia } from './BarraCustodia'
 import { RegistroServiceWorker } from './RegistroServiceWorker'
 import { VistaBitacora } from './VistaBitacora'
 import { useRevisarPendientes } from '@/lib/fertirriego/useRevisarPendientes'
@@ -435,6 +436,26 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
               zona={zona}
               onZona={elegirZona}
             /></EstacionCompacta>}
+            {pestana !== 'general' && (
+              <BarraCustodia
+                estacion={estacion}
+                yo={estado.yo}
+                regla={puedeRegistrar(estacion, estado.yo, modoRegistro)}
+                enLinea={enLinea}
+                tieneEntregaPendiente={Boolean(entregaPendiente)}
+                onAccion={(a) =>
+                  setVentana(
+                    a === 'entregar'
+                      ? { tipo: 'entregar' }
+                      : a === 'recibir_relevo'
+                        ? { tipo: 'recibir_relevo', pendiente: entregaPendiente }
+                        : a === 'codigo'
+                          ? { tipo: 'codigo' }
+                          : { tipo: 'custodia' }
+                  )
+                }
+              />
+            )}
             <AvisoModoPruebas estacion={estacion} />
             <span hidden data-estacion={estacion.nombre} />
 

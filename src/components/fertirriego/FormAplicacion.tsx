@@ -213,20 +213,19 @@ export function FormAplicacion({
     ) : null
 
   // ---- Asistente: un paso por pantalla (los mismos datos y la misma validación de siempre) ----
-  const pasos = (puedeHoras ? ['turno', 'ddt', 'productos', 'horas', 'revisa'] : ['turno', 'ddt', 'productos', 'revisa']) as ('turno' | 'ddt' | 'productos' | 'horas' | 'revisa')[]
-  const [pasoN, setPasoN] = useState(() => (correccion ? pasos.length : eleccionInicial || fechaInicial ? 3 : turnoInicial || turnos.length === 1 ? 2 : 1))
+  const pasos = (puedeHoras ? ['ddt', 'productos', 'horas', 'revisa'] : ['ddt', 'productos', 'revisa']) as ('ddt' | 'productos' | 'horas' | 'revisa')[]
+  const [pasoN, setPasoN] = useState(() => (correccion ? pasos.length : eleccionInicial || fechaInicial ? 2 : 1))
   const paso = pasos[Math.min(pasoN, pasos.length) - 1]
   const lecturaLineas = leerLineas(lineas)
   const horasValidas = !(puedeHoras && horasEditadas && horasCambiadas(horasEditadas, horasBase)) || !('error' in armarBitacora(horasEditadas, { estacion_id: estacion.id, turno_ciclo_id: turno, fecha, ejecutor_id: yo.id, ejecutor2_id: null }))
   const etiquetaDdt = ddtElegido ? `DDT ${textoDdt(ddtElegido.ddt)} · ${diaCorto(ddtElegido.fecha)}` : eleccion === EXTRA ? 'Extra (fuera del plan)' : '—'
   const seguir: Record<typeof paso, { ok: boolean; motivo: string }> = {
-    turno: { ok: Boolean(turno), motivo: 'Elige el turno' },
-    ddt: { ok: Boolean(eleccion) && Boolean(fecha) && fecha <= ultimoDia, motivo: !eleccion ? 'Elige el DDT del plan o «Extra»' : 'Elige un día que no sea futuro' },
+    ddt: { ok: Boolean(turno) && Boolean(eleccion) && Boolean(fecha) && fecha <= ultimoDia, motivo: !turno ? 'Elige el turno' : !eleccion ? 'Elige el DDT del plan o «Extra»' : 'Elige un día que no sea futuro' },
     productos: { ok: !('error' in lecturaLineas), motivo: 'Escribe la cantidad de al menos un producto' },
     horas: { ok: horasValidas, motivo: 'Revisa las horas de riego' },
     revisa: { ok: true, motivo: '' },
   }
-  const PREGUNTA = { turno: '¿Qué turno?', ddt: '¿Qué DDT del plan?', productos: 'Productos al tanque', horas: 'Horas de riego', revisa: 'Revisa y guarda' }
+  const PREGUNTA = { ddt: '¿Qué turno y qué DDT?', productos: 'Productos al tanque', horas: 'Horas de riego', revisa: 'Revisa y guarda' }
   const nombreProducto = (id: string) => productos.materiales.find((m) => m.id === id)?.descripcion ?? 'Producto'
   return (
     <MarcoRegistro
@@ -244,7 +243,7 @@ export function FormAplicacion({
         actual: pasoN,
         total: pasos.length,
         pregunta: PREGUNTA[paso],
-        nota: paso !== 'turno' && t ? `${t.turno}${t.ciclo ? ` · ${t.ciclo}` : ''}${paso !== 'ddt' ? ` · ${etiquetaDdt}` : ''}` : undefined,
+        nota: paso !== 'ddt' && t ? `${t.turno}${t.ciclo ? ` · ${t.ciclo}` : ''}` · ${etiquetaDdt}`` : undefined,
         puedeSeguir: seguir[paso].ok,
         motivo: seguir[paso].motivo,
         onAtras: () => setPasoN((n) => Math.max(1, n - 1)),
@@ -300,7 +299,7 @@ export function FormAplicacion({
         ]
       }}
     >
-      {paso === 'turno' && (
+      {paso === 'ddt' && (
         <>
       {historico && !correccion && (
         // Nota discreta y en línea (no flota ni tapa el formulario): una línea pequeña al inicio
@@ -473,6 +472,7 @@ export function FormAplicacion({
           saldos={historico ? undefined : saldos}
           plan={fechaPlan ? plan : undefined}
           etiquetaCantidad="Aplicado"
+          estilo="asistente"
           crearProducto={productos.crearProducto}
         />
       </Campo>
