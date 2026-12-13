@@ -14,6 +14,8 @@ import { IconX } from './Icons'
  */
 const anchos = {
   normal: 'sm:max-w-lg',
+  /** Asistentes de Campo: más cómodos en tablet y escritorio, igual en el teléfono. */
+  medio: 'sm:max-w-xl lg:max-w-2xl',
   ancho: 'sm:max-w-3xl',
 } as const
 

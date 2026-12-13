@@ -460,7 +460,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 }
               />
             )}
-            <div className="grid grid-cols-3 gap-2" role="tablist" data-pestanas>
+            <div className="grid grid-cols-3 gap-2 md:grid-cols-6" role="tablist" data-pestanas>
               {visibles.map((p) => (
                 <button
                   key={p.clave}

@@ -128,7 +128,7 @@ export function PanelEstacion({
   return (
     <div className="flex flex-col gap-4">
       {/* ---- Acciones: mosaicos grandes (icono + palabra); cada uno con su permiso de siempre ---- */}
-      <div className="grid grid-cols-2 gap-3" data-acciones>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-acciones>
         {estacion.permisos.recibir && (
           <Mosaico principal icono={<IcoRecibir />} texto="Recibir" ayuda="Llegó producto" accion="recibir" disabled={!regla.si} onClick={() => onAccion('recibir')} marca={<MarcaBorrador si={borradores.has('recepcion')} />} />
         )}
@@ -183,7 +183,7 @@ export function PanelEstacion({
       {planHoy.length > 0 && (
         <div>
           <div className="mb-2"><TituloSeccion texto="Hoy toca" /></div>
-          <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
             {planHoy.map(({ t, plan }) => (
               <button
                 key={t.id}
@@ -252,7 +252,7 @@ export function PanelEstacion({
                     {t === 'FERTILIZANTE' ? '★ ' : ''}
                     {NOMBRE_TIPO[t]}
                   </p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
                     {visibles
                       .filter((f) => f.tipo === t)
                       .map((f) => (

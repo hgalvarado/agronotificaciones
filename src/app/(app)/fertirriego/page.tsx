@@ -24,7 +24,7 @@ export default async function FertirriegoPage() {
   if (!puede(permisos, 'fertirriego', 'ver') || !perfil) redirect('/')
 
   return (
-    <div className="anim-aparecer mx-auto flex max-w-2xl flex-col gap-3 p-4 lg:p-6">
+    <div className="anim-aparecer mx-auto flex w-full max-w-2xl flex-col gap-3 p-4 lg:max-w-4xl lg:p-6 2xl:max-w-6xl">
       <LimiteError modulo="fertirriego">
         <CampoFertirriego usuarioId={perfil.id} manual={manual} acceso={acceso} />
       </LimiteError>

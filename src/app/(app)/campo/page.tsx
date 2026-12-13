@@ -11,7 +11,7 @@ export default async function CampoPage() {
   if (fichas.length === 0 || !perfil) redirect('/')
 
   return (
-    <div className="anim-aparecer mx-auto flex max-w-2xl flex-col gap-3 p-4 lg:p-6">
+    <div className="anim-aparecer mx-auto flex w-full max-w-2xl flex-col gap-3 p-4 lg:max-w-4xl lg:p-6">
       <LimiteError modulo="campo">
         <PanelCampo fichas={fichas} usuarioId={perfil.id} />
       </LimiteError>

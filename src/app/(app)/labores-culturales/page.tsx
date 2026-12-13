@@ -14,7 +14,7 @@ export default async function LaboresCulturalesPage() {
   }
   if (!Object.values(p).some(Boolean) || !perfil) redirect('/')
   return (
-    <div className="anim-aparecer mx-auto flex max-w-2xl flex-col gap-3 p-4 pb-24 lg:p-6">
+    <div className="anim-aparecer mx-auto flex w-full max-w-2xl flex-col gap-3 p-4 pb-24 lg:max-w-4xl lg:p-6 2xl:max-w-5xl">
       <PantallaLabores puede={p} usuarioId={perfil.id} />
     </div>
   )
