@@ -9,7 +9,7 @@ import type { EstadoCampo, Estacion, Turno } from '@/lib/fertirriego/tipos'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { FichaTurno } from '@/components/fertirriego/FichaTurno'
 import { PantallaListo, FilaProducto } from './comun'
-import { BarraContexto, Contador, EncabezadoPaso, PieAsistente } from './piezas'
+import { BarraContexto, Contador, EncabezadoPaso, PieAsistente } from '@/components/campo/kit'
 
 type Linea = { id: string; marcado: boolean; cantidad: number }
 type Env = { llenos: number; vacios: number }

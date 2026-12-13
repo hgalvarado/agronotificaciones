@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { IcoOk } from './piezas'
+import { IcoOk } from '@/components/campo/kit'
 
 /** Pantalla final de la demo (nada se guardó). */
 export function PantallaListo({ titulo, lineas, onVolver }: { titulo: string; lineas: string[]; onVolver: () => void }) {

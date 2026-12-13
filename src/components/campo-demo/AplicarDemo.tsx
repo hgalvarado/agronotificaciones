@@ -18,7 +18,7 @@ import { CamposHoras } from '@/components/fertirriego/CamposHoras'
 import { EtiquetaTurno, FichaTurno } from '@/components/fertirriego/FichaTurno'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { PantallaListo, FilaProducto } from './comun'
-import { BarraContexto, Contador, EncabezadoPaso, PieAsistente } from './piezas'
+import { BarraContexto, Contador, EncabezadoPaso, PieAsistente } from '@/components/campo/kit'
 
 type Linea = { id: string; marcado: boolean; cantidad: number; extra: boolean }
 const EXTRA = 'extra'

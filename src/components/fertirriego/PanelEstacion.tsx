@@ -10,6 +10,9 @@ import { Boton, Insignia } from '@/components/ui/Primitivos'
 import { formatearFechaHoraCorta } from '@/lib/estados'
 import { hoyIso } from '@/lib/fechas/zona'
 import { EtiquetaTurno } from './FichaTurno'
+import { IcoAplicar, IcoContar, IcoDevolver, IcoRecibir, Mosaico, TituloSeccion } from '@/components/campo/kit'
+import { PendientesPlan } from './PendientesPlan'
+import type { Operacion } from '@/lib/fertirriego/tipos'
 import { cantidad, planDelDia } from '@/lib/fertirriego/calculos'
 import type { EstadoCampo, Estacion, Persona, PermisoHistorico } from '@/lib/fertirriego/tipos'
 import { NOMBRE_BORRADOR, useBorradoresEstacion } from '@/lib/fertirriego/borrador'
@@ -77,6 +80,8 @@ export function PanelEstacion({
   permisoHistorico = null,
   onAccion,
   onAplicarTurno,
+  onAplicarDdt,
+  cola = [],
   onVerProducto,
 }: {
   estado: EstadoCampo
@@ -93,6 +98,10 @@ export function PanelEstacion({
   /** sql/144: AGL ya publicó el diésel: se ofrece «Recibir diésel» (entra a la bodega como un producto más). */
   onAccion: (a: Accion) => void
   onAplicarTurno: (turnoId: string) => void
+  /** Desde «Atrasados»: abre Aplicar en ese turno y ese DDT (fecha del plan). */
+  onAplicarDdt?: (turnoId: string, fechaPlan: string) => void
+  /** Lo pendiente de enviar (para saber qué sigue atrasado). */
+  cola?: Operacion[]
   onVerProducto: (materialId: string) => void
 }) {
   const modoAcceso = useModoAcceso()
@@ -158,39 +167,36 @@ export function PanelEstacion({
         )}
       </div>
 
-      {/* ---- Acciones ---- */}
-      <div className={`grid gap-2 ${conEnvases ? 'grid-cols-2' : 'grid-cols-3'}`}>
+      {/* ---- Acciones: mosaicos grandes (icono + palabra); cada uno con su permiso de siempre ---- */}
+      <div className="grid grid-cols-2 gap-3" data-acciones>
         {estacion.permisos.recibir && (
-          <Boton onClick={() => onAccion('recibir')} disabled={!regla.si} className="flex-col py-4" data-accion="recibir">
-            Recibir
-            <MarcaBorrador si={borradores.has('recepcion')} />
-          </Boton>
+          <Mosaico principal icono={<IcoRecibir />} texto="Recibir" ayuda="Llegó producto" accion="recibir" disabled={!regla.si} onClick={() => onAccion('recibir')} marca={<MarcaBorrador si={borradores.has('recepcion')} />} />
+        )}
+        {estacion.permisos.aplicar && (
+          <Mosaico principal icono={<IcoAplicar />} texto="Aplicar" ayuda="Echar al tanque" accion="aplicar" disabled={!regla.si} onClick={() => onAccion('aplicar')} marca={<MarcaBorrador si={borradores.has('aplicacion')} />} />
+        )}
+        {estacion.permisos.contar && (
+          <Mosaico icono={<IcoContar />} texto="Contar" ayuda="Revisar saldos" accion="contar" disabled={!regla.si} onClick={() => onAccion('contar')} marca={<MarcaBorrador si={borradores.has('conteo')} />} />
+        )}
+        {estacion.permisos.aplicar && productos.some(([, v]) => v > 0) && (
+          <Mosaico icono={<IcoDevolver />} texto="Devolver" ayuda="A la bodega" accion="devolver_bodega" disabled={!regla.si} onClick={() => onAccion('devolver_bodega')} marca={<MarcaBorrador si={borradores.has('devolucion_bodega')} />} />
         )}
         {conEnvases && (
           // Piloto 2, punto 4: entregar / recibir envases sin recibir producto
-          <Boton variante="secundario" onClick={() => onAccion('envases')} disabled={!regla.si} className="flex-col py-4" data-accion="envases">
-            Envases
+          <button
+            type="button"
+            onClick={() => onAccion('envases')}
+            disabled={!regla.si}
+            data-accion="envases"
+            className="col-span-2 flex min-h-14 flex-col items-center justify-center rounded-xl bg-white px-3 text-lg font-semibold text-brand-800 ring-1 ring-inset ring-brand-300 hover:bg-brand-50 disabled:opacity-50"
+          >
+            Envases (entregar o recibir)
             <MarcaBorrador si={borradores.has('envases')} />
-          </Boton>
-        )}
-        {estacion.permisos.aplicar && (
-          <Boton onClick={() => onAccion('aplicar')} disabled={!regla.si} className="flex-col py-4" data-accion="aplicar">
-            Aplicar
-            <MarcaBorrador si={borradores.has('aplicacion')} />
-          </Boton>
-        )}
-        {estacion.permisos.contar && (
-          <Boton variante="secundario" onClick={() => onAccion('contar')} disabled={!regla.si} className="flex-col py-4" data-accion="contar">
-            Contar
-            <MarcaBorrador si={borradores.has('conteo')} />
-          </Boton>
+          </button>
         )}
       </div>
-      {estacion.permisos.aplicar && productos.some(([, v]) => v > 0) && (
-        <Boton variante="secundario" onClick={() => onAccion('devolver_bodega')} disabled={!regla.si} className="min-h-11 flex-col py-3" data-accion="devolver_bodega">
-          Devolver a bodega
-          <MarcaBorrador si={borradores.has('devolucion_bodega')} />
-        </Boton>
+      {onAplicarDdt && (
+        <PendientesPlan estado={estado} cola={cola} estacionId={estacion.id} hoy={hoy} puedeAplicar={estacion.permisos.aplicar && regla.si} onAplicar={onAplicarDdt} />
       )}
       {permisoHistorico && (
         <div className="rounded-xl bg-sky-50 p-3 ring-1 ring-inset ring-sky-200" data-registro-historico-panel>
@@ -214,7 +220,7 @@ export function PanelEstacion({
       {/* ---- Plan de hoy ---- */}
       {planHoy.length > 0 && (
         <div>
-          <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">Plan de hoy</p>
+          <div className="mb-2"><TituloSeccion texto="Hoy toca" /></div>
           <div className="flex flex-col gap-2">
             {planHoy.map(({ t, plan }) => (
               <button
@@ -240,7 +246,7 @@ export function PanelEstacion({
       {/* ---- Bodega general (139): todo lo que hay en la estación, en un solo lugar ---- */}
       <div data-bodega-general>
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-400">En bodega</p>
+          <TituloSeccion texto="En bodega" cuenta={`${filasBodega.length} productos`} />
           <div className="flex flex-wrap gap-2">
             {estacion.permisos.trasladar && (
               <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onAccion('trasladar')} disabled={!regla.si} data-accion="trasladar">

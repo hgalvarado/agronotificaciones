@@ -95,6 +95,29 @@ type Ventana =
 /** Enlace profundo de una alerta: sin pestana, un registro o un día llevan a la Bitácora. */
 const pestanaPorDefectoFert = (d: { registro?: string; fecha?: string }) => (d.registro || d.fecha ? 'bitacora' : null)
 
+/** La estación en una línea («Estación: X · Cambiar»); los botones de zona y estación solo salen al pedirlos. */
+function EstacionCompacta({ nombre, children }: { nombre: string; children: React.ReactNode }) {
+  const [abierto, setAbierto] = useState(false)
+  return (
+    <div className="flex flex-col gap-2" data-estacion-compacta>
+      <button
+        type="button"
+        aria-expanded={abierto}
+        onClick={() => setAbierto((v) => !v)}
+        className="flex min-h-12 items-center justify-between gap-2 rounded-xl bg-white px-3.5 text-left ring-2 ring-inset ring-slate-300"
+        data-cambiar-estacion
+      >
+        <span className="min-w-0">
+          <span className="block text-xs font-bold uppercase tracking-wide text-slate-600">Estación</span>
+          <span className="block truncate text-base font-bold text-slate-900">{nombre}</span>
+        </span>
+        <span className="shrink-0 text-sm font-bold text-brand-800">{abierto ? 'Cerrar ▴' : 'Cambiar ▾'}</span>
+      </button>
+      {abierto && children}
+    </div>
+  )
+}
+
 const PESTANAS: { clave: Pestana; nombre: string }[] = [
   { clave: 'estacion', nombre: 'Bodega' },
   { clave: 'turnos', nombre: 'Por turno' },
@@ -385,22 +408,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
       ) : (
         estacion && (
           <>
-            {pestana !== 'general' && <FiltroEstaciones
-              estaciones={estaciones}
-              valor={estacion.id}
-              onCambiar={(id) => {
-                setEstacionId(id)
-                setProductosBitacora([])
-              }}
-              zona={zona}
-              onZona={elegirZona}
-            />}
-            <AvisoModoPruebas estacion={estacion} />
-            <span hidden data-estacion={estacion.nombre} />
-
-            <AvisoDestinoPerdido alerta={alerta} />
-            {visibles.length === 0 && <Alerta tono="ambar">Tu rol no tiene pestañas en Fertirriego. Pídelo a tu supervisor.</Alerta>}
-            <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
+            <div className="grid grid-cols-3 gap-2" role="tablist" data-pestanas>
               {visibles.map((p) => (
                 <button
                   key={p.clave}
@@ -409,14 +417,29 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                   aria-selected={pestana === p.clave}
                   data-pestana={p.clave}
                   onClick={() => setPestana(p.clave)}
-                  className={`min-h-11 flex-1 basis-24 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                    pestana === p.clave ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                  className={`min-h-14 rounded-xl px-2 py-2 text-base font-bold leading-tight ring-2 ring-inset transition-colors ${
+                    pestana === p.clave ? 'bg-brand-700 text-white ring-brand-700 shadow-sm' : 'bg-white text-slate-800 ring-slate-300 hover:ring-brand-500'
                   }`}
                 >
                   {p.nombre}
                 </button>
               ))}
             </div>
+            {pestana !== 'general' && estaciones.length > 1 && <EstacionCompacta nombre={estacion.nombre} ><FiltroEstaciones
+              estaciones={estaciones}
+              valor={estacion.id}
+              onCambiar={(id) => {
+                setEstacionId(id)
+                setProductosBitacora([])
+              }}
+              zona={zona}
+              onZona={elegirZona}
+            /></EstacionCompacta>}
+            <AvisoModoPruebas estacion={estacion} />
+            <span hidden data-estacion={estacion.nombre} />
+
+            <AvisoDestinoPerdido alerta={alerta} />
+            {visibles.length === 0 && <Alerta tono="ambar">Tu rol no tiene pestañas en Fertirriego. Pídelo a tu supervisor.</Alerta>}
 
             {pestana === 'general' && (
               <VistaGeneralCapacidad
@@ -464,6 +487,8 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                   )
                 }
                 onAplicarTurno={(t) => setVentana({ tipo: 'aplicar', turno: t })}
+                onAplicarDdt={(t, f) => setVentana({ tipo: 'aplicar', turno: t, eleccion: `plan:${f}` })}
+                cola={cola}
                 onVerProducto={(m) => {
                   setProductosBitacora([m])
                   setPestana('bitacora')

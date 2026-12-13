@@ -15,7 +15,7 @@ import { useCampo } from '@/lib/fertirriego/useCampo'
 import { EtiquetaTurno } from '@/components/fertirriego/FichaTurno'
 import { IconChevronRight } from '@/components/ui/Icons'
 import { AplicarDemo } from './AplicarDemo'
-import { BarraContexto, BarraEstado, TituloSeccion, EstadoEnvio, IcoAplicar, IcoContar, IcoDevolver, IcoRecibir, Mosaico, type ItemEstado } from './piezas'
+import { BarraContexto, BarraEstado, TituloSeccion, EstadoEnvio, IcoAplicar, IcoContar, IcoDevolver, IcoRecibir, Mosaico, type ItemEstado } from '@/components/campo/kit'
 import { RecibirDemo } from './RecibirDemo'
 
 type Pantalla = { tipo: 'inicio' } | { tipo: 'recibir' } | { tipo: 'aplicar'; turno?: string }

@@ -38,7 +38,6 @@ import { InsigniaMovimiento, LeyendaMovimientos } from './InsigniaMovimiento'
 import { EncabezadoDia } from '@/components/campo/EncabezadoDia'
 import { cumplimientoPorAplicacion } from '@/lib/fertirriego/cumplimiento'
 import { CumplimientoAplicacion } from './CumplimientoAplicacion'
-import { PendientesPlan } from './PendientesPlan'
 
 const RELOJ = new Intl.DateTimeFormat('es-HN', { timeZone: 'America/Tegucigalpa', hour: '2-digit', minute: '2-digit' })
 const DIA = new Intl.DateTimeFormat('es-HN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
@@ -161,7 +160,6 @@ export function VistaBitacora({
 
   return (
     <div className="flex flex-col gap-3">
-      <PendientesPlan estado={estado} cola={cola} estacionId={estacionId} hoy={hoy} />
       {hayIny && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Origen del movimiento" data-origen-bitacora>
           {(
