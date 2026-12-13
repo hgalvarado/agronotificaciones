@@ -25,7 +25,6 @@ export function DemoCampo({ usuarioId }: { usuarioId: string }) {
   const estado = campo.estado
   const { estacionId, elegirEstacion } = useEstacionElegida(usuarioId)
   const [pantalla, setPantalla] = useState<Pantalla>({ tipo: 'inicio' })
-  const [verTodo, setVerTodo] = useState(false)
   const hoy = hoyIso()
 
   const estaciones = estado?.estaciones ?? []
@@ -68,8 +67,7 @@ export function DemoCampo({ usuarioId }: { usuarioId: string }) {
   const enBodega = [...saldos.entries()]
     .map(([id, v]) => ({ id, v, m: material(id) }))
     .filter((x) => x.m && Math.abs(x.v) > 0.0001)
-    .sort((a, b) => b.v - a.v)
-  const visibles = verTodo ? enBodega : enBodega.slice(0, 5)
+    .sort((a, b) => (a.m?.descripcion ?? '').localeCompare(b.m?.descripcion ?? ''))
 
   const selector =
     estaciones.length > 1 ? (
@@ -131,23 +129,18 @@ export function DemoCampo({ usuarioId }: { usuarioId: string }) {
 
       <section aria-labelledby="en-bodega" className="flex flex-col gap-2" data-k="bodega">
         <h2 id="en-bodega" className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-          En bodega
+          En bodega · {enBodega.length} productos
         </h2>
         <ul className="flex flex-col gap-1.5">
-          {visibles.map(({ id, v, m }) => (
-            <li key={id} className="flex min-h-14 items-center justify-between gap-3 rounded-xl bg-white px-3.5 py-2 ring-1 ring-inset ring-slate-200">
-              <span className="min-w-0 text-base font-medium text-slate-900">{m?.descripcion ?? m?.codigo}</span>
+          {enBodega.map(({ id, v, m }) => (
+            <li key={id} className="flex min-h-11 items-center justify-between gap-3 rounded-lg bg-white px-3 py-1 ring-1 ring-inset ring-slate-200">
+              <span className="min-w-0 text-[15px] font-medium leading-tight text-slate-900">{m?.descripcion ?? m?.codigo}</span>
               <span className={`shrink-0 text-xl font-semibold ${v < 0 ? 'text-red-700' : 'text-slate-900'}`}>
                 {cantidad(v)} <span className="text-sm font-medium text-slate-500">{m?.unidad}</span>
               </span>
             </li>
           ))}
         </ul>
-        {enBodega.length > 5 ? (
-          <button type="button" onClick={() => setVerTodo((x) => !x)} className="min-h-12 rounded-xl text-base font-semibold text-brand-800 ring-1 ring-inset ring-brand-300 hover:bg-brand-50">
-            {verTodo ? 'Ver menos' : `Ver los ${enBodega.length} productos`}
-          </button>
-        ) : null}
       </section>
 
       <section aria-labelledby="mas" className="flex flex-col gap-2" data-k="mas">
