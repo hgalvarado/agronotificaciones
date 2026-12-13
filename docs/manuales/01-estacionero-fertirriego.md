@@ -54,16 +54,23 @@ Arriba siempre ves la **barra de estado**:
   mientras haya registros por enviar.**
 - **Actualizar** — pide lo último a la oficina y envía lo pendiente (úsalo cuando vuelvas a tener señal).
 
-Debajo están las pestañas:
+Debajo, en una franja, ves **quién tiene la estación a cargo** (**«A CARGO: Tú»**) con los botones que te tocan:
+**Entregar**, **Recibir** o **Asignar** (este último solo para quien tiene ese permiso).
+
+Y las **seis pestañas**, siempre a la mano:
 
 | Pestaña | Para qué |
 |---|---|
-| **Estación** | Quién la tiene a cargo, botones Recibir · Aplicar · Contar, el plan de hoy y la bodega. |
-| **Por turno** | Cada turno de la estación por día: plan contra aplicado, y las horas. |
-| **Bitácora** | Todo lo que entró y salió, con el saldo después de cada movimiento (kardex). |
-| **Relevos** | Entregas y recepciones de la estación (cambio de jornada). |
+| **Bodega** | Los botones grandes **Recibir · Aplicar · Contar · Envases**, el botón **«⚠ Atrasados»** (lo del plan que ya tocaba y no se aplicó), **«Hoy toca»** y **«En bodega»** con TODOS los productos y cuánto hay. «Devolver a bodega» queda abajo (se usa una vez por temporada). |
+| **Por turno** | Los turnos como **pestañas** arriba. Cada DDT es una **hoja tipo ticket**: DDT plan y real, fecha plan y real, **quién lo hizo**, la tabla Producto · Plan · Real · Var y el reporte de horas. Puedes ordenar de **nuevo a viejo** (por defecto) o al revés, y ver **«Últimas 3 · próximas 3»** o **«Todo»**. |
+| **Bitácora** | El **libro** de la bodega: TODOS los productos, con tipo de movimiento, quién, de dónde, a dónde, para qué día, si estuvo dentro o fuera del plan, y Entró · Salió · Saldo. Hoja **Resumen** con todos los productos. Filtros por periodo, turno, producto, tipo, fecha y cantidad. |
+| **Relevos** | Entregas y recepciones de la estación (cambio de jornada), en tarjetas. |
 | **Traslados** | Producto que se manda o llega de otra estación. |
-| **Envíos** | Lo que está por enviar, lo que no se aceptó (con el motivo) y lo que llegó con observaciones. |
+| **Capacidades** | Un **tanque** por solución: cuánto hay, cuánto cabe y **cuánto puede recibir**. |
+
+Todos los registros (Recibir, Aplicar, Contar, Devolver, Traslado, Entregar, Recibir estación) son **pasos**: una pregunta
+por pantalla, botones grandes **«Siguiente»** y **«Atrás»**, y al final un **recibo tipo ticket** para revisar antes de guardar.
+El botón **«Aa»** de arriba agranda la letra.
 
 ---
 
@@ -84,10 +91,11 @@ Así, si falta producto, se sabe en qué jornada pasó.
 
 La primera vez que se usa la estación hay que decir **cuánto hay** de cada producto.
 
-1. Pestaña **Estación** › botón **Contar**.
-2. Aparecen los productos. Escribe **lo que hay físicamente** en la bodega (litros o kilos). Si un producto no está
-   en la lista, usa **«Contar otro producto»**.
-3. Toca **Guardar**.
+1. **Bodega** › **Contar**.
+2. Paso 1: cada producto muestra **«El sistema dice»**. Escribe **lo que hay físicamente** en **«Hay»** (la calculadora ayuda). Si
+   coincide sale **✔ Cuadra**; si no, sale la diferencia en color. Para un producto que no está: **«+ Contar otro producto»**.
+3. Paso 2 (si hay envases): cuenta los envases. Si no los contaste, déjalos vacíos.
+4. Paso 3: revisa el **recibo** y toca **Guardar**.
 
 La primera vez queda como **saldo inicial**. Las siguientes veces, si lo que cuentas no coincide con el sistema, se
 registra un **ajuste** por la diferencia (sobrante o faltante) y queda para revisar.
@@ -98,18 +106,18 @@ registra un **ajuste** por la diferencia (sobrante o faltante) y queda para revi
 
 ## 6. Llegó el camión (Recibir)
 
-1. Pestaña **Estación** › **Recibir**.
-2. **¿Quién entregó? (chofer):** búscalo en la lista. Si no está, toca **«Agregar chofer»** (nombre y teléfono).
-3. **Vehículo:** elige la placa. Si no está, **«Agregar vehículo»** (placa, tipo, marca, color). Un chofer puede tener
-   varios vehículos.
-4. **Fecha y hora de la entrega:** se pone sola con la hora actual. Cámbiala solo si estás registrando algo que pasó
-   antes.
-5. **Documento (opcional):** número de la nota o del pedido, si lo trae.
-6. **Productos recibidos:** ya vienen en la lista **los productos que usa el plan de los turnos de tu estación**, y al
-   lado de cada uno lo planificado para los próximos 7 días. Escribe la cantidad **que de verdad bajaron**. Lo que no
-   llegó, **déjalo vacío** (no se registra) o quítalo con el bote de basura. Si llegó otro producto, **«Agregar
-   producto»**.
-7. Toca **Guardar**. (No hay que escribir dónde: siempre es la bodega de tu estación.)
+1. **Bodega** › **Recibir**.
+2. Paso 1 **¿Quién entregó?**: la **fecha y hora** se ponen solas (puedes poner un día anterior, no futuro); elige el
+   **chofer** (se busca escribiendo; si no está, **«Agregar chofer»**), el **vehículo** y, si quieres, **¿para qué turnos
+   es?** (opcional, ayuda a analizar después).
+3. Paso 2 **¿Qué llegó?**: ya vienen **los productos del plan de la estación**, con lo planificado de los próximos 7
+   días y lo que hay en bodega. Escribe lo que de verdad bajaron (la **calculadora** abre en «Calculadora»; también
+   sirve «Bultos × kg»). Lo que no llegó, déjalo vacío o toca el botón rojo **«Quitar»**. Si llegó otro producto:
+   **«+ Agregar otro producto»** (se busca escribiendo).
+4. Paso 3 **Envases**: **«Sin envases»** viene marcado. Si llegaron o se llevaron envases, escríbelos (se desmarca solo);
+   si es un envase nuevo (por ejemplo «Tambo»), **«+ Agregar otro envase»**.
+5. Paso 4 **Revisa y guarda**: el recibo con lo que llegó. **«Más datos»** (documento y comentarios) ya está abierto.
+   Toca **Guardar**.
 
 La bodega sube en el momento. Si no hay señal, igual sube en tu teléfono y se envía después.
 
@@ -126,15 +134,21 @@ Funciona igual en Recibir, Aplicar, Contar, Horas de riego, Entregar estación y
 
 **El producto se descuenta de la bodega cuando lo preparas en el tanque para el turno.** Es un solo paso.
 
-La forma más rápida:
+Hay tres caminos, todos llegan al mismo asistente:
 
-1. En **Estación › Plan de hoy** toca el **turno** que vas a preparar. Se abre con las cantidades del plan ya
-   escritas.
-2. Revisa cada cantidad y **corrígela si echaste otra cantidad**. Escribe lo que de verdad pusiste.
-3. Si otro estacionero te ayudó, ponlo en **«Otro estacionero que participó (opcional)»**.
-4. **Guardar**.
+- **Bodega › «⚠ Atrasados»** (o «Hoy toca»): toca **«Aplicar este DDT»** y ya viene el turno y el DDT.
+- **Por turno**: en la hoja del DDT toca **«Aplicar»**.
+- **Bodega › Aplicar**: tú eliges todo.
 
-También puedes tocar **Aplicar** y elegir el **Turno**, el **Día del turno** y los productos a mano.
+Los pasos:
+
+1. **¿Qué turno y qué DDT?** Elige el **turno** y el **DDT del plan** que estás aplicando (no depende del día: puedes
+   registrar un DDT que ya pasó con el botón del reloj **«Anteriores»**), o **«Extra»** si no es del plan. Abajo el **día**
+   (hoy por defecto; puedes elegir otro, no futuro).
+2. **Productos al tanque:** vienen las cantidades del DDT. **Corrige** lo que cambió; deja vacío o **«Quitar»** lo que no
+   se aplicó; **«+ Agregar otro producto»** para algo fuera del plan.
+3. **Horas de riego:** fertilización, riego, %, cloro, inicio y fin (opcional; se guardan junto con la aplicación).
+4. **Revisa y guarda:** el recibo; si otro estacionero te ayudó, ponlo en **«Otro estacionero que participó»**.
 
 - Si aplicas un producto que **no estaba en el plan**, se acepta y queda marcado **«fuera de plan»** para que la
   oficina lo vea.
@@ -143,8 +157,8 @@ También puedes tocar **Aplicar** y elegir el **Turno**, el **Día del turno** y
 
 ### Si sobró producto (Devolver sobrante)
 
-Pestaña **Bitácora** › toca la aplicación › **Devolver sobrante** › escribe lo que vuelve a la bodega y **por qué
-sobró** › **Devolver a bodega**.
+**Bodega › Devolver a bodega** (3 pasos: a dónde y quién lo lleva · qué productos · motivo y recibo). Queda escrito
+quién se lo llevó, en qué vehículo y a dónde.
 
 ### Si te equivocaste (Anular)
 
