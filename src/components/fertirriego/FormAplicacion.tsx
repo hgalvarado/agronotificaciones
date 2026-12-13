@@ -33,7 +33,7 @@ import { armarBitacora, horasCambiadas, horasDesde, type DatosHoras } from '@/li
 import { CamposHoras } from './CamposHoras'
 import { EditorLineas, leerLineas, useCrearProducto, type LineaEditable } from './EditorLineas'
 import { MarcoRegistro } from './MarcoRegistro'
-import { Ticket } from '@/components/campo/kit'
+import { Ticket, fechaLegible } from '@/components/campo/kit'
 import { EtiquetaTurno } from './FichaTurno'
 import { useCorreccion } from './Correccion'
 
@@ -460,11 +460,13 @@ export function FormAplicacion({
         </div>
         {real !== null && (
           <p className="mt-1.5 text-xs text-slate-600" data-ddt-real={real}>
-            DDT real <strong>{textoDdt(real)}</strong>
-            {diferencia !== null && (
-              <span className={diferencia === 0 ? ' text-brand-700' : ' text-amber-700'}>
-                {' · '}
-                {diferencia === 0 ? 'igual al plan' : `${diferencia > 0 ? '+' : ''}${diferencia} día(s) respecto del plan (DDT ${textoDdt(ddtElegido?.ddt)})`}
+            {diferencia === null ? (
+              <>Hoy es el DDT <strong>{textoDdt(real)}</strong></>
+            ) : diferencia === 0 ? (
+              <span className="font-semibold text-brand-700">✔ A tiempo: día {textoDdt(real)}, igual al plan</span>
+            ) : (
+              <span className="font-semibold text-amber-800">
+                Ese día es el DDT {textoDdt(real)}; el plan decía DDT {textoDdt(ddtElegido?.ddt)} ({Math.abs(diferencia)} {Math.abs(diferencia) === 1 ? 'día' : 'días'} {diferencia > 0 ? 'después' : 'antes'})
               </span>
             )}
           </p>
@@ -509,7 +511,8 @@ export function FormAplicacion({
             filas={[
               { etiqueta: 'Turno', valor: t ? `${t.turno}${t.ciclo ? ` · ${t.ciclo}` : ''}` : '—' },
               { etiqueta: 'Plan', valor: etiquetaDdt },
-              { etiqueta: 'Día', valor: fecha },
+              { etiqueta: 'Día', valor: fechaLegible(fecha) },
+              ...(puedeHoras && horasEditadas && (horas.ppmCabezal || horas.ppmCampo) ? [{ etiqueta: 'Cloro', valor: `cabezal ${horas.ppmCabezal || '—'} · campo ${horas.ppmCampo || '—'} ppm` }] : []),
               ...(puedeHoras
                 ? [{ etiqueta: 'Horas de riego', valor: horasEditadas && horasCambiadas(horasEditadas, horasBase) ? `${horas.hr || 0} h riego · ${horas.hf || 0} h fert.${horas.pct ? ` · ${horas.pct}%` : ''}` : horasBase.hr || horasBase.hf ? 'ya registradas' : 'sin registrar' }]
                 : []),

@@ -316,3 +316,9 @@ export function Segmentos<T extends string>({ opciones, valor, onCambiar, etique
     </div>
   )
 }
+
+/** «2026-12-13» → «13/12/2026»; «2026-12-13T13:50» → «13/12/2026 13:50» (los recibos usan el mismo formato que el resto de la app). */
+export function fechaLegible(valor: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}:\d{2}))?/.exec(valor ?? '')
+  return m ? `${m[3]}/${m[2]}/${m[1]}${m[4] ? ` ${m[4]}` : ''}` : (valor ?? '—')
+}

@@ -20,6 +20,15 @@ function cuando(ms: number): string {
 
 type Guardado = { valor: string; vence: number }
 
+/** Se llama al hacer una entrega NUEVA o al cancelarla: el siguiente código se genera de nuevo (vale 24 h desde ese momento). */
+export function olvidarCodigoEntrega(perfilId: string, estacion: string) {
+  try {
+    localStorage.removeItem(`fert_codigo_entrega:${perfilId}:${estacion}`)
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
 export function PantallaCodigo({
   llave,
   estacion,

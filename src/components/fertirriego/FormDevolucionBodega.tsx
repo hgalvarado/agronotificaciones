@@ -24,7 +24,7 @@ import {
 import { crearOperacion, nuevoId } from '@/lib/fertirriego/operaciones'
 import type { Chofer, EstadoCampo, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
 import { SelectorChofer, SelectorVehiculo } from './ChoferVehiculo'
-import { Ticket } from '@/components/campo/kit'
+import { Ticket, fechaLegible } from '@/components/campo/kit'
 import { EditorLineas, leerLineas, SIN_LINEAS, type LineaEditable } from './EditorLineas'
 import { MarcoRegistro } from './MarcoRegistro'
 
@@ -237,7 +237,7 @@ export function FormDevolucionBodega({
           { etiqueta: 'A', valor: destinoNombre || '—' },
           { etiqueta: 'Retiró', valor: choferes.find((c) => c.id === chofer)?.nombre ?? '—' },
           { etiqueta: 'Vehículo', valor: vehiculoElegido ? `${vehiculoElegido.placa}${vehiculoElegido.tipo ? ` · ${vehiculoElegido.tipo}` : ''}` : '—' },
-          { etiqueta: 'Cuándo', valor: fechaHora.replace('T', ' ') },
+          { etiqueta: 'Cuándo', valor: fechaLegible(fechaHora) },
           { etiqueta: 'Motivo', valor: motivo.trim() || '—' },
         ]}
         encabezadoLineas="Producto · cantidad que sale"

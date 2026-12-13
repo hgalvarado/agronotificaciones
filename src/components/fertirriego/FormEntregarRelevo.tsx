@@ -17,6 +17,7 @@ import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/b
 import type { EstadoCampo, EstadoNovedad, Estacion, Operacion, Persona } from '@/lib/fertirriego/tipos'
 import { EtiquetaTurno } from './FichaTurno'
 import { MarcoRegistro } from './MarcoRegistro'
+import { olvidarCodigoEntrega } from './PantallaCodigo'
 
 export const ESTADOS_NOVEDAD: { valor: EstadoNovedad; nombre: string; corto: string; icono: string }[] = [
   { valor: 'EN_APLICACION', nombre: 'Todavía en aplicación', corto: 'En aplicación', icono: '▶' },
@@ -89,6 +90,8 @@ export function FormEntregarRelevo({
           .filter((n) => n.estado || n.nota)
         if (turnos.length && lista.some((n) => !n.estado)) return 'Indica el estado de cada turno donde escribiste algo.'
         if (!lista.length && !nota.trim()) return 'Escribe las novedades: cómo dejas los turnos y la estación.'
+        // Una entrega NUEVA genera un código nuevo (no se reusa el de una entrega cancelada)
+        olvidarCodigoEntrega(yo.id, estacion.nombre)
         return [
           crearOperacion(
             'relevo_entregar',

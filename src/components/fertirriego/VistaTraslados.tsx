@@ -42,7 +42,10 @@ export function VistaTraslados({
 
   const porAutorizar = todos.filter((t) => t.estado === 'POR_AUTORIZAR' && t.creado_por !== yo.id && (t.autorizador_id === yo.id || (t.origen_id === estacion.id && estacion.permisos.autorizar_traslado)))
   const llegando = todos.filter((t) => t.estado === 'EN_TRANSITO' && t.destino_id === estacion.id)
-  const resto = todos.filter((t) => !porAutorizar.includes(t) && !llegando.includes(t) && (t.origen_id === estacion.id || t.destino_id === estacion.id))
+  const resto0 = todos.filter((t) => !porAutorizar.includes(t) && !llegando.includes(t) && (t.origen_id === estacion.id || t.destino_id === estacion.id))
+  // Lo que YO pedí y todavía espera autorización no es historial: va en su propia sección, con «Cancelar»
+  const esperando = resto0.filter((t) => t.estado === 'POR_AUTORIZAR' && t.creado_por === yo.id)
+  const resto = resto0.filter((t) => !esperando.includes(t))
 
   const tarjeta = (t: Traslado, acciones: { a: AccionTraslado; texto: string; tono?: 'bueno' | 'malo' }[]) => {
     const e = ESTADO[t.estado]
@@ -113,7 +116,8 @@ export function VistaTraslados({
         <div>
           <div className="mb-2"><TituloSeccion texto="Te toca autorizar" cuenta={String(porAutorizar.length)} /></div>
           <div className="flex flex-col gap-2" data-por-autorizar>
-            {porAutorizar.map((t) => tarjeta(t, [{ a: 'autorizar', texto: '✔ Autorizar' }, { a: 'no_autorizar', texto: '✖ No autorizar', tono: 'malo' }]))}
+            {porAutorizar.map((t) => tarjeta(t, estacion.permisos.autorizar_traslado ? [{ a: 'autorizar', texto: '✔ Autorizar' }, { a: 'no_autorizar', texto: '✖ No autorizar', tono: 'malo' }] : []))}
+            {!estacion.permisos.autorizar_traslado && <p className="text-base font-semibold text-amber-900">Tu rol no puede autorizar traslados. Avísale a quien sí puede.</p>}
           </div>
         </div>
       )}
@@ -122,6 +126,14 @@ export function VistaTraslados({
           <div className="mb-2"><TituloSeccion texto="Viene en camino" cuenta={String(llegando.length)} /></div>
           <div className="flex flex-col gap-2" data-llegando>
             {llegando.map((t) => tarjeta(t, estacion.permisos.trasladar ? [{ a: 'aceptar', texto: '✔ Recibir' }, { a: 'rechazar', texto: '✖ Rechazar', tono: 'malo' }] : []))}
+          </div>
+        </div>
+      )}
+      {esperando.length > 0 && (
+        <div>
+          <div className="mb-2"><TituloSeccion texto="Esperan autorización" cuenta={String(esperando.length)} /></div>
+          <div className="flex flex-col gap-2" data-esperando-autorizacion>
+            {esperando.map((t) => tarjeta(t, [{ a: 'cancelar', texto: 'Cancelar traslado', tono: 'malo' }]))}
           </div>
         </div>
       )}

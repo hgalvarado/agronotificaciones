@@ -150,7 +150,7 @@ export function PanelEstacion({
           onClick={() => onAccion('devolver_bodega')}
           disabled={!regla.si}
           data-accion="devolver_bodega"
-          className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-4 text-base font-bold text-slate-800 ring-2 ring-inset ring-slate-300 hover:ring-brand-500 disabled:opacity-50"
+          className="flex min-h-12 w-fit items-center justify-center gap-2 self-start rounded-xl bg-white px-4 text-base font-bold text-slate-800 ring-2 ring-inset ring-slate-300 hover:ring-brand-500 disabled:opacity-50"
         >
           <IcoDevolver className="h-6 w-6" />
           Devolver a bodega

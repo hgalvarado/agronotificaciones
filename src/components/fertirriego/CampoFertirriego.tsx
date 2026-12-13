@@ -57,6 +57,7 @@ import { ResolverTraslado, type AccionTraslado } from './ResolverTraslado'
 import { FormRecepcion } from './FormRecepcion'
 import { PanelEstacion } from './PanelEstacion'
 import { BarraCustodia } from './BarraCustodia'
+import { olvidarCodigoEntrega } from './PantallaCodigo'
 import { RegistroServiceWorker } from './RegistroServiceWorker'
 import { VistaBitacora } from './VistaBitacora'
 import { useRevisarPendientes } from '@/lib/fertirriego/useRevisarPendientes'
@@ -222,6 +223,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
 
   /** Cancelar mi entrega: si no se ha enviado, se quita del teléfono; si ya llegó, se avisa a la base. */
   async function cancelarEntrega() {
+    if (estado && estacion) olvidarCodigoEntrega(estado.yo.id, estacion.nombre)
     const local = cola.find((o) => o.estado_local === 'PENDIENTE' && o.tipo === 'relevo_entregar' && o.datos.estacion_id === estacion?.id)
     if (local) await campo.descartar(local.id)
     else if (miEntrega) {

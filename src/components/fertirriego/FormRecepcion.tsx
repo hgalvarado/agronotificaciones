@@ -31,7 +31,7 @@ import { productosUsados } from '@/lib/fertirriego/productos'
 import type { Chofer, EnvaseTipo, EstadoCampo, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
 import { EditorLineas, leerLineas, SIN_LINEAS, useCrearProducto, type LineaEditable } from './EditorLineas'
 import { BloqueEnvases, SelectorChofer, SelectorVehiculo } from './ChoferVehiculo'
-import { TituloSeccion, Ticket } from '@/components/campo/kit'
+import { TituloSeccion, Ticket, fechaLegible } from '@/components/campo/kit'
 import { MarcoRegistro } from './MarcoRegistro'
 import { useCorreccion } from './Correccion'
 
@@ -361,7 +361,7 @@ export function FormRecepcion({
         subtitulo={estacion.nombre}
         filas={[
           { etiqueta: 'Entregó', valor: choferes.find((c) => c.id === chofer)?.nombre ?? '—' },
-          { etiqueta: 'Llegó', valor: fechaHora.replace('T', ' ') },
+          { etiqueta: 'Llegó', valor: fechaLegible(fechaHora) },
           ...(vehiculo ? [{ etiqueta: 'Vehículo', valor: vehiculos.find((v) => v.id === vehiculo)?.placa ?? '—' }] : []),
           ...(turnos.length > 0 ? [{ etiqueta: 'Para', valor: turnosEstacion.filter((t) => turnos.includes(t.id)).map((t) => t.turno).join(', ') }] : []),
         ]}
