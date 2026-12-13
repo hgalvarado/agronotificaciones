@@ -24,6 +24,7 @@ import {
 } from '@/components/reporte/Corporativo'
 import type { AvanceRow, LaborDelProceso, Proceso, ZonaRow } from '@/components/plan/tipos'
 import { hoyIso as hoyEnHonduras, instanteDeFecha, ZONA } from '@/lib/fechas'
+import { fusionarPorOficial, indiceDeZonas, type ZonaCatalogo } from '@/lib/zonas/oficial'
 
 /**
  * Una fila del avance diario: UN lote en UN día, con el desglose de
@@ -185,7 +186,7 @@ export default async function ReportePage({
   const desde = desdePedido > hasta ? hasta : desdePedido
   const esRango = desde !== hasta
 
-  const [{ data: avance }, { data: porZona }, diariaRpc] = await Promise.all([
+  const [{ data: avance }, { data: porZona }, diariaRpc, { data: catalogoZonas }] = await Promise.all([
     supabase.rpc('fn_plan_avance_lote', {
       p_temporada_id: temporada.id,
       p_proceso_id: proceso.id,
@@ -204,6 +205,8 @@ export default async function ReportePage({
       p_desde: desde,
       p_hasta: hasta,
     }),
+    // sql/223: zonas oficiales. Solo agrupan este reporte; sin la migración la consulta falla y se usa la zona misma.
+    supabase.from('zonas').select('id, nombre, zona_oficial_id, responsable'),
   ])
 
   // Respaldo mientras la migración 21 no esté corrida: se leen las líneas
@@ -226,7 +229,9 @@ export default async function ReportePage({
   }
 
   const lotes = (avance as AvanceRow[] | null) ?? []
-  const zonas = (porZona as ZonaRow[] | null) ?? []
+  // «Avance por zona y encargado» va por zona OFICIAL; el detalle de lotes y días sigue con la zona vieja.
+  const { oficialDe } = indiceDeZonas((catalogoZonas as ZonaCatalogo[] | null) ?? [])
+  const zonas = fusionarPorOficial((porZona as ZonaRow[] | null) ?? [], oficialDe) as ZonaRow[]
 
   /* ------------------------------ Números ----------------------------- */
 

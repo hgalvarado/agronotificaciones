@@ -29,6 +29,8 @@ export type Estacion = {
   nombre: string
   zona_id: string | null
   zona: string | null
+  /** sql/223: nombre de la zona OFICIAL (solo para agrupar reportes). Ausente = la zona misma. */
+  zona_oficial?: string | null
   custodio_id: string | null
   custodio: string | null
   custodia_estado: 'ACTIVA' | 'EN_ENTREGA' | null

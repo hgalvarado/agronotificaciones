@@ -80,8 +80,8 @@ function claveDe(fila: FilaLote, dimension: Agrupacion): {
       }
     case 'zona':
       return {
-        clave: fila.zona_id ?? '__sin__',
-        etiqueta: fila.zona ?? 'Sin zona',
+        clave: fila.zona_oficial_id ?? fila.zona_id ?? '__sin__',
+        etiqueta: fila.zona_oficial ?? fila.zona ?? 'Sin zona',
         detalle: fila.encargado,
       }
     case 'lote':
@@ -165,9 +165,9 @@ export function costosPorZona(filas: FilaLote[]): ResumenZona[] {
   const zonas = new Map<string, ResumenZona>()
 
   for (const f of filas) {
-    const clave = f.zona_id ?? '__sin__'
+    const clave = f.zona_oficial_id ?? f.zona_id ?? '__sin__'
     const zona = zonas.get(clave) ?? {
-      zona: f.zona ?? 'Sin zona',
+      zona: f.zona_oficial ?? f.zona ?? 'Sin zona',
       encargado: f.encargado,
       gasto: 0,
       lotes: [],

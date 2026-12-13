@@ -52,9 +52,11 @@ export function VistaGeneralCapacidad({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- el nombre sale de estado.materiales
   }, [estado.estaciones, estado.capacidades, estado.materiales, saldosPorEstacion])
 
-  const zonas = [...new Set(tarjetas.map((t) => t.e.zona || 'Sin zona'))].sort((a, b) => a.localeCompare(b, 'es'))
+  // Agrupa por zona OFICIAL (sql/223); sin ella, por la zona misma
+  const zonaDe = (e: { zona: string | null; zona_oficial?: string | null }) => e.zona_oficial || e.zona || 'Sin zona'
+  const zonas = [...new Set(tarjetas.map((t) => zonaDe(t.e)))].sort((a, b) => a.localeCompare(b, 'es'))
   const zonaActiva = zonas.includes(zonaSel) ? zonaSel : ''
-  const deLaZona = tarjetas.filter((t) => !zonaActiva || (t.e.zona || 'Sin zona') === zonaActiva)
+  const deLaZona = tarjetas.filter((t) => !zonaActiva || zonaDe(t.e) === zonaActiva)
   const estacionActiva = deLaZona.some((t) => t.e.id === estacionSel) ? estacionSel : ''
   const mostradas = deLaZona.filter((t) => !estacionActiva || t.e.id === estacionActiva)
   const llenas = mostradas.filter((t) => t.peor >= 85).length
