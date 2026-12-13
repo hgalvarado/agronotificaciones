@@ -13,6 +13,7 @@ import { hoyIso } from '@/lib/fechas/zona'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import { nombrePersona } from '@/lib/fertirriego/bitacora'
 import { aplicacionesDelTurno, ddtsDelTurno, diasEntre, tarjetasDelTurno, textoDdt, type ProductoTarjeta, type TarjetaDdt } from '@/lib/fertirriego/ddt'
+import { VENTANA_PENDIENTES_DIAS } from '@/lib/fertirriego/cumplimiento'
 import { ordenarTurnos, tonoDeCiclo } from '@/lib/fertirriego/fichaTurno'
 import { Segmentos } from '@/components/campo/kit'
 import type { EstadoCampo, Estacion, Material, Operacion, Persona } from '@/lib/fertirriego/tipos'
@@ -24,10 +25,11 @@ const DIA = new Intl.DateTimeFormat('es-HN', { timeZone: 'UTC', weekday: 'short'
 const dia = (iso: string) => DIA.format(new Date(`${iso}T12:00:00Z`))
 const HORA = new Intl.DateTimeFormat('es-HN', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Tegucigalpa' })
 
-type Est = 'aplicado' | 'atrasado' | 'hoy' | 'proximo' | 'extra'
+type Est = 'aplicado' | 'atrasado' | 'viejo' | 'hoy' | 'proximo' | 'extra'
 const ESTILO: Record<Est, { texto: string; clase: string; borde: string; icono: string }> = {
   aplicado: { texto: 'Aplicado', clase: 'bg-brand-100 text-slate-900', borde: 'border-brand-600', icono: '✔' },
   atrasado: { texto: 'Atrasado', clase: 'bg-red-100 text-red-900', borde: 'border-red-600', icono: '⚠' },
+  viejo: { texto: 'Sin aplicar', clase: 'bg-red-50 text-red-900', borde: 'border-red-400', icono: '⚠' },
   hoy: { texto: 'Toca hoy', clase: 'bg-amber-100 text-amber-900', borde: 'border-amber-500', icono: '●' },
   proximo: { texto: 'Próximo', clase: 'bg-slate-100 text-slate-800', borde: 'border-slate-400', icono: '○' },
   extra: { texto: 'Extra', clase: 'bg-orange-100 text-orange-900', borde: 'border-orange-500', icono: '＋' },
@@ -81,12 +83,14 @@ export function VistaTurnos({
     return <p className="rounded-xl bg-white px-4 py-6 text-center text-lg text-slate-700 ring-1 ring-inset ring-slate-300">La estación no tiene turnos activos publicados desde AGL.</p>
   }
 
-  const estadoDe = (c: TarjetaDdt): Est => (c.tipo === 'extra' ? 'extra' : c.aplicaciones.length > 0 ? 'aplicado' : c.fecha < hoy ? 'atrasado' : c.fecha === hoy ? 'hoy' : 'proximo')
+  // «Atrasado» = lo mismo que cuenta el botón «Atrasados» de Bodega (plan de los últimos días); más viejo = «Sin aplicar»
+  const estadoDe = (c: TarjetaDdt): Est =>
+    c.tipo === 'extra' ? 'extra' : c.aplicaciones.length > 0 ? 'aplicado' : c.fecha < hoy ? (diasEntre(c.fecha, hoy) <= VENTANA_PENDIENTES_DIAS ? 'atrasado' : 'viejo') : c.fecha === hoy ? 'hoy' : 'proximo'
 
   const turnoSel = turnos.find((x) => x.id === sel) ?? turnos[0]
   /** Cuántos DDT atrasados tiene un turno (para la marca roja de su pestaña). */
   const atrasadosDe = (id: string, siembra: string | null) =>
-    tarjetasDelTurno(ddtsDelTurno(estado.plan, id), aplicacionesDelTurno(estado.aplicaciones, cola, id, siembra)).filter((c) => c.tipo === 'plan' && c.aplicaciones.length === 0 && c.fecha < hoy).length
+    tarjetasDelTurno(ddtsDelTurno(estado.plan, id), aplicacionesDelTurno(estado.aplicaciones, cola, id, siembra)).filter((c) => c.tipo === 'plan' && c.aplicaciones.length === 0 && c.fecha < hoy && diasEntre(c.fecha, hoy) <= VENTANA_PENDIENTES_DIAS).length
 
   return (
     <div className="flex flex-col gap-3" data-vista-turnos>
@@ -141,12 +145,12 @@ export function VistaTurnos({
               <span className="min-w-0">
                 <span className="block text-lg font-bold text-slate-900"><EtiquetaTurno turno={t} siembra /></span>
                 <span className="block text-sm text-slate-700">{t.area_mz ? `${cantidad(t.area_mz)} mz` : ''}{t.orden_sap ? ` · orden ${t.orden_sap}` : ''}</span>
-                <span className="mt-1 flex flex-wrap gap-1.5 text-sm font-bold">
+                <span className="mt-1 flex flex-wrap items-center gap-1.5 text-sm font-bold">
                   {cuenta('atrasado') > 0 && <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-red-900">⚠ {cuenta('atrasado')} atrasados</span>}
                   {cuenta('hoy') > 0 && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-900">● {cuenta('hoy')} hoy</span>}
-                  {cuenta('proximo') > 0 && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-800">○ {cuenta('proximo')} próximos</span>}
-                  {cuenta('aplicado') > 0 && <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-slate-900">✔ {cuenta('aplicado')} aplicados</span>}
-                  {cuenta('extra') > 0 && <span className="rounded-full bg-orange-100 px-2.5 py-0.5 text-orange-900">＋ {cuenta('extra')} extra</span>}
+                  <span className="text-sm font-semibold text-slate-700">
+                    {[cuenta('viejo') > 0 ? `${cuenta('viejo')} sin aplicar viejos` : '', cuenta('proximo') > 0 ? `${cuenta('proximo')} próximos` : '', cuenta('aplicado') > 0 ? `${cuenta('aplicado')} aplicados` : '', cuenta('extra') > 0 ? `${cuenta('extra')} extra` : ''].filter(Boolean).join(' · ')}
+                  </span>
                 </span>
               </span>
             </div>
@@ -155,7 +159,7 @@ export function VistaTurnos({
                 {visibles.length === 0 && <p className="px-1 py-2 text-base text-slate-700">Este turno no tiene hojas todavía (ni plan ni aplicaciones).</p>}
                 {vista === 'recientes' && ocultas > 0 && (
                   <button type="button" onClick={() => setVista('todo')} className={`min-h-12 rounded-xl px-3 text-base font-bold ring-2 ring-inset ${atrasadosOcultos > 0 ? 'bg-red-50 text-red-900 ring-red-400' : 'bg-white text-brand-800 ring-brand-600/50'}`} data-ver-ocultas>
-                    {atrasadosOcultos > 0 ? `⚠ ${atrasadosOcultos} atrasado${atrasadosOcultos === 1 ? '' : 's'} más viejo${atrasadosOcultos === 1 ? '' : 's'} · ` : ''}Ver las {ocultas} hojas que faltan
+                    {atrasadosOcultos > 0 ? `⚠ ${atrasadosOcultos} atrasado${atrasadosOcultos === 1 ? '' : 's'} más viejo${atrasadosOcultos === 1 ? '' : 's'} · ` : ''}Ver {ocultas} hojas más (todo el ciclo)
                   </button>
                 )}
                 {visibles.map((c) => {
@@ -177,7 +181,7 @@ export function VistaTurnos({
                     <article key={c.clave} className={`rounded-md border-2 border-dashed bg-white px-3.5 py-3 shadow-sm ${e.borde}`} data-dia-turno={c.fecha} data-tarjeta-ddt={c.tipo === 'extra' ? 'extra' : c.ddtPlan}>
                       <header className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-xl font-extrabold uppercase tracking-wide text-slate-900">{hayPlan ? `DDT ${textoDdt(c.ddtPlan)}` : c.declarada ? 'Extra' : 'Sin DDT del plan'}</h3>
-                        <span className={`rounded-full px-3 py-1 text-sm font-bold ${e.clase}`}>{e.icono} {est === 'atrasado' ? `Atrasado ${atraso} ${atraso === 1 ? 'día' : 'días'}` : e.texto}</span>
+                        <span className={`rounded-full px-3 py-1 text-sm font-bold ${e.clase}`}>{e.icono} {est === 'atrasado' ? `Atrasado ${atraso} ${atraso === 1 ? 'día' : 'días'}` : est === 'viejo' ? `Sin aplicar (${atraso} días)` : e.texto}</span>
                       </header>
 
                       <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 border-t-2 border-dashed border-slate-300 pt-2.5">

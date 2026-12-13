@@ -245,7 +245,7 @@ export function FormConteo({
             ...envasesContados.map((t) => {
               const sis = saldosEnvases?.get(t.id) ?? 0
               const dif = Number(envases[t.id]) - sis
-              return { nombre: `Envase: ${t.nombre}`, detalle: dif === 0 ? `Sistema ${sis} · cuadra` : `Sistema ${sis} · diferencia ${dif > 0 ? '+' : ''}${dif}`, cantidad: envases[t.id], resalte: dif < 0 ? ('rojo' as const) : dif > 0 ? ('ambar' as const) : undefined }
+              return { nombre: `Envase: ${t.nombre}`, detalle: dif === 0 ? `Sistema ${sis} · cuadra` : `Sistema ${sis} · diferencia ${dif > 0 ? '+' : ''}${dif}`, cantidad: String(Number(envases[t.id])), resalte: dif < 0 ? ('rojo' as const) : dif > 0 ? ('ambar' as const) : undefined }
             }),
           ]}
           total={{ etiqueta: 'Contados', valor: String(contados.length + envasesContados.length) }}

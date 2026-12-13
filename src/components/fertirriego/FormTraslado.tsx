@@ -110,6 +110,7 @@ export function FormTraslado({
             onCambiar={setDestino}
             placeholder="Elegir estación…"
             etiquetaBusqueda="Buscar estación"
+            permitirVacio={false}
           />
         </div>
       </Campo>
@@ -134,6 +135,7 @@ export function FormTraslado({
             onCambiar={setAutorizador}
             placeholder="Elegir persona…"
             etiquetaBusqueda="Buscar persona"
+            permitirVacio={false}
           />
         </div>
       </Campo>

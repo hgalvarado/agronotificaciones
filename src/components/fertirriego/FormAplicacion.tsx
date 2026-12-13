@@ -307,7 +307,7 @@ export function FormAplicacion({
         <p className="text-xs leading-snug text-slate-500" role="note" data-alerta-historico>
           Registro inicial del proceso: lo aplicado antes de usar el sistema; no mueve el inventario.{' '}
           <span data-dias-historico={historico.dias_restantes}>
-            Permiso hasta el {historico.hasta}
+            Permiso hasta el {fechaLegible(historico.hasta)}
             {historico.dias_restantes <= 0 ? ' (vence hoy)' : ` · te quedan ${historico.dias_restantes} día(s)`}.
           </span>
         </p>
@@ -520,6 +520,7 @@ export function FormAplicacion({
             encabezadoLineas="Producto · cantidad al tanque"
             lineas={!('error' in lecturaLineas) ? lecturaLineas.lineas.map((l) => ({ nombre: nombreProducto(l.material_id), cantidad: `${cantidad(l.cantidad)} ${productos.materiales.find((m) => m.id === l.material_id)?.unidad ?? ''}`.trim() })) : []}
             total={{ etiqueta: 'Productos', valor: String(!('error' in lecturaLineas) ? lecturaLineas.lineas.length : 0) }}
+            nota={historico && !correccion ? <strong>Registro histórico: NO mueve el inventario.</strong> : undefined}
           />
       {estacion.personas.length > 1 && (
         <Campo etiqueta="Otro estacionero que participó (opcional)">

@@ -230,7 +230,8 @@ export function VistaBitacora({
     for (const x of productosFilas) {
       const id = x.material_id as string
       const r = m.get(id) ?? { entro: 0, salio: 0, final: 0, ultima: 0, movs: 0 }
-      if (!x.anulado) {
+      // Un registro anulado y su «Anulación» se cancelan entre sí: no cuentan, así Entró − Salió = lo que cambió el saldo
+      if (!x.anulado && x.tipo !== 'ANULACION') {
         r.entro += x.entrada
         r.salio += x.salida
       }
@@ -252,8 +253,8 @@ export function VistaBitacora({
   }, [todos, unico, filtros.desde])
   const unidadDe = (id: string | null) => (id ? (material(id)?.unidad ?? '') : '')
   const nMov = filas.length
-  const nEntradas = productosFilas.filter((x) => x.entrada > 0 && !x.anulado).length
-  const nSalidas = productosFilas.filter((x) => x.salida > 0 && !x.anulado).length
+  const nEntradas = productosFilas.filter((x) => x.entrada > 0 && !x.anulado && x.tipo !== 'ANULACION').length
+  const nSalidas = productosFilas.filter((x) => x.salida > 0 && !x.anulado && x.tipo !== 'ANULACION').length
 
   return (
     <div className="flex flex-col gap-3" data-libro-bitacora>

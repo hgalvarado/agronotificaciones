@@ -26,6 +26,7 @@ import { EliminarPorCompleto } from './EliminarPorCompleto'
 import { correccionDelNuevo, correccionDelOriginal, esCorregible } from '@/lib/fertirriego/corregir'
 import { DetalleCorreccion } from './Correccion'
 import { MarcoRegistro } from './MarcoRegistro'
+import { fechaLegible } from '@/components/campo/kit'
 
 const NOMBRE_DOC: Record<string, string> = {
   recepcion: 'Recepción',
@@ -283,13 +284,13 @@ export function DetalleDocumento({
               <Dato etiqueta="Turno" data="turno">
                 {turno(aplicacion.turno_ciclo_id) ?? '—'}
               </Dato>
-              <Dato etiqueta="Día de aplicación">{aplicacion.fecha}</Dato>
+              <Dato etiqueta="Día de aplicación">{fechaLegible(aplicacion.fecha)}</Dato>
               <Dato etiqueta="DDT" data="ddt">
                 <span data-detalle-ddt>
                   {aplicacion.extra
                     ? 'Extra (fuera del plan)'
                     : aplicacion.ddt_plan != null
-                      ? `Plan ${textoDdt(aplicacion.ddt_plan)}${aplicacion.fecha_plan ? ` (${aplicacion.fecha_plan})` : ''}`
+                      ? `Plan ${textoDdt(aplicacion.ddt_plan)}${aplicacion.fecha_plan ? ` (${fechaLegible(aplicacion.fecha_plan)})` : ''}`
                       : 'Sin DDT del plan'}
                   {aplicacion.ddt_real != null ? ` · real ${textoDdt(aplicacion.ddt_real)}` : ''}
                 </span>

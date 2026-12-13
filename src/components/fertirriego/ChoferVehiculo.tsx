@@ -31,6 +31,7 @@ export function SelectorChofer({
         onCambiar={onCambiar}
         placeholder="Elegir chofer…"
         etiquetaBusqueda="Buscar chofer"
+        permitirVacio={false}
         creacionRapida={{
           etiqueta: 'Agregar chofer',
           campos: [{ key: 'nombre', label: 'Nombre completo', requerido: true }, { key: 'telefono', label: 'Teléfono' }],

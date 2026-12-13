@@ -80,7 +80,8 @@ export function FormEntregarRelevo({
         total: 2,
         pregunta: pasoN === 1 ? '¿Cómo dejas los turnos?' : 'Revisa y entrega',
         nota: pasoN === 1 ? 'Solo los de estos días. Toca el estado de cada uno.' : undefined,
-        puedeSeguir: true,
+        puedeSeguir: pasoN === 2 || turnos.length === 0 || turnos.some((t) => Boolean(novedades[t.id]?.estado)),
+        motivo: 'Marca cómo dejas al menos un turno',
         onAtras: () => setPasoN(1),
         onSiguiente: () => setPasoN(2),
       }}
@@ -89,7 +90,7 @@ export function FormEntregarRelevo({
           .map((t) => ({ turno_ciclo_id: t.id, estado: novedades[t.id]?.estado ?? '', nota: (novedades[t.id]?.nota ?? '').trim() }))
           .filter((n) => n.estado || n.nota)
         if (turnos.length && lista.some((n) => !n.estado)) return 'Indica el estado de cada turno donde escribiste algo.'
-        if (!lista.length && !nota.trim()) return 'Escribe las novedades: cómo dejas los turnos y la estación.'
+        if (!lista.length && !nota.trim()) return 'Marca cómo dejas al menos un turno (paso 1) o escribe una novedad.'
         // Una entrega NUEVA genera un código nuevo (no se reusa el de una entrega cancelada)
         olvidarCodigoEntrega(yo.id, estacion.nombre)
         return [

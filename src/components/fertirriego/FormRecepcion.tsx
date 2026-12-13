@@ -374,7 +374,7 @@ export function FormRecepcion({
             ? hayEnvases
               ? tiposEnvase
                   .filter((t) => Number(envases[t.id]?.recibidos || 0) > 0 || Number(envases[t.id]?.entregados || 0) > 0)
-                  .map((t) => ({ nombre: `Envase: ${t.nombre}`, detalle: `Llegaron llenos ${envases[t.id]?.recibidos || 0} · Se llevó vacíos ${envases[t.id]?.entregados || 0}`, cantidad: String(envases[t.id]?.recibidos || 0) }))
+                  .map((t) => ({ nombre: `Envase: ${t.nombre}`, detalle: `Llegaron llenos ${Number(envases[t.id]?.recibidos) || 0} · Se llevó vacíos ${Number(envases[t.id]?.entregados) || 0}`, cantidad: String(Number(envases[t.id]?.recibidos) || 0) }))
               : [{ nombre: 'Sin envases', cantidad: '—' }]
             : []),
         ]}
