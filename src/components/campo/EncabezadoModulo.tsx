@@ -18,7 +18,7 @@ export function EncabezadoModulo({ titulo, icono, subtitulo, compacto = false }:
           <IconoMenu nombre={icono} className="h-7 w-7 shrink-0" />
           <div className="min-w-0">
             <h1 className="text-xl font-extrabold leading-tight tracking-tight text-white">{titulo}</h1>
-            {subtitulo && <p className="truncate text-sm font-semibold leading-tight text-white" data-subtitulo-modulo>{subtitulo}</p>}
+            {subtitulo && <p className="line-clamp-2 break-words text-sm font-semibold leading-tight text-white" data-subtitulo-modulo>{subtitulo}</p>}
           </div>
         </div>
         <button
