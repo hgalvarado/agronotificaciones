@@ -184,8 +184,8 @@ Cuando termina tu jornada, **le entregas la estación a tu compañero** y él la
 3. **Novedades de la estación** — bombas, fugas, tanques, lo que deba saber quien recibe. **Es obligatorio dejar
    novedades.**
 4. Toca **«Entregar y mostrar mi código»**.
-5. Aparece **tu código de 6 números**. **Cambia cada 30 segundos.** Muéstraselo a tu compañero para que lo escriba
-   en **su** teléfono.
+5. Aparece **tu código de 6 números**. **Es uno solo y vale 24 horas** (no cambia). Mándalo por WhatsApp (botón
+   **Compartir**) o déjalo escrito en la estación; tu compañero lo escribe en **su** teléfono.
 
 Desde ese momento **ya no puedes registrar en la estación** (quedas bloqueado). Si te arrepientes antes de que la
 reciban: **Mostrar mi código de entrega › Cancelar la entrega**.
@@ -194,14 +194,14 @@ reciban: **Mostrar mi código de entrega › Cancelar la entrega**.
 
 1. En **su** teléfono, pestaña **Estación** › **Recibir estación**.
 2. Si ya hay señal y la entrega llegó, verás **las novedades** que dejó tu compañero. Léelas.
-3. Escribe el **código** que te muestra tu compañero. Tu teléfono lo revisa **sin internet**:
+3. Paso 1: escribe el **código de 6 números** que te pasó tu compañero. Tu teléfono lo revisa **sin internet**:
    - ✅ **«Código correcto · te entrega Fulano»** → sigue.
-   - ❌ **«El código no corresponde…»** → pídele que te lo muestre de nuevo (pudo haber cambiado). **Después de 5
-     intentos equivocados se bloquea 5 minutos.**
-4. **«¿Lo que hay en bodega cuadra?»** — revisa cada producto:
-   - Si cuadra, déjalo en **Conforme**.
-   - Si no cuadra, toca **«No cuadra»** y escribe **lo que de verdad hay**.
-5. **Recibir la estación**.
+   - ❌ **«El código no corresponde…»** → pídele el código otra vez (vale 24 horas). **Después de 5 intentos
+     equivocados se bloquea 5 minutos.**
+4. Paso 2: **«¿Cuadra la bodega?»** — cada producto sale con su nombre y **la cantidad que dice el sistema**, en grande:
+   - Si cuadra, deja **✔ Cuadra** (ya viene marcado).
+   - Si no cuadra, toca **✖ No cuadra** y escribe **lo que de verdad hay**.
+5. Paso 3: revisa el **recibo** y toca **Recibir la estación**.
 
 La estación pasa **a tu cargo**. Si anotaste diferencias, la bodega se ajusta a lo que contaste y el relevo queda
 **para revisar**: la diferencia queda anotada en ese relevo, con el nombre de quien entregó y de quien recibió.
@@ -296,8 +296,7 @@ anularlo, avisa a tu jefe.
 
 **Mi compañero no llegó y me tengo que ir.** Llama a tu jefe: él puede asignar la estación a otra persona.
 
-**El código no pasa.** Revisa que estés escribiendo el código **de tu compañero** (no el tuyo) y que no haya
-cambiado. Si tu teléfono nunca se abrió con señal desde que te asignaron la estación, no tiene la llave de tu
+**El código no pasa.** Revisa que estés escribiendo el código **de tu compañero** (no el tuyo) y que no hayan pasado más de 24 horas. Si tu teléfono nunca se abrió con señal desde que te asignaron la estación, no tiene la llave de tu
 compañero: ábrelo una vez con señal.
 
 **Un compañero no tiene teléfono.** Quien tenga el permiso **«Registrar por otro»** puede registrar a su nombre;
