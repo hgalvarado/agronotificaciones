@@ -31,7 +31,7 @@ import { productosUsados } from '@/lib/fertirriego/productos'
 import type { Chofer, EnvaseTipo, EstadoCampo, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
 import { EditorLineas, leerLineas, SIN_LINEAS, useCrearProducto, type LineaEditable } from './EditorLineas'
 import { BloqueEnvases, SelectorChofer, SelectorVehiculo } from './ChoferVehiculo'
-import { TituloSeccion } from '@/components/campo/kit'
+import { TituloSeccion, Ticket } from '@/components/campo/kit'
 import { MarcoRegistro } from './MarcoRegistro'
 import { useCorreccion } from './Correccion'
 
@@ -356,21 +356,30 @@ export function FormRecepcion({
 
       {paso === 'revisa' && (
         <>
-      <div className="flex flex-col gap-1.5 rounded-xl bg-white px-3.5 py-3 ring-1 ring-inset ring-slate-200" data-resumen-recepcion>
-        <p className="text-base"><span className="font-semibold">Entregó:</span> {choferes.find((c) => c.id === chofer)?.nombre ?? '—'}</p>
-        <p className="text-base"><span className="font-semibold">Llegó:</span> {fechaHora.replace('T', ' ')}</p>
-        {turnos.length > 0 && (
-          <p className="text-base"><span className="font-semibold">Para:</span> {turnosEstacion.filter((t) => turnos.includes(t.id)).map((t) => t.turno).join(', ')}</p>
-        )}
-        {!('error' in lecturaLineas) &&
-          lecturaLineas.lineas.map((l) => (
-            <p key={l.material_id} className="text-base"><span className="font-semibold">{nombreProducto(l.material_id)}</span> · {cantidad(l.cantidad)}</p>
-          ))}
-        <p className="text-base">
-          <span className="font-semibold">Envases:</span>{' '}
-          {!con99 ? 'no aplica' : !hayEnvases ? 'sin envases' : tiposEnvase.filter((t) => Number(envases[t.id]?.recibidos || 0) > 0 || Number(envases[t.id]?.entregados || 0) > 0).map((t) => `${t.nombre} ${envases[t.id]?.recibidos || 0} llenos · ${envases[t.id]?.entregados || 0} vacíos`).join(' · ')}
-        </p>
-      </div>
+      <Ticket
+        titulo="Recibo de entrega"
+        subtitulo={estacion.nombre}
+        filas={[
+          { etiqueta: 'Entregó', valor: choferes.find((c) => c.id === chofer)?.nombre ?? '—' },
+          { etiqueta: 'Llegó', valor: fechaHora.replace('T', ' ') },
+          ...(vehiculo ? [{ etiqueta: 'Vehículo', valor: vehiculos.find((v) => v.id === vehiculo)?.placa ?? '—' }] : []),
+          ...(turnos.length > 0 ? [{ etiqueta: 'Para', valor: turnosEstacion.filter((t) => turnos.includes(t.id)).map((t) => t.turno).join(', ') }] : []),
+        ]}
+        encabezadoLineas="Producto · cantidad"
+        lineas={[
+          ...(!('error' in lecturaLineas)
+            ? lecturaLineas.lineas.map((l) => ({ nombre: nombreProducto(l.material_id), detalle: productos.materiales.find((m) => m.id === l.material_id)?.codigo ?? undefined, cantidad: `${cantidad(l.cantidad)} ${productos.materiales.find((m) => m.id === l.material_id)?.unidad ?? ''}`.trim() }))
+            : []),
+          ...(con99
+            ? hayEnvases
+              ? tiposEnvase
+                  .filter((t) => Number(envases[t.id]?.recibidos || 0) > 0 || Number(envases[t.id]?.entregados || 0) > 0)
+                  .map((t) => ({ nombre: `Envase: ${t.nombre}`, detalle: `Llegaron llenos ${envases[t.id]?.recibidos || 0} · Se llevó vacíos ${envases[t.id]?.entregados || 0}`, cantidad: String(envases[t.id]?.recibidos || 0) }))
+              : [{ nombre: 'Sin envases', cantidad: '—' }]
+            : []),
+        ]}
+        total={{ etiqueta: 'Productos', valor: String(!('error' in lecturaLineas) ? lecturaLineas.lineas.length : 0) }}
+      />
           <TituloSeccion texto="Más datos (opcional)" />
       <Campo etiqueta="Documento (opcional)">
         <Entrada value={documento} onChange={(e) => setDocumento(e.target.value)} placeholder="Remisión / vale" data-documento />

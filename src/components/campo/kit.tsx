@@ -220,3 +220,75 @@ export function TituloSeccion({ texto, id, cuenta }: { texto: string; id?: strin
     </h2>
   )
 }
+
+export const IcoEnvase = ({ className = 'h-7 w-7' }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 4h10" />
+    <path d="M6 8c0-1.1.9-2 2-2h8c1.1 0 2 .9 2 2v10c0 1.1-.9 2-2 2H8c-1.1 0-2-.9-2-2V8Z" />
+    <path d="M6 11h12M6 15h12" />
+  </svg>
+)
+
+/* ---------- K11 · ticket: «Revisa y guarda» como un recibo (encabezado, líneas con puntos, total) ---------- */
+export type FilaTicket = { etiqueta: string; valor: ReactNode }
+export type LineaTicket = { nombre: string; detalle?: string; cantidad: string; resalte?: 'rojo' | 'ambar' }
+
+export function Ticket({
+  titulo,
+  subtitulo,
+  filas = [],
+  lineas = [],
+  encabezadoLineas,
+  total,
+  nota,
+}: {
+  titulo: string
+  subtitulo?: string
+  filas?: FilaTicket[]
+  lineas?: LineaTicket[]
+  encabezadoLineas?: string
+  total?: { etiqueta: string; valor: string }
+  nota?: ReactNode
+}) {
+  return (
+    <div className="rounded-md border-2 border-dashed border-slate-400 bg-white px-4 py-4 shadow-sm" data-ticket role="group" aria-label={titulo}>
+      <div className="text-center">
+        <p className="text-lg font-extrabold uppercase tracking-widest text-slate-900">{titulo}</p>
+        {subtitulo ? <p className="text-base font-semibold text-slate-700">{subtitulo}</p> : null}
+      </div>
+      {filas.length > 0 ? (
+        <dl className="mt-3 border-t-2 border-dashed border-slate-300 pt-2.5">
+          {filas.map((f) => (
+            <div key={f.etiqueta} className="flex items-baseline justify-between gap-3 py-1">
+              <dt className="shrink-0 text-base text-slate-700">{f.etiqueta}</dt>
+              <dd className="min-w-0 break-words text-right text-base font-bold text-slate-900">{f.valor}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {lineas.length > 0 ? (
+        <div className="mt-3 border-t-2 border-dashed border-slate-300 pt-2.5">
+          {encabezadoLineas ? <p className="pb-1 text-sm font-bold uppercase tracking-wide text-slate-600">{encabezadoLineas}</p> : null}
+          <ul>
+            {lineas.map((l, i) => (
+              <li key={`${l.nombre}-${i}`} className="flex items-baseline gap-2 border-b border-dotted border-slate-300 py-1.5 last:border-b-0">
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-base font-semibold text-slate-900">{l.nombre}</span>
+                  {l.detalle ? <span className="block text-sm text-slate-600">{l.detalle}</span> : null}
+                </span>
+                <span className={`shrink-0 text-lg font-extrabold tabular-nums ${l.resalte === 'rojo' ? 'text-red-700' : l.resalte === 'ambar' ? 'text-amber-800' : 'text-slate-900'}`}>{l.cantidad}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {total ? (
+        <div className="mt-2 flex items-baseline justify-between gap-3 border-t-2 border-slate-900 pt-2">
+          <span className="text-base font-extrabold uppercase tracking-wide text-slate-900">{total.etiqueta}</span>
+          <span className="text-xl font-extrabold tabular-nums text-slate-900">{total.valor}</span>
+        </div>
+      ) : null}
+      {nota ? <div className="mt-3 border-t-2 border-dashed border-slate-300 pt-2 text-sm text-slate-700">{nota}</div> : null}
+    </div>
+  )
+}

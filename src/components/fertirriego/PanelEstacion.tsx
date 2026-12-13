@@ -10,7 +10,7 @@ import { Boton, Insignia } from '@/components/ui/Primitivos'
 import { formatearFechaHoraCorta } from '@/lib/estados'
 import { hoyIso } from '@/lib/fechas/zona'
 import { EtiquetaTurno } from './FichaTurno'
-import { IcoAplicar, IcoContar, IcoDevolver, IcoRecibir, Mosaico, TituloSeccion } from '@/components/campo/kit'
+import { IcoAplicar, IcoContar, IcoDevolver, IcoEnvase, IcoRecibir, Mosaico, TituloSeccion } from '@/components/campo/kit'
 import { PendientesPlan } from './PendientesPlan'
 import type { Operacion } from '@/lib/fertirriego/tipos'
 import { cantidad, planDelDia } from '@/lib/fertirriego/calculos'
@@ -138,23 +138,25 @@ export function PanelEstacion({
         {estacion.permisos.contar && (
           <Mosaico icono={<IcoContar />} texto="Contar" ayuda="Revisar saldos" accion="contar" disabled={!regla.si} onClick={() => onAccion('contar')} marca={<MarcaBorrador si={borradores.has('conteo')} />} />
         )}
-        {estacion.permisos.aplicar && productos.some(([, v]) => v > 0) && (
-          <Mosaico icono={<IcoDevolver />} texto="Devolver" ayuda="A la bodega" accion="devolver_bodega" disabled={!regla.si} onClick={() => onAccion('devolver_bodega')} marca={<MarcaBorrador si={borradores.has('devolucion_bodega')} />} />
-        )}
         {conEnvases && (
-          // Piloto 2, punto 4: entregar / recibir envases sin recibir producto
-          <button
-            type="button"
-            onClick={() => onAccion('envases')}
-            disabled={!regla.si}
-            data-accion="envases"
-            className="col-span-2 flex min-h-14 flex-col items-center justify-center rounded-xl bg-white px-3 text-lg font-semibold text-brand-800 ring-1 ring-inset ring-brand-300 hover:bg-brand-50 disabled:opacity-50"
-          >
-            Envases (entregar o recibir)
-            <MarcaBorrador si={borradores.has('envases')} />
-          </button>
+          // Piloto 2, punto 4: entregar / recibir envases sin recibir producto (se usa a diario)
+          <Mosaico icono={<IcoEnvase />} texto="Envases" ayuda="Entregar o recibir" accion="envases" disabled={!regla.si} onClick={() => onAccion('envases')} marca={<MarcaBorrador si={borradores.has('envases')} />} />
         )}
       </div>
+      {estacion.permisos.aplicar && productos.some(([, v]) => v > 0) && (
+        // Se usa una vez por temporada: va abajo y más chico, pero con icono
+        <button
+          type="button"
+          onClick={() => onAccion('devolver_bodega')}
+          disabled={!regla.si}
+          data-accion="devolver_bodega"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white px-4 text-base font-bold text-slate-800 ring-2 ring-inset ring-slate-300 hover:ring-brand-500 disabled:opacity-50"
+        >
+          <IcoDevolver className="h-6 w-6" />
+          Devolver a bodega
+          <MarcaBorrador si={borradores.has('devolucion_bodega')} />
+        </button>
+      )}
       {onAplicarDdt && (
         <PendientesPlan estado={estado} cola={cola} estacionId={estacion.id} hoy={hoy} puedeAplicar={estacion.permisos.aplicar && regla.si} onAplicar={onAplicarDdt} />
       )}

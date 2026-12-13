@@ -33,6 +33,7 @@ import { armarBitacora, horasCambiadas, horasDesde, type DatosHoras } from '@/li
 import { CamposHoras } from './CamposHoras'
 import { EditorLineas, leerLineas, useCrearProducto, type LineaEditable } from './EditorLineas'
 import { MarcoRegistro } from './MarcoRegistro'
+import { Ticket } from '@/components/campo/kit'
 import { EtiquetaTurno } from './FichaTurno'
 import { useCorreccion } from './Correccion'
 
@@ -407,12 +408,25 @@ export function FormAplicacion({
             >
               Extra
             </button>
+            {ordenados.length > DDT_VISIBLES && (
+              // Botón (no texto): alto, con icono de reloj; muestra también los DDT pasados
+              <button
+                type="button"
+                aria-pressed={verTodos}
+                aria-label={verTodos ? 'Ver menos DDT' : `Ver los DDT pasados y todos (${ordenados.length})`}
+                onClick={() => setVerTodos((v) => !v)}
+                className={`flex min-h-14 items-center gap-2 rounded-xl px-3.5 text-base font-bold ring-2 ring-inset ${verTodos ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-brand-800 ring-brand-600/50 hover:bg-brand-50'}`}
+                data-ver-mas-ddt
+              >
+                <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 12a9 9 0 1 0 3-6.7" />
+                  <path d="M3 4v5h5" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+                {verTodos ? 'Menos' : 'Anteriores'}
+              </button>
+            )}
           </div>
-          {ordenados.length > DDT_VISIBLES && (
-            <button type="button" onClick={() => setVerTodos((v) => !v)} className="mt-1.5 text-xs font-semibold text-slate-500 underline" data-ver-mas-ddt>
-              {verTodos ? 'Ver menos' : `Ver DDT pasados y todos (${ordenados.length})`}
-            </button>
-          )}
           {ddts.length === 0 && <p className="mt-1.5 text-xs text-amber-700">Este turno no tiene plan publicado: lo que apliques va como «Extra».</p>}
         </Campo>
       )}
@@ -489,18 +503,21 @@ export function FormAplicacion({
 
       {paso === 'revisa' && (
         <>
-          <div className="flex flex-col gap-1.5 rounded-xl bg-white px-3.5 py-3 ring-1 ring-inset ring-slate-200" data-resumen-aplicacion>
-            <p className="text-base font-semibold">{t ? <EtiquetaTurno turno={t} siembra /> : '—'}</p>
-            <p className="text-base"><span className="font-semibold">Plan:</span> {etiquetaDdt}</p>
-            <p className="text-base"><span className="font-semibold">Día:</span> {fecha}</p>
-            {!('error' in lecturaLineas) &&
-              lecturaLineas.lineas.map((l) => (
-                <p key={l.material_id} className="text-base"><span className="font-semibold">{nombreProducto(l.material_id)}</span> · {cantidad(l.cantidad)}</p>
-              ))}
-            {puedeHoras && (
-              <p className="text-base"><span className="font-semibold">Horas de riego:</span> {horasEditadas && horasCambiadas(horasEditadas, horasBase) ? `${horas.hr || 0} h riego · ${horas.hf || 0} h fert.${horas.pct ? ` · ${horas.pct}%` : ''}` : horasBase.hr || horasBase.hf ? 'ya registradas' : 'sin registrar'}</p>
-            )}
-          </div>
+          <Ticket
+            titulo="Recibo de aplicación"
+            subtitulo={estacion.nombre}
+            filas={[
+              { etiqueta: 'Turno', valor: t ? `${t.turno}${t.ciclo ? ` · ${t.ciclo}` : ''}` : '—' },
+              { etiqueta: 'Plan', valor: etiquetaDdt },
+              { etiqueta: 'Día', valor: fecha },
+              ...(puedeHoras
+                ? [{ etiqueta: 'Horas de riego', valor: horasEditadas && horasCambiadas(horasEditadas, horasBase) ? `${horas.hr || 0} h riego · ${horas.hf || 0} h fert.${horas.pct ? ` · ${horas.pct}%` : ''}` : horasBase.hr || horasBase.hf ? 'ya registradas' : 'sin registrar' }]
+                : []),
+            ]}
+            encabezadoLineas="Producto · cantidad al tanque"
+            lineas={!('error' in lecturaLineas) ? lecturaLineas.lineas.map((l) => ({ nombre: nombreProducto(l.material_id), cantidad: `${cantidad(l.cantidad)} ${productos.materiales.find((m) => m.id === l.material_id)?.unidad ?? ''}`.trim() })) : []}
+            total={{ etiqueta: 'Productos', valor: String(!('error' in lecturaLineas) ? lecturaLineas.lineas.length : 0) }}
+          />
       {estacion.personas.length > 1 && (
         <Campo etiqueta="Otro estacionero que participó (opcional)">
           <SelectorBuscable
