@@ -153,7 +153,7 @@ function Tanque({ nombre, unidad, saldo, capacidad, nota }: { nombre: string; un
         <div className="relative h-7 min-w-0 flex-1 overflow-hidden rounded-md bg-slate-200 ring-2 ring-inset ring-slate-400" role="meter" aria-label={`${nombre} ${pct ?? 0} % lleno`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? 0}>
           {pct !== null && pct > 0 ? <div className={`absolute inset-y-0 left-0 ${z.relleno}`} style={{ width: `${Math.max(pct, 4)}%` }} /> : null}
           {[25, 50, 75].map((m) => <span key={m} aria-hidden="true" className="absolute inset-y-0 w-px bg-white/50" style={{ left: `${m}%` }} />)}
-          <span className="absolute inset-0 flex items-center justify-center text-base font-extrabold text-white [text-shadow:0_1px_2px_rgba(0,0,0,.7)]">{pct === null ? '' : `${pct} %`}</span>
+          <span className="absolute inset-0 flex items-center justify-center">{pct === null ? null : <span className="rounded-md bg-white px-1.5 text-base font-extrabold leading-snug text-slate-900 shadow ring-1 ring-slate-400">{pct} %</span>}</span>
         </div>
         <span aria-hidden="true" className="text-[10px] font-extrabold text-slate-600">LLENO</span>
       </div>

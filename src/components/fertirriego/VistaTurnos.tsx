@@ -151,7 +151,7 @@ export function VistaTurnos({
             </div>
             {abierto && (
               <div className="flex flex-col gap-3 border-t border-slate-200 bg-slate-100 p-2.5">
-                {visibles.length === 0 && <p className="px-1 py-2 text-base text-slate-700">Sin hojas en estos días.</p>}
+                {visibles.length === 0 && <p className="px-1 py-2 text-base text-slate-700">Este turno no tiene hojas todavía (ni plan ni aplicaciones).</p>}
                 {visibles.map((c) => {
                   const est = estadoDe(c)
                   const e = ESTILO[est]
