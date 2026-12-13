@@ -139,10 +139,10 @@ export function SelectorBuscable({
               )}
             </>
           ) : (
-            <span className="block break-words text-slate-300">{placeholder}</span>
+            <span className="block break-words text-slate-500">{placeholder}</span>
           )}
         </span>
-        <IconChevronDown className="h-5 w-5 shrink-0 text-slate-300" />
+        <IconChevronDown className="h-5 w-5 shrink-0 text-slate-500" />
       </button>
 
       <Modal
@@ -209,20 +209,20 @@ export function SelectorBuscable({
                 se vería lo que se está escribiendo. */}
             <div className="sticky -top-4 z-10 -mx-1 bg-white px-1 pb-1 pt-4">
               <div className="relative">
-              <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300" />
+              <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
               <input
                 ref={refBusqueda}
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
                 placeholder={etiquetaBusqueda}
                 inputMode="search"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-9 pr-9 text-base placeholder:text-slate-300 focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-600/10"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-9 pr-9 text-base placeholder:text-slate-500 focus:border-brand-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-600/10"
               />
               {busqueda && (
                 <button
                   type="button"
                   onClick={() => setBusqueda('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-300 hover:bg-slate-100 hover:text-slate-600"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-600"
                   aria-label="Limpiar"
                 >
                   <IconX className="h-4 w-4" />
@@ -259,7 +259,7 @@ export function SelectorBuscable({
               )}
 
               {filtradas.length === 0 ? (
-                <p className="px-3 py-8 text-center text-sm text-slate-400">
+                <p className="px-3 py-8 text-center text-sm text-slate-600">
                   Ningún resultado para «{busqueda}».
                 </p>
               ) : (
@@ -267,7 +267,7 @@ export function SelectorBuscable({
                   <Fragment key={o.id}>
                     {o.grupo && o.grupo !== filtradas[i - 1]?.grupo && (
                       <p
-                        className={`mt-2 px-2 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide ${o.destacado ? 'rounded-md bg-brand-50 text-brand-800' : 'text-slate-400'}`}
+                        className={`mt-2 px-2 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide ${o.destacado ? 'rounded-md bg-brand-50 text-brand-800' : 'text-slate-600'}`}
                         data-grupo-opciones={o.grupo}
                         data-grupo-destacado={o.destacado ? '' : undefined}
                       >

@@ -47,7 +47,7 @@ export function BotonCalculadora({ onUsar, unidad, titulo = 'Calcular cantidad' 
 }
 
 function HojaCalculadora({ unidad, onCerrar, onUsar }: { unidad?: string | null; onCerrar: () => void; onUsar: (v: string) => void }) {
-  const [modo, setModo] = useState<'bultos' | 'calculadora'>('bultos')
+  const [modo, setModo] = useState<'bultos' | 'calculadora'>('calculadora')
   const [bultos, setBultos] = useState('')
   const [kg, setKg] = useState('25')
   const [expr, setExpr] = useState('')
@@ -67,7 +67,7 @@ function HojaCalculadora({ unidad, onCerrar, onUsar }: { unidad?: string | null;
       <div className="fixed inset-0 bg-slate-900/40" onClick={onCerrar} aria-hidden="true" />
       <div role="dialog" aria-modal="true" aria-label="Calculadora" data-hoja-calculadora className="relative w-full max-w-sm rounded-t-2xl bg-white p-4 shadow-xl sm:rounded-2xl">
         <div className="mb-3 flex gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
-          {(['bultos', 'calculadora'] as const).map((m) => (
+          {(['calculadora', 'bultos'] as const).map((m) => (
             <button
               key={m}
               type="button"

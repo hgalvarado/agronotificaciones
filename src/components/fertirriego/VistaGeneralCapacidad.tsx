@@ -10,11 +10,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { indiceDeMapa, type FilaMapaOficial } from '@/lib/zonas/oficial'
 import { mapaOficialCacheado } from '@/lib/zonas/mapaOficial'
-import { Insignia, Boton } from '@/components/ui/Primitivos'
-import { IconChevronRight } from '@/components/ui/Icons'
-import { capacidadesDeEstacion, resumenDeNiveles, type CapacidadSolucion } from '@/lib/fertirriego/capacidad'
+import { cantidad } from '@/lib/fertirriego/calculos'
+import { capacidadesDeEstacion, espacioDisponible, medidorCapacidad, resumenDeNiveles, type CapacidadSolucion, type ZonaCapacidad } from '@/lib/fertirriego/capacidad'
+import { TituloSeccion } from '@/components/campo/kit'
 import type { EstadoCampo, Estacion } from '@/lib/fertirriego/tipos'
-import { MedidorCapacidad } from './MedidorCapacidad'
 
 export function VistaGeneralCapacidad({
   estado,
@@ -30,7 +29,6 @@ export function VistaGeneralCapacidad({
   onPrestar: (estacion: Estacion) => void
   onCambiarCapacidad: (estacion: Estacion) => void
 }) {
-  const [abiertas, setAbiertas] = useState<string[]>([])
   const [zonaSel, setZonaSel] = useState('')
   const [estacionSel, setEstacionSel] = useState('')
   // Mapa zona -> oficial (RPC sin filtro de zonas, en caché); si falla o no hay señal, cada zona es la suya
@@ -104,46 +102,24 @@ export function VistaGeneralCapacidad({
         </p>
       </div>
       {mostradas.map(({ e, caps, filas, total, peor }) => {
-        const abierta = abiertas.includes(e.id) || mostradas.length === 1
+        // Orden: el más lleno primero (lo que más importa evitar)
+        const tanques = [...filas].sort((x, y) => (medidorCapacidad(y.saldo, y.c.capacidad).pct ?? -1) - (medidorCapacidad(x.saldo, x.c.capacidad).pct ?? -1))
         return (
           <section key={e.id} data-tarjeta-capacidad={e.nombre} data-destino={e.id} className="flex flex-col gap-2">
-            <button
-              type="button"
-              aria-expanded={abierta}
-              onClick={() => setAbiertas((a) => (abierta ? a.filter((x) => x !== e.id) : [...a, e.id]))}
-              className="flex min-h-11 w-full items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-left active:bg-slate-200"
-            >
-              <IconChevronRight className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${abierta ? 'rotate-90' : ''}`} />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
-                {e.nombre}
-                {e.zona ? <span className="ml-1 font-normal text-slate-600">· {e.zona}</span> : null}
-              </span>
-              {peor >= 100 ? <Insignia tono="rojo">Lleno</Insignia> : peor >= 85 ? <Insignia tono="ambar">Casi lleno</Insignia> : null}
-              <span className="shrink-0 text-xs tabular-nums text-slate-600">{total.pct === null ? '' : `${total.pct} %`}</span>
-            </button>
-            {abierta && (
-              <div className="flex flex-col gap-3 rounded-xl bg-white p-3 ring-1 ring-inset ring-slate-200">
-                {filas.map(({ c, saldo }) => (
-                  <MedidorCapacidad
-                    key={c.material_id}
-                    etiqueta={nombre(c.material_id)}
-                    saldo={saldo}
-                    capacidad={c.capacidad}
-                    unidad={unidad(c.material_id)}
-                    nota={notaPrestamo(c, nombre)}
-                  />
-                ))}
-                {e.permisos.capacidad && (
-                  <div className="flex flex-wrap gap-2">
-                    <Boton tamano="sm" variante="secundario" className="min-h-11" disabled={!enLinea} onClick={() => onCambiarCapacidad(e)} data-cambiar-capacidad>
-                      {enLinea ? 'Cambiar capacidad' : 'Cambiar capacidad (necesita señal)'}
-                    </Boton>
-                    {[...caps.values()].some((c) => c.prestable_con) && (
-                      <Boton tamano="sm" variante="secundario" className="min-h-11" disabled={!enLinea} onClick={() => onPrestar(e)} data-prestar-tanque>
-                        {enLinea ? 'Prestar tanque' : 'Prestar tanque (necesita señal)'}
-                      </Boton>
-                    )}
-                  </div>
+            <TituloSeccion texto={e.nombre} cuenta={peor >= 100 ? '⛔ Lleno' : peor >= 85 ? '⚠ Casi lleno' : total.pct === null ? undefined : `${total.pct} %`} />
+            {e.zona ? <p className="-mt-1 text-sm font-semibold text-slate-700">{e.zona}</p> : null}
+            {tanques.map(({ c, saldo }) => (
+              <Tanque key={c.material_id} nombre={nombre(c.material_id)} unidad={unidad(c.material_id)} saldo={saldo} capacidad={c.capacidad} nota={notaPrestamo(c, nombre)} />
+            ))}
+            {e.permisos.capacidad && (
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" className="min-h-12 rounded-xl bg-white text-base font-bold text-brand-800 ring-2 ring-inset ring-brand-600/50 disabled:opacity-50" disabled={!enLinea} onClick={() => onCambiarCapacidad(e)} data-cambiar-capacidad>
+                  {enLinea ? 'Cambiar capacidad' : 'Cambiar (necesita señal)'}
+                </button>
+                {[...caps.values()].some((c) => c.prestable_con) && (
+                  <button type="button" className="min-h-12 rounded-xl bg-white text-base font-bold text-brand-800 ring-2 ring-inset ring-brand-600/50 disabled:opacity-50" disabled={!enLinea} onClick={() => onPrestar(e)} data-prestar-tanque>
+                    {enLinea ? 'Prestar tanque' : 'Prestar (necesita señal)'}
+                  </button>
                 )}
               </div>
             )}
@@ -151,6 +127,49 @@ export function VistaGeneralCapacidad({
         )
       })}
     </div>
+  )
+}
+
+const ZONA: Record<ZonaCapacidad, { relleno: string; pill: string; texto: string; icono: string }> = {
+  verde: { relleno: 'bg-emerald-600', pill: 'bg-brand-100 text-slate-900', texto: 'Hay espacio', icono: '✔' },
+  amarillo: { relleno: 'bg-amber-500', pill: 'bg-amber-100 text-amber-900', texto: 'Casi lleno', icono: '⚠' },
+  rojo: { relleno: 'bg-red-600', pill: 'bg-red-100 text-red-900', texto: 'Lleno', icono: '⛔' },
+  gris: { relleno: 'bg-slate-400', pill: 'bg-slate-200 text-slate-800', texto: 'Tanque prestado', icono: '↔' },
+}
+
+/** Un TANQUE (compacto: caben 3 en una vista): nombre y estado, barra de VACÍO a LLENO con el % en grande, y en una sola línea lo que hay y lo que puede recibir. */
+function Tanque({ nombre, unidad, saldo, capacidad, nota }: { nombre: string; unidad: string; saldo: number; capacidad: number | null; nota: string | null }) {
+  const { pct, zona } = medidorCapacidad(saldo, capacidad)
+  const espacio = capacidad && capacidad > 0 ? espacioDisponible(capacidad, saldo) : null
+  const z = ZONA[zona]
+  return (
+    <article className="rounded-md border-2 border-dashed border-slate-400 bg-white px-3 py-2 shadow-sm" data-tanque={nombre} data-medidor-capacidad={zona}>
+      <header className="flex items-center justify-between gap-2">
+        <h3 className="min-w-0 truncate text-base font-extrabold uppercase tracking-wide text-slate-900">{nombre}</h3>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${z.pill}`}>{z.icono} {z.texto}</span>
+      </header>
+      <div className="mt-1.5 flex items-center gap-1.5">
+        <span aria-hidden="true" className="text-[10px] font-extrabold text-slate-600">VACÍO</span>
+        <div className="relative h-7 min-w-0 flex-1 overflow-hidden rounded-md bg-slate-200 ring-2 ring-inset ring-slate-400" role="meter" aria-label={`${nombre} ${pct ?? 0} % lleno`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? 0}>
+          {pct !== null && pct > 0 ? <div className={`absolute inset-y-0 left-0 ${z.relleno}`} style={{ width: `${Math.max(pct, 4)}%` }} /> : null}
+          {[25, 50, 75].map((m) => <span key={m} aria-hidden="true" className="absolute inset-y-0 w-px bg-white/50" style={{ left: `${m}%` }} />)}
+          <span className="absolute inset-0 flex items-center justify-center">{pct === null ? null : <span className="rounded-md bg-white px-1.5 text-base font-extrabold leading-snug text-slate-900 shadow ring-1 ring-slate-400">{pct} %</span>}</span>
+        </div>
+        <span aria-hidden="true" className="text-[10px] font-extrabold text-slate-600">LLENO</span>
+      </div>
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        <p className="min-w-0 text-sm text-slate-700">
+          Hay <strong className="text-lg font-extrabold tabular-nums text-slate-900">{cantidad(saldo)}</strong> <span className="font-bold">{unidad}</span>
+          {capacidad && capacidad > 0 ? <span> de {cantidad(capacidad)}</span> : null}
+        </p>
+        {espacio !== null && (
+          <p className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-right text-sm text-slate-700">
+            Recibe <strong className={`text-lg font-extrabold tabular-nums ${espacio === 0 ? 'text-red-700' : 'text-slate-900'}`} data-puede-recibir>{espacio === 0 ? 'nada' : cantidad(espacio)}</strong>{espacio === 0 ? '' : <span className="font-bold"> {unidad}</span>}
+          </p>
+        )}
+      </div>
+      {nota ? <p className="mt-1 text-xs font-semibold text-slate-700">↔ {nota}</p> : null}
+    </article>
   )
 }
 

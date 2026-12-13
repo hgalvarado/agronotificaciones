@@ -12,7 +12,7 @@
 import { useMemo, useState } from 'react'
 import { Insignia } from '@/components/ui/Primitivos'
 import { SelectorMultiple } from '@/components/ui/SelectorMultiple'
-import { hoyIso } from '@/lib/fechas/zona'
+import { hoyIso, sumarDias } from '@/lib/fechas/zona'
 import { NOMBRE_MOVIMIENTO, cantidad, kardex } from '@/lib/fertirriego/calculos'
 import {
   SIN_FILTROS,
@@ -30,15 +30,13 @@ import { lineaRetiro, rotuloDevolucion, vistaDevolucion } from '@/lib/fertirrieg
 import { idsCorregidos } from '@/lib/fertirriego/corregir'
 import { ordenarPorClase } from '@/lib/fertirriego/productos'
 import type { EstadoCampo, Operacion } from '@/lib/fertirriego/tipos'
-import { colorBanda, familiaDe } from '@/lib/fertirriego/coloresMovimiento'
 import { detalleAplicacion, indiceDeCumplimiento } from '@/lib/inyeccion/detalleBitacora'
 import type { EstadoInyeccion } from '@/lib/inyeccion/estado'
-import { BandaLateral } from '@/components/ui/Banda'
-import { InsigniaMovimiento, LeyendaMovimientos } from './InsigniaMovimiento'
+import { InsigniaMovimiento } from './InsigniaMovimiento'
+import { Segmentos } from '@/components/campo/kit'
 import { EncabezadoDia } from '@/components/campo/EncabezadoDia'
 import { cumplimientoPorAplicacion } from '@/lib/fertirriego/cumplimiento'
 import { CumplimientoAplicacion } from './CumplimientoAplicacion'
-import { PendientesPlan } from './PendientesPlan'
 
 const RELOJ = new Intl.DateTimeFormat('es-HN', { timeZone: 'America/Tegucigalpa', hour: '2-digit', minute: '2-digit' })
 const DIA = new Intl.DateTimeFormat('es-HN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
@@ -77,7 +75,9 @@ export function VistaBitacora({
   onProductos: (ids: string[]) => void
   onAbrir: (documentoTipo: string, documentoId: string) => void
 }) {
-  const [filtros, setFiltros] = useState<Omit<FiltrosBitacora, 'productos'>>(SIN_FILTROS)
+  // Por defecto el último mes de TODOS los productos (la bitácora es general: no se limita a un turno ni a un producto)
+  const [filtros, setFiltros] = useState<Omit<FiltrosBitacora, 'productos'>>({ ...SIN_FILTROS, desde: sumarDias(hoyIso(), -30), hasta: hoyIso() })
+  const [hoja, setHoja] = useState<'libro' | 'resumen'>('libro')
   const [abiertos, setAbiertos] = useState(false)
   const [modoFecha, setModoFecha] = useState<'dia' | 'rango'>('dia')
   const [modoCantidad, setModoCantidad] = useState<'exacta' | 'entre'>('entre')
@@ -159,32 +159,129 @@ export function VistaBitacora({
 
   const poner = (cambios: Partial<Omit<FiltrosBitacora, 'productos'>>) => setFiltros((x) => ({ ...x, ...cambios }))
 
+  // ---- Periodo rápido (chips grandes); las fechas del panel de filtros siguen sirviendo para un rango propio ----
+  const PERIODOS: [string, string, string, string][] = [
+    ['hoy', 'Hoy', hoy, hoy],
+    ['7', '7 días', sumarDias(hoy, -7), hoy],
+    ['30', 'Mes', sumarDias(hoy, -30), hoy],
+    ['todo', 'Todo', '', ''],
+  ]
+  const periodoActivo = PERIODOS.find(([, , d, h]) => d === filtros.desde && h === filtros.hasta)?.[0] ?? 'otro'
+
+  // ---- Detalle completo de cada asiento: tipo, quién, cuánto, de dónde, a dónde, para qué día, dentro o fuera del plan ----
+  const nombreTurno = (id: string | null | undefined) => {
+    const t = id ? estado.turnos.find((x) => x.id === id) : null
+    return t ? `${t.turno}${t.ciclo ? ` · ${t.ciclo}` : ''}` : null
+  }
+  function detalleDe(x: (typeof filas)[number]): { k: string; v: string; tono?: 'rojo' | 'ambar' | 'verde' }[] {
+    const out: { k: string; v: string; tono?: 'rojo' | 'ambar' | 'verde' }[] = []
+    const quien = nombrePersona(estado, x.registrado_por)
+    out.push({ k: 'Quién', v: quien ?? 'Persona sin nombre en este teléfono' })
+    const dev = devDe(x)
+    if (x.tipo === 'RECEPCION') {
+      const r = (estado.recepciones ?? []).find((y) => y.id === x.documento_id)
+      out.push({ k: 'De dónde', v: [r?.chofer, r?.vehiculo, r?.lugar].filter(Boolean).join(' · ') || 'Entrega de proveedor' })
+      out.push({ k: 'A dónde', v: 'Bodega de la estación' })
+      const paraT = x.turnos.map((t) => nombreTurno(t)).filter(Boolean).join(', ')
+      if (paraT) out.push({ k: 'Para', v: paraT })
+      if (r?.documento) out.push({ k: 'Documento', v: r.documento })
+    } else if (x.tipo === 'APLICACION' || x.tipo === 'HISTORICO') {
+      const ap = estado.aplicaciones.find((y) => y.id === x.documento_id)
+      out.push({ k: 'De dónde', v: 'Bodega de la estación' })
+      out.push({ k: 'A dónde', v: nombreTurno(x.turnos[0]) ?? 'Turno' })
+      if (ap) {
+        out.push({ k: 'Aplicado el', v: fechaCorta(String(ap.fecha).slice(0, 10)) })
+        const aplico = [nombrePersona(estado, ap.ejecutor_id), nombrePersona(estado, ap.ejecutor2_id)].filter(Boolean).join(' y ')
+        if (aplico && aplico !== quien) out.push({ k: 'Aplicó', v: aplico })
+        if (ap.extra) out.push({ k: 'Plan', v: 'Fuera del plan (extra)', tono: 'ambar' })
+        else if (ap.fecha_plan) out.push({ k: 'Plan', v: `DDT ${ap.ddt_plan ?? '—'} · ${fechaCorta(String(ap.fecha_plan).slice(0, 10))}` })
+      }
+    } else if (dev) {
+      out.push({ k: 'De dónde', v: 'Bodega de la estación' })
+      out.push({ k: 'A dónde', v: rotuloDevolucion(dev.destino) })
+      out.push({ k: 'Retiró', v: lineaRetiro(dev) })
+    } else if (x.tipo === 'TRASLADO_SALIDA' || x.tipo === 'TRASLADO_ENTRADA' || x.tipo === 'TRASLADO_DEVUELTO') {
+      const t = (estado.traslados ?? []).find((y) => y.id === x.documento_id)
+      if (t) {
+        out.push({ k: 'De dónde', v: t.origen })
+        out.push({ k: 'A dónde', v: t.destino })
+        out.push({ k: 'Motivo', v: t.motivo })
+      }
+    } else if (x.tipo === 'AJUSTE_CONTEO') {
+      out.push({ k: 'Por qué', v: 'Conteo físico de la bodega' })
+    } else if (x.tipo === 'DIFERENCIA_RELEVO') {
+      out.push({ k: 'Por qué', v: 'Diferencia al recibir la estación' })
+    } else if (x.tipo === 'SALDO_INICIAL') {
+      out.push({ k: 'Por qué', v: 'Saldo con el que arrancó el sistema' })
+    } else if (x.tipo === 'ENVASE') {
+      out.push({ k: 'Por qué', v: NOMBRE_MOTIVO_ENVASE[x.motivo ?? ''] ?? 'Envases' })
+    }
+    if (esInyeccion(x)) {
+      const dI = detalleIny(x)
+      if (dI) {
+        out.push({ k: 'De dónde', v: 'Bodega de la estación' })
+        out.push({ k: 'A dónde', v: `${dI.loteRotulo}${dI.area_mz ? ` · ${cantidad(dI.area_mz)} mz` : ''}` })
+        out.push({ k: 'Aplicado el', v: fechaCorta(dI.fecha) })
+        const l = dI.linea
+        if (l) {
+          if (!l.en_plan) out.push({ k: 'Plan', v: 'Fuera del plan', tono: 'ambar' })
+          else if (l.ddt_plan !== null) out.push({ k: 'Plan', v: `DDT ${l.ddt_plan}${l.ddt_real !== null && l.ddt_real !== l.ddt_plan ? ` (real ${l.ddt_real})` : ''}${l.fecha_plan ? ` · ${fechaCorta(l.fecha_plan)}` : ''}` })
+          if (l.objetivos.length > 0) out.push({ k: 'Objetivo', v: l.objetivos.join(', ') })
+        }
+      }
+    }
+    return out
+  }
+
+  // ---- Totales y resumen del periodo (todos los productos, o los filtrados) ----
+  const productosFilas = filas.filter((x) => x.material_id && x.tipo !== 'ENVASE' && x.tipo !== 'HISTORICO')
+  const resumenPorProducto = useMemo(() => {
+    const m = new Map<string, { entro: number; salio: number; final: number; ultima: number; movs: number }>()
+    for (const x of productosFilas) {
+      const id = x.material_id as string
+      const r = m.get(id) ?? { entro: 0, salio: 0, final: 0, ultima: 0, movs: 0 }
+      // Un registro anulado y su «Anulación» se cancelan entre sí: no cuentan, así Entró − Salió = lo que cambió el saldo
+      if (!x.anulado && x.tipo !== 'ANULACION') {
+        r.entro += x.entrada
+        r.salio += x.salida
+      }
+      r.movs += 1
+      const t = Date.parse(x.fecha_hora) || 0
+      if (x.saldo !== null && t >= r.ultima) {
+        r.ultima = t
+        r.final = x.saldo
+      }
+      m.set(id, r)
+    }
+    return [...m.entries()].sort((a, b) => (material(a[0])?.descripcion ?? '').localeCompare(material(b[0])?.descripcion ?? '', 'es'))
+  }, [productosFilas]) // eslint-disable-line react-hooks/exhaustive-deps
+  const unico = productos.length === 1 ? productos[0] : null
+  const saldoAnterior = useMemo(() => {
+    if (!unico || !filtros.desde) return null
+    const previas = todos.filter((x) => x.material_id === unico && x.dia < filtros.desde && x.saldo !== null)
+    return previas.length ? (previas[0].saldo as number) : 0 // `todos` va de lo más reciente a lo más antiguo
+  }, [todos, unico, filtros.desde])
+  const unidadDe = (id: string | null) => (id ? (material(id)?.unidad ?? '') : '')
+  const nMov = filas.length
+  const nEntradas = productosFilas.filter((x) => x.entrada > 0 && !x.anulado && x.tipo !== 'ANULACION').length
+  const nSalidas = productosFilas.filter((x) => x.salida > 0 && !x.anulado && x.tipo !== 'ANULACION').length
+
   return (
-    <div className="flex flex-col gap-3">
-      <PendientesPlan estado={estado} cola={cola} estacionId={estacionId} hoy={hoy} />
+    <div className="flex flex-col gap-3" data-libro-bitacora>
       {hayIny && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Origen del movimiento" data-origen-bitacora>
-          {(
-            [
-              ['todo', 'Todo'],
-              ['fert', 'Fertirriego'],
-              ['iny', 'Inyección'],
-            ] as const
-          ).map(([v, t]) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={origen === v}
-              onClick={() => setOrigen(v)}
-              data-origen={v}
-              className={`min-h-11 rounded-full px-4 text-sm font-semibold ring-1 ring-inset ${origen === v ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200'}`}
-            >
-              {t} <span className="text-xs font-normal opacity-80">({cuentaDe(v)})</span>
-            </button>
-          ))}
+        <div data-origen-bitacora>
+          <Segmentos etiqueta="Origen del movimiento" valor={origen} onCambiar={setOrigen} opciones={[['todo', `Todo (${cuentaDe('todo')})`], ['fert', `Fertirriego (${cuentaDe('fert')})`], ['iny', `Inyección (${cuentaDe('iny')})`]]} />
         </div>
       )}
-      <LeyendaMovimientos familias={filas.map((x) => familiaDe(x.tipo))} />
+
+      <div data-hojas>
+        <Segmentos etiqueta="Hoja de la bitácora" valor={hoja} onCambiar={setHoja} opciones={[['libro', '📖 Libro (todo)'], ['resumen', '▦ Resumen']]} />
+      </div>
+
+      <div data-periodos>
+        <Segmentos etiqueta="Periodo" valor={periodoActivo} onCambiar={(k) => { const p = PERIODOS.find((x) => x[0] === k); if (p) poner({ desde: p[2], hasta: p[3] }) }} opciones={PERIODOS.map(([k, n]) => [k, n] as [string, string])} data="periodo" />
+      </div>
+
       {/* ---- Barra de filtros (se abre y cierra) ---- */}
       <div className="rounded-xl bg-white ring-1 ring-inset ring-slate-200">
         <div className="flex items-center gap-2 px-2 py-1">
@@ -312,207 +409,186 @@ export function VistaBitacora({
         )}
       </div>
 
+      <p className="rounded-xl bg-white px-3.5 py-2 text-base font-semibold text-slate-900 ring-1 ring-inset ring-slate-300" data-alcance-bitacora>
+        {productos.length === 0 ? '📚 Todos los productos' : `📚 ${productos.length} producto${productos.length === 1 ? '' : 's'}: ${productos.map((id) => material(id)?.descripcion ?? '—').join(', ')}`}
+        {filtros.turnos.length > 0 ? ` · ${filtros.turnos.length} turno${filtros.turnos.length === 1 ? '' : 's'}` : ' · todos los turnos'}
+      </p>
+
       {filas.length === 0 && (
-        <p className="py-8 text-center text-sm text-slate-400">{todos.length === 0 ? 'Sin movimientos todavía.' : 'Ningún movimiento con estos filtros.'}</p>
+        <p className="rounded-xl bg-white px-4 py-6 text-center text-lg text-slate-700 ring-1 ring-inset ring-slate-300">{todos.length === 0 ? 'Sin movimientos todavía.' : 'Ningún movimiento con estos filtros.'}</p>
       )}
-      {hayBloques && (
-        <div className="flex justify-end gap-3 text-xs font-medium text-brand-700">
-          <button type="button" onClick={() => setCerrados(new Set())} data-expandir-todo className="min-h-11 px-1 underline">
-            Expandir bloques
-          </button>
-          <button type="button" onClick={() => setCerrados(new Set(clavesBloques))} data-contraer-todo className="min-h-11 px-1 underline">
-            Contraer bloques
-          </button>
-        </div>
-      )}
-      {[...porDia.entries()].map(([dia, delDia]) => (
-        <div key={dia} data-dia={dia} data-destino={dia}>
-          <EncabezadoDia>{DIA.format(new Date(`${dia}T12:00:00Z`))}</EncabezadoDia>
-          <div className="divide-y divide-slate-100 overflow-hidden rounded-xl bg-white ring-1 ring-inset ring-slate-200">
-            {bloquesDe(delDia).map((b) => {
-              if (b.filas.length === 1) {
-                const unico = b.filas[0]
-                const tira = tiraCumplimiento(unico)
-                return tira ? (
-                  <div key={unico.clave}>
-                    {filaMovimiento(unico)}
-                    {tira}
-                  </div>
-                ) : (
-                  filaMovimiento(unico)
-                )
-              }
-              const clave = `${dia}|${b.clave}`
-              const abierto = !cerrados.has(clave)
-              const primero = b.filas[0]
-              const esEnvase = primero.tipo === 'ENVASE'
-              const titulo = esEnvase
-                ? (NOMBRE_MOTIVO_ENVASE[primero.motivo ?? ''] ?? 'Envases')
-                : primero.tipo === 'HISTORICO'
-                  ? 'Aplicación histórica'
-                  : devDe(primero)
-                    ? rotuloDevolucion(devDe(primero)!.destino)
-                    : NOMBRE_MOVIMIENTO[primero.tipo as keyof typeof NOMBRE_MOVIMIENTO]
-              const devB = devDe(primero)
-              const dIny = esInyeccion(primero) ? detalleIny(primero) : null
-              const turnos = primero.turnos.map(turno).filter(Boolean).join(', ')
-              const quien = nombrePersona(estado, primero.registrado_por)
-              return (
-                <div key={clave} className="relative" data-bloque={primero.tipo} data-bloque-cuenta={b.filas.length}>
-                  <BandaLateral absoluta color={colorBanda(familiaDe(primero.tipo))} />
-                  <button
-                    type="button"
-                    onClick={() => alternarBloque(clave)}
-                    aria-expanded={abierto}
-                    data-bloque-cabecera
-                    className="grid min-h-14 w-full grid-cols-[3rem_1fr] items-center gap-2 py-2 pl-4 pr-3 text-left"
-                  >
-                    <span className="text-xs tabular-nums text-slate-500">{RELOJ.format(new Date(primero.fecha_hora))}</span>
-                    <span className="min-w-0">
-                      <span className="block break-words text-sm font-semibold text-slate-800">
-                        <InsigniaMovimiento tipo={primero.tipo} texto={titulo} />
-                        {turnos ? ` · ${turnos}` : ''}
-                      </span>
-                      {dIny && (
-                        <span className="mt-0.5 block break-words text-[13px] font-medium text-slate-900" data-lote-iny>
-                          {dIny.loteRotulo}
-                          <span className="font-normal text-slate-600">
-                            {dIny.area_mz ? ` · ${cantidad(dIny.area_mz)} mz` : ''} · aplicado {fechaCorta(dIny.fecha)}
-                          </span>
-                        </span>
-                      )}
-                      <span className="block break-words text-xs text-slate-500">{quien ?? 'Persona sin nombre en este teléfono'}</span>
-                      {devB && (
-                        <span className="block break-words text-xs text-slate-500" data-retiro-devolucion>
-                          {lineaRetiro(devB)}
-                        </span>
-                      )}
-                      <span className="block break-words text-xs font-semibold text-slate-500">
-                        <span aria-hidden="true">{abierto ? '▾' : '▸'}</span> {b.filas.length} {esEnvase ? 'envases' : 'productos'} · hecho junto
-                      </span>
-                    </span>
-                  </button>
-                  {tiraCumplimiento(primero)}
-                  {abierto && <div className="ml-6 divide-y divide-slate-100 border-l border-slate-200">{b.filas.map((x) => filaMovimiento(x, true))}</div>}
-                </div>
-              )
-            })}
+
+      {hoja === 'resumen' && filas.length > 0 && (
+        <article className="overflow-hidden rounded-md border-2 border-slate-500 bg-white shadow-sm" data-resumen-libro>
+          <header className="bg-brand-700 px-3.5 py-2.5 text-white">
+            <p className="text-xs font-bold uppercase tracking-widest text-white/80">Resumen del periodo</p>
+            <h3 className="text-xl font-extrabold">{productos.length ? 'Productos elegidos' : 'Todos los productos'}</h3>
+          </header>
+          <div className="grid grid-cols-[1fr_4rem_4rem_4.2rem] gap-x-1 border-b-2 border-slate-400 px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wide text-slate-700">
+            <span>Producto</span>
+            <span className="text-right text-emerald-800">Entró</span>
+            <span className="text-right text-red-800">Salió</span>
+            <span className="text-right">Saldo</span>
           </div>
-        </div>
-      ))}
+          {resumenPorProducto.map(([id, r]) => (
+            <button key={id} type="button" onClick={() => { onProductos([id]); setHoja('libro') }} className="grid w-full grid-cols-[1fr_4rem_4rem_4.2rem] items-baseline gap-x-1 border-b border-dotted border-slate-400 px-3.5 py-2 text-left" data-resumen-producto={material(id)?.codigo}>
+              <span className="min-w-0 break-words text-base font-bold leading-tight text-slate-900">
+                {material(id)?.descripcion ?? '—'} <span className="text-xs font-semibold text-slate-600">{unidadDe(id)}</span>
+                <span className="block text-xs font-medium text-slate-600">{r.movs} movimiento{r.movs === 1 ? '' : 's'}</span>
+              </span>
+              <span className="text-right text-base font-extrabold tabular-nums text-emerald-800">{r.entro > 0 ? `+${cantidad(r.entro)}` : ''}</span>
+              <span className="text-right text-base font-extrabold tabular-nums text-red-800">{r.salio > 0 ? `−${cantidad(r.salio)}` : ''}</span>
+              <span className={`text-right text-base font-extrabold tabular-nums ${r.final < 0 ? 'text-red-700' : 'text-slate-900'}`}>{cantidad(r.final)}</span>
+            </button>
+          ))}
+          <p className="border-t-4 border-double border-slate-700 bg-slate-100 px-3.5 py-2 text-sm font-semibold text-slate-700">Toca un producto para abrir su libro.</p>
+        </article>
+      )}
+
+      {hoja === 'libro' && filas.length > 0 && (
+        <article className="overflow-hidden rounded-md border-2 border-slate-500 bg-white shadow-sm" data-libro>
+          <header className="bg-brand-700 px-3.5 py-2.5 text-white">
+            <p className="text-xs font-bold uppercase tracking-widest text-white/80">Libro de bodega</p>
+            <h3 className="text-xl font-extrabold leading-tight">{unico ? (material(unico)?.descripcion ?? 'Producto') : 'Todos los movimientos'}{unico ? <span className="text-base font-bold text-white/80"> ({unidadDe(unico)})</span> : null}</h3>
+          </header>
+          {saldoAnterior !== null && (
+            <div className="flex items-baseline justify-between gap-2 border-b-2 border-slate-400 bg-slate-100 px-3.5 py-2">
+              <span className="text-base font-bold uppercase tracking-wide text-slate-800">Saldo anterior</span>
+              <span className="text-xl font-extrabold tabular-nums text-slate-900">{cantidad(saldoAnterior)}</span>
+            </div>
+          )}
+          {hayBloques && (
+            <div className="flex justify-end gap-3 border-b border-slate-300 px-3.5 text-sm font-bold text-brand-800">
+              <button type="button" onClick={() => setCerrados(new Set())} data-expandir-todo className="min-h-11 px-1 underline">Expandir bloques</button>
+              <button type="button" onClick={() => setCerrados(new Set(clavesBloques))} data-contraer-todo className="min-h-11 px-1 underline">Contraer bloques</button>
+            </div>
+          )}
+          {[...porDia.entries()].map(([dia, delDia]) => (
+            <section key={dia} data-dia={dia} data-destino={dia}>
+              <EncabezadoDia>{DIA.format(new Date(`${dia}T12:00:00Z`))}</EncabezadoDia>
+              {bloquesDe(delDia).map((b) => {
+                const primero = b.filas[0]
+                const clave = `${dia}|${b.clave}`
+                const abierto = !cerrados.has(clave)
+                const esEnvase = primero.tipo === 'ENVASE'
+                const titulo = esEnvase
+                  ? (NOMBRE_MOTIVO_ENVASE[primero.motivo ?? ''] ?? 'Envases')
+                  : primero.tipo === 'HISTORICO'
+                    ? 'Aplicación histórica'
+                    : devDe(primero)
+                      ? rotuloDevolucion(devDe(primero)!.destino)
+                      : NOMBRE_MOVIMIENTO[primero.tipo as keyof typeof NOMBRE_MOVIMIENTO]
+                const detalle = detalleDe(primero)
+                const turnos = primero.turnos.map(turno).filter(Boolean).join(', ')
+                return (
+                  <div key={clave} className="border-b-2 border-slate-400" data-bloque={primero.tipo} data-bloque-cuenta={b.filas.length}>
+                    <button
+                      type="button"
+                      disabled={primero.pendiente && primero.tipo !== 'DEVOLUCION_BODEGA'}
+                      onClick={() => onAbrir(primero.documento_tipo, primero.documento_id)}
+                      data-bloque-cabecera
+                      data-movimiento={primero.tipo}
+                      data-destino={`${primero.documento_id} ${primero.clave}`}
+                      data-quien={nombrePersona(estado, primero.registrado_por) ?? ''}
+                      className={`block w-full px-3.5 pb-1.5 pt-2.5 text-left ${primero.anulado ? 'opacity-60' : ''}`}
+                    >
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold tabular-nums text-slate-700">{RELOJ.format(new Date(primero.fecha_hora))}</span>
+                        <span className={primero.anulado ? 'line-through' : ''}><InsigniaMovimiento tipo={primero.tipo} texto={titulo} /></span>
+                        {primero.anulado && <Insignia tono="gris">Anulado</Insignia>}
+                        {primero.tipo === 'HISTORICO' && <Insignia tono="azul">Histórico</Insignia>}
+                        {corregidos.has(primero.documento_id) && <Insignia tono="violeta">Corregido</Insignia>}
+                        {primero.pendiente && <Insignia tono="ambar">por enviar</Insignia>}
+                        <span className="ml-auto text-sm font-bold text-brand-800" aria-hidden="true">Detalle ›</span>
+                      </span>
+                      <dl className="mt-1.5 grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-0.5" data-detalle-asiento>
+                        {detalle.map((d) => (
+                          <div key={d.k} className="contents">
+                            <dt className="text-sm font-bold text-slate-600">{d.k}</dt>
+                            <dd className={`min-w-0 break-words text-base font-semibold ${d.tono === 'ambar' ? 'text-amber-800' : d.tono === 'rojo' ? 'text-red-700' : 'text-slate-900'}`} data-quien-movimiento={d.k === 'Quién' ? '' : undefined}>{d.v}</dd>
+                          </div>
+                        ))}
+                        {turnos && !detalle.some((d) => d.k === 'Para' || d.k === 'A dónde') ? (
+                          <div className="contents"><dt className="text-sm font-bold text-slate-600">Turno</dt><dd className="text-base font-semibold text-slate-900">{turnos}</dd></div>
+                        ) : null}
+                      </dl>
+                    </button>
+                    {tiraCumplimiento(primero)}
+                    <div className="mx-3.5 mb-2.5 overflow-hidden rounded-lg ring-1 ring-inset ring-slate-300">
+                      <div className="grid grid-cols-[1fr_4rem_4rem_4.2rem] gap-x-1 bg-slate-100 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide text-slate-700">
+                        <span>{esEnvase ? 'Envase' : 'Producto'}{b.filas.length > 1 ? ` (${b.filas.length})` : ''}</span>
+                        <span className="text-right text-emerald-800">Entró</span>
+                        <span className="text-right text-red-800">Salió</span>
+                        <span className="text-right">Saldo</span>
+                      </div>
+                      {(abierto ? b.filas : b.filas.slice(0, 1)).map((x) => {
+                        const esHist = x.tipo === 'HISTORICO'
+                        const nombre = esEnvase ? envase(x.envase_id) : (material(x.material_id)?.descripcion ?? '—')
+                        const unidad = esEnvase ? '' : unidadDe(x.material_id)
+                        const dosis = esInyeccion(x) ? (detalleIny(x)?.linea?.dosis_mz ?? null) : null
+                        return (
+                          <button
+                            key={x.clave}
+                            type="button"
+                            disabled={x.pendiente && x.tipo !== 'DEVOLUCION_BODEGA'}
+                            onClick={() => onAbrir(x.documento_tipo, x.documento_id)}
+                            data-movimiento={x.tipo}
+                            data-linea-asiento
+                            className={`grid min-h-11 w-full grid-cols-[1fr_4rem_4rem_4.2rem] items-baseline gap-x-1 border-t border-dotted border-slate-400 px-2.5 py-1.5 text-left ${x.anulado ? 'opacity-60' : ''}`}
+                          >
+                            <span className={`min-w-0 break-words text-base font-bold leading-tight text-slate-900 ${x.anulado ? 'line-through' : ''}`}>
+                              {nombre} <span className="text-xs font-semibold text-slate-600">{unidad}</span>
+                              {dosis !== null ? <span className="block text-xs font-semibold text-slate-700">{cantidad(dosis)} {unidad}/mz</span> : null}
+                            </span>
+                            {esHist ? (
+                              <span className="col-span-3 text-right text-sm font-bold text-slate-600">{cantidad(x.cantidad ?? 0)} · sin mover inventario</span>
+                            ) : (
+                              <>
+                                <span className="text-right text-base font-extrabold tabular-nums text-emerald-800">{x.entrada ? `+${cantidad(x.entrada)}` : ''}</span>
+                                <span className="text-right text-base font-extrabold tabular-nums text-red-800">{x.salida ? `−${cantidad(x.salida)}` : ''}</span>
+                                <span className={`text-right text-base font-extrabold tabular-nums ${x.saldo !== null && x.saldo < 0 ? 'text-red-700' : 'text-slate-900'}`}>{x.saldo !== null ? cantidad(x.saldo) : ''}</span>
+                              </>
+                            )}
+                          </button>
+                        )
+                      })}
+                      {b.filas.length > 1 && (
+                        <button type="button" onClick={() => alternarBloque(clave)} aria-expanded={abierto} data-bloque-alternar className="min-h-11 w-full border-t border-dotted border-slate-400 bg-slate-50 text-sm font-bold text-brand-800">
+                          {abierto ? '▴ Ver menos' : `▾ Ver los ${b.filas.length} productos`}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </section>
+          ))}
+          <footer className="border-t-4 border-double border-slate-700 bg-slate-100 px-3.5 py-2.5" data-totales-libro>
+            <p className="text-xs font-extrabold uppercase tracking-widest text-slate-700">Totales del periodo</p>
+            {unico ? (
+              (() => {
+                const r = resumenPorProducto.find(([id]) => id === unico)?.[1]
+                return (
+                  <div className="mt-1 grid grid-cols-3 gap-2 text-center">
+                    <div><p className="text-xs font-bold uppercase text-slate-600">Entró</p><p className="text-xl font-extrabold tabular-nums text-emerald-800">+{cantidad(r?.entro ?? 0)}</p></div>
+                    <div><p className="text-xs font-bold uppercase text-slate-600">Salió</p><p className="text-xl font-extrabold tabular-nums text-red-800">−{cantidad(r?.salio ?? 0)}</p></div>
+                    <div className="rounded-lg bg-white py-0.5 ring-2 ring-slate-700"><p className="text-xs font-bold uppercase text-slate-600">Saldo final</p><p className="text-xl font-extrabold tabular-nums text-slate-900">{cantidad(r?.final ?? saldoAnterior ?? 0)}</p></div>
+                  </div>
+                )
+              })()
+            ) : (
+              <div className="mt-1 grid grid-cols-3 gap-2 text-center">
+                <div><p className="text-xs font-bold uppercase text-slate-600">Movimientos</p><p className="text-xl font-extrabold tabular-nums text-slate-900">{nMov}</p></div>
+                <div><p className="text-xs font-bold uppercase text-slate-600">Entradas</p><p className="text-xl font-extrabold tabular-nums text-emerald-800">{nEntradas}</p></div>
+                <div><p className="text-xs font-bold uppercase text-slate-600">Salidas</p><p className="text-xl font-extrabold tabular-nums text-red-800">{nSalidas}</p></div>
+              </div>
+            )}
+            {!unico && <p className="mt-1 text-center text-sm text-slate-700">Elige un producto en «Filtros» (o en «Resumen») para ver su saldo anterior y final.</p>}
+          </footer>
+        </article>
+      )}
     </div>
   )
-
-  /** Un movimiento de la lista: al tocarlo se abre su detalle. */
-  function filaMovimiento(x: (typeof filas)[number], enBloque = false) {
-    const esEnvase = x.tipo === 'ENVASE'
-    const esHistorico = x.tipo === 'HISTORICO'
-    const titulo = esEnvase
-      ? (NOMBRE_MOTIVO_ENVASE[x.motivo ?? ''] ?? 'Envases')
-      : esHistorico
-        ? 'Aplicación histórica'
-        : devDe(x)
-          ? rotuloDevolucion(devDe(x)!.destino)
-          : NOMBRE_MOVIMIENTO[x.tipo as keyof typeof NOMBRE_MOVIMIENTO]
-    const dev = devDe(x)
-    const turnos = x.turnos.map(turno).filter(Boolean).join(', ')
-    const quien = nombrePersona(estado, x.registrado_por)
-    const articulo = esEnvase ? envase(x.envase_id) : material(x.material_id)?.descripcion
-    const dIny = esInyeccion(x) ? detalleIny(x) : null
-    const lIny = dIny?.linea ?? null
-    const dosisIny = lIny?.dosis_mz ?? null
-    const unidadIny = material(x.material_id)?.unidad ?? ''
-    return (
-      <button
-        key={x.clave}
-        type="button"
-        disabled={x.pendiente && x.tipo !== 'DEVOLUCION_BODEGA'}
-        onClick={() => onAbrir(x.documento_tipo, x.documento_id)}
-        data-movimiento={x.tipo}
-        data-destino={`${x.documento_id} ${x.clave}`}
-        data-historico={esHistorico ? '' : undefined}
-        data-quien={quien ?? ''}
-        className={`relative grid min-h-14 w-full ${enBloque ? 'grid-cols-[1fr_auto]' : 'grid-cols-[3rem_1fr_auto]'} items-center gap-2 py-2 pl-4 pr-3 text-left ${x.anulado ? 'opacity-50' : ''}`}
-      >
-        {!enBloque && <BandaLateral absoluta color={colorBanda(familiaDe(x.tipo))} />}
-        {!enBloque && <span className="text-xs tabular-nums text-slate-500">{RELOJ.format(new Date(x.fecha_hora))}</span>}
-        <span className="min-w-0">
-          {enBloque ? (
-            <span className={`block break-words text-[15px] font-medium text-slate-900 ${x.anulado ? 'line-through' : ''}`}>
-              {articulo}
-              {dosisIny !== null ? <span className="ml-2 font-semibold">{cantidad(dosisIny)} {unidadIny}/mz</span> : null}
-            </span>
-          ) : (
-            <>
-              <span className={`block break-words text-sm font-semibold text-slate-800 ${x.anulado ? 'line-through' : ''}`}>
-                <InsigniaMovimiento tipo={x.tipo} texto={titulo} />
-                {turnos ? ` · ${turnos}` : ''}
-              </span>
-              {dIny && (
-                <span className="mt-0.5 block break-words text-[13px] font-medium text-slate-900" data-lote-iny>
-                  {dIny.loteRotulo}
-                </span>
-              )}
-              {(productos.length !== 1 || esEnvase) && (
-                <span className={`block break-words ${lIny ? 'text-[15px] font-medium text-slate-900' : 'text-xs text-slate-500'}`}>
-                  {articulo}
-                  {dosisIny !== null ? <span className="ml-2 font-semibold">{cantidad(dosisIny)} {unidadIny}/mz</span> : null}
-                </span>
-              )}
-              <span className="block break-words text-xs text-slate-400" data-quien-movimiento>
-                {quien ?? 'Persona sin nombre en este teléfono'}
-              </span>
-              {dev && (
-                <span className="block break-words text-xs text-slate-500" data-retiro-devolucion>
-                  {lineaRetiro(dev)}
-                </span>
-              )}
-            </>
-          )}
-          {lIny && dIny && (
-            <span className="block break-words text-xs text-slate-600" data-detalle-iny>
-              <span className="block">
-                {lIny.ddt_plan !== null ? `DDT ${lIny.ddt_real ?? lIny.ddt_plan}${lIny.ddt_real !== null && lIny.ddt_real !== lIny.ddt_plan ? ` (plan ${lIny.ddt_plan})` : ''} · ` : ''}
-                aplicado {fechaCorta(dIny.fecha)}
-                {lIny.fecha_plan && lIny.fecha_plan !== dIny.fecha ? ` (plan ${fechaCorta(lIny.fecha_plan)})` : ''}
-                {!lIny.en_plan ? ' · sin plan' : ''}
-              </span>
-              <span className="block">
-                {dIny.area_mz ? `${cantidad(dIny.area_mz)} mz` : ''}
-                {lIny.objetivos.length > 0 ? ` · objetivo: ${lIny.objetivos.join(', ')}` : ''}
-              </span>
-            </span>
-          )}
-          {esHistorico && (
-            <span className="mr-1 inline-block" data-insignia-historico>
-              <Insignia tono="azul">Histórico</Insignia>
-            </span>
-          )}
-          {corregidos.has(x.documento_id) && (
-            <span className="mr-1 inline-block" data-insignia-corregido>
-              <Insignia tono="violeta">Corregido</Insignia>
-            </span>
-          )}
-          {x.pendiente && <Insignia tono="ambar">por enviar</Insignia>}
-        </span>
-        <span className="text-right tabular-nums">
-          {esHistorico ? (
-            <>
-              <span className="block text-sm font-semibold text-slate-500">{cantidad(x.cantidad ?? 0)}</span>
-              <span className="block text-xs text-slate-400">sin mover inventario</span>
-            </>
-          ) : (
-            <>
-              <span className={`block text-sm font-semibold ${x.entrada ? 'text-brand-700' : 'text-red-700'}`}>
-                {x.entrada ? `+${cantidad(x.entrada)}` : `−${cantidad(x.salida)}`}
-              </span>
-              {x.saldo !== null && <span className="block text-xs text-slate-500">saldo {cantidad(x.saldo)}</span>}
-            </>
-          )}
-        </span>
-      </button>
-    )
-  }
 }
 
 /** Dos opciones pequeñas, una marcada (Un día / Rango; Exacta / Entre). */

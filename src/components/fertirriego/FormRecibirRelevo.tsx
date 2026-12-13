@@ -1,24 +1,25 @@
 'use client'
 
 /**
- * Recibir la estación. Quien recibe escribe el código que le muestra quien entrega; SU teléfono lo verifica sin
- * internet con la llave del compañero (un código equivocado no pasa; 5 intentos fallidos bloquean 5 minutos). La
- * base lo vuelve a verificar al llegar. Luego: «Recibo conforme» o anotar lo que no cuadra por producto.
+ * Recibir la estación en 3 pasos: (1) el código ÚNICO de 6 dígitos (vale 24 h) que le pasó quien entrega; SU teléfono
+ * lo verifica sin internet con la llave del compañero (5 intentos fallidos bloquean 5 minutos; la base lo vuelve a
+ * verificar); (2) la bodega producto por producto, con la cantidad GRANDE y «Cuadra» / «No cuadra»; (3) el recibo.
  *
  * Con señal, si quien entrega ya registró la entrega, también se puede recibir sin código iniciando sesión en el
  * teléfono de quien entrega (método «sesión»).
  */
 
 import { useEffect, useState } from 'react'
-import { Alerta, AreaTexto, Campo, Insignia } from '@/components/ui/Primitivos'
+import { Alerta, AreaTexto, Campo } from '@/components/ui/Primitivos'
 import { ahoraIso } from '@/lib/fechas/zona'
 import { cantidad } from '@/lib/fertirriego/calculos'
-import { verificarCodigo, verificarCodigoLargo, type LlavePersona } from '@/lib/fertirriego/codigo'
+import { verificarCodigoEntrega, type LlavePersona } from '@/lib/fertirriego/codigo'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
 import type { EstadoCampo, Estacion, Operacion, Persona, Relevo } from '@/lib/fertirriego/tipos'
 import { ESTADOS_NOVEDAD } from './FormEntregarRelevo'
 import { BotonCalculadora } from './Calculadora'
 import { MarcoRegistro } from './MarcoRegistro'
+import { Ticket } from '@/components/campo/kit'
 
 const MAX_INTENTOS = 5
 const BLOQUEO_MS = 5 * 60_000
@@ -51,9 +52,9 @@ export function FormRecibirRelevo({
   onCerrar: () => void
   onGuardado: (m: string) => void
 }) {
-  const [metodo, setMetodo] = useState<'CODIGO' | 'CODIGO_LARGO' | 'SESION'>('CODIGO')
-  const largo = metodo === 'CODIGO_LARGO'
-  const digitos = largo ? 8 : 6
+  const [sinCodigo, setSinCodigo] = useState(false)
+  const metodo: 'CODIGO_LARGO' | 'SESION' = sinCodigo ? 'SESION' : 'CODIGO_LARGO'
+  const digitos = 6
   const [codigo, setCodigo] = useState('')
   const [quien, setQuien] = useState<LlavePersona | null>(null)
   const [momento, setMomento] = useState<string | null>(null)
@@ -61,6 +62,7 @@ export function FormRecibirRelevo({
   const [bloqueo, setBloqueo] = useState<{ intentos: number; hasta: number }>({ intentos: 0, hasta: 0 })
   const [diferencias, setDiferencias] = useState<Record<string, string>>({})
   const [nota, setNota] = useState('')
+  const [pasoN, setPasoN] = useState(1)
 
   useEffect(() => {
     void leerBloqueo().then((b) => b && setBloqueo(b))
@@ -74,7 +76,7 @@ export function FormRecibirRelevo({
   }, [])
   const bloqueado = bloqueo.hasta > ahora
   const material = (id: string) => estado.materiales.find((m) => m.id === id)
-  const productos = [...saldos.entries()].filter(([, v]) => v !== 0)
+  const productos = [...saldos.entries()].filter(([, v]) => v !== 0).sort((a, b) => (material(a[0])?.descripcion ?? '').localeCompare(material(b[0])?.descripcion ?? ''))
   const companeros = llaves.filter((l) => l.perfil_id !== yo.id)
 
   async function probar(valor: string) {
@@ -83,7 +85,7 @@ export function FormRecibirRelevo({
     setAviso(null)
     if (valor.length < digitos) return
     if (bloqueado) return setAviso('Demasiados intentos. Espera unos minutos.')
-    const persona = largo ? await verificarCodigoLargo(valor, llaves, yo.id) : await verificarCodigo(valor, llaves, yo.id)
+    const persona = await verificarCodigoEntrega(valor, llaves, yo.id)
     if (persona) {
       setQuien(persona)
       setMomento(ahoraIso())
@@ -99,11 +101,20 @@ export function FormRecibirRelevo({
     setAviso(
       intentos >= MAX_INTENTOS
         ? 'Código equivocado 5 veces: bloqueado 5 minutos.'
-        : largo
-          ? `El código no corresponde a nadie de la estación o ya pasaron más de 12 horas. Intento ${intentos} de ${MAX_INTENTOS}.`
-          : `El código no corresponde a nadie de la estación (o ya cambió). Intento ${intentos} de ${MAX_INTENTOS}.`
+        : `El código no corresponde a nadie de la estación o ya pasaron más de 24 horas. Intento ${intentos} de ${MAX_INTENTOS}.`
     )
   }
+
+  const quienEntrega = sinCodigo ? pendiente?.entrega : quien?.nombre
+  const hayDiferencia = (id: string) => id in diferencias
+  const faltaNumero = productos.find(([id]) => hayDiferencia(id) && !diferencias[id].trim())
+  const seguir: Record<1 | 2 | 3, { ok: boolean; motivo: string }> = {
+    1: { ok: Boolean(quienEntrega), motivo: sinCodigo ? 'No hay una entrega registrada' : 'Escribe el código de 6 dígitos' },
+    2: { ok: !faltaNumero, motivo: `Escribe cuánto hay de ${faltaNumero ? (material(faltaNumero[0])?.descripcion ?? 'un producto') : ''}` },
+    3: { ok: true, motivo: '' },
+  }
+  const PREGUNTA = { 1: '¿Quién te entrega?', 2: '¿Cuadra la bodega?', 3: 'Revisa y recibe' } as const
+  const difs = productos.filter(([id]) => hayDiferencia(id) && diferencias[id].trim())
 
   return (
     <MarcoRegistro
@@ -116,15 +127,25 @@ export function FormRecibirRelevo({
       onCerrar={onCerrar}
       onGuardado={onGuardado}
       textoGuardar="Recibir la estación"
+      asistente={{
+        actual: pasoN,
+        total: 3,
+        pregunta: PREGUNTA[pasoN as 1 | 2 | 3],
+        nota: pasoN === 2 ? 'Mira cada producto. Si la cantidad no es la que hay, toca «No cuadra».' : undefined,
+        puedeSeguir: seguir[pasoN as 1 | 2 | 3].ok,
+        motivo: seguir[pasoN as 1 | 2 | 3].motivo,
+        onAtras: () => setPasoN((n) => Math.max(1, n - 1)),
+        onSiguiente: () => setPasoN((n) => Math.min(3, n + 1)),
+      }}
       construir={({ ubicacion }) => {
         const entrega = metodo === 'SESION' ? pendiente?.entrega_id : quien?.perfil_id
-        if (!entrega) return metodo === 'SESION' ? 'No hay una entrega registrada para recibir sin código.' : 'Escribe el código que te muestra quien entrega.'
-        const difs: { material_id: string; cantidad_real: number }[] = []
+        if (!entrega) return metodo === 'SESION' ? 'No hay una entrega registrada para recibir sin código.' : 'Escribe el código que te pasó quien entrega.'
+        const lista: { material_id: string; cantidad_real: number }[] = []
         for (const [id, v] of Object.entries(diferencias)) {
           if (!v.trim()) continue
           const n = Number(v.replace(',', '.'))
           if (!Number.isFinite(n) || n < 0) return `La cantidad real de ${material(id)?.descripcion ?? 'un producto'} no es válida.`
-          difs.push({ material_id: id, cantidad_real: Math.round(n * 10000) / 10000 })
+          lista.push({ material_id: id, cantidad_real: Math.round(n * 10000) / 10000 })
         }
         return [
           crearOperacion(
@@ -135,59 +156,25 @@ export function FormRecibirRelevo({
               metodo,
               codigo: metodo !== 'SESION' ? codigo : null,
               momento_codigo: metodo !== 'SESION' ? momento : null,
-              diferencias: difs,
+              diferencias: lista,
               nota: nota.trim() || null,
             },
-            { ubicacion, resumen: `Recepción de estación · ${estacion.nombre}${difs.length ? ` · ${difs.length} diferencia(s)` : ''}` }
+            { ubicacion, resumen: `Recepción de estación · ${estacion.nombre}${lista.length ? ` · ${lista.length} diferencia(s)` : ''}` }
           ),
         ]
       }}
     >
-      {pendiente && (
-        <div className="rounded-xl bg-slate-50 p-3 text-sm ring-1 ring-inset ring-slate-200" data-novedades-recibidas>
-          <p className="font-semibold text-slate-800">{pendiente.entrega} entregó la estación. Sus novedades:</p>
-          <ul className="mt-1 text-xs text-slate-600">
-            {pendiente.novedades.map((n, i) => (
-              <li key={i}>
-                <strong>{estado.turnos.find((t) => t.id === n.turno_ciclo_id)?.turno ?? 'Estación'}</strong>:{' '}
-                {ESTADOS_NOVEDAD.find((e) => e.valor === n.estado)?.nombre}
-                {n.nota ? ` — ${n.nota}` : ''}
-              </li>
-            ))}
-            {pendiente.nota_entrega && <li>{pendiente.nota_entrega}</li>}
-          </ul>
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-1.5" role="tablist">
-        {(pendiente && enLinea ? (['CODIGO', 'CODIGO_LARGO', 'SESION'] as const) : (['CODIGO', 'CODIGO_LARGO'] as const)).map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="tab"
-            aria-selected={metodo === m}
-            onClick={() => {
-              setMetodo(m)
-              setCodigo('')
-              setQuien(null)
-              setAviso(null)
-            }}
-            data-metodo={m}
-            className={`rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ring-inset ${metodo === m ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200'}`}
-          >
-            {m === 'CODIGO' ? 'Está aquí (código de 6)' : m === 'CODIGO_LARGO' ? 'Me dejó un código (8 dígitos)' : 'Sin código (con sesión en su teléfono)'}
-          </button>
-        ))}
-      </div>
-
-      {metodo !== 'SESION' && (
-        <Campo etiqueta={largo ? 'Código de entrega que te dejó (vale 12 horas)' : 'Código que te muestra quien entrega'} requerido>
-          {companeros.length === 0 ? (
-            <Alerta tono="ambar">
-              Este teléfono todavía no tiene las llaves de tus compañeros. Ábrelo una vez con señal (después funciona sin señal).
+      {pasoN === 1 && (
+        <>
+          {sinCodigo ? (
+            <Alerta tono="azul">
+              Recibes sin código: {pendiente?.entrega ?? 'tu compañero'} ya registró la entrega y se confirma con tu sesión.
             </Alerta>
+          ) : companeros.length === 0 ? (
+            <Alerta tono="ambar">Este teléfono todavía no tiene las llaves de tus compañeros. Ábrelo una vez con señal (después funciona sin señal).</Alerta>
           ) : (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col items-center gap-3 rounded-xl bg-white px-4 py-5 text-center shadow-sm ring-1 ring-inset ring-slate-300">
+              <p className="text-base font-bold text-slate-900">Escribe el código de 6 dígitos que te pasó quien entrega</p>
               <input
                 inputMode="numeric"
                 autoComplete="one-time-code"
@@ -195,69 +182,145 @@ export function FormRecibirRelevo({
                 value={codigo}
                 disabled={bloqueado}
                 onChange={(e) => void probar(e.target.value.replace(/\D/g, '').slice(0, digitos))}
-                placeholder={largo ? '00000000' : '000000'}
+                placeholder="000000"
                 data-codigo-recibir
-                className={`${largo ? 'w-60' : 'w-44'} rounded-xl border border-slate-200 bg-white px-4 py-3 text-center font-mono text-3xl tracking-[0.3em] focus:border-brand-600 focus:outline-none`}
+                className="w-64 rounded-xl border-2 border-slate-400 bg-white px-4 py-3 text-center font-mono text-4xl tracking-[0.3em] focus:border-brand-600 focus:outline-none"
               />
               {quien && (
-                <span data-codigo-ok>
-                  <Insignia tono="verde">Código correcto · te entrega {quien.nombre}</Insignia>
-                </span>
+                <p className="w-full rounded-xl bg-brand-100 px-3 py-3 text-lg font-bold text-slate-900" data-codigo-ok>
+                  ✔ Código correcto · te entrega {quien.nombre}
+                </p>
               )}
-              {aviso && <p className="text-sm text-red-700" data-codigo-error>{aviso}</p>}
+              {aviso && <p className="text-base font-semibold text-red-700" data-codigo-error>{aviso}</p>}
             </div>
           )}
-        </Campo>
+          {pendiente && enLinea && (
+            <button
+              type="button"
+              aria-pressed={sinCodigo}
+              onClick={() => {
+                setSinCodigo((v) => !v)
+                setCodigo('')
+                setQuien(null)
+                setAviso(null)
+              }}
+              data-metodo="SESION"
+              className={`min-h-14 rounded-xl px-4 text-base font-bold ring-2 ring-inset ${sinCodigo ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-brand-800 ring-brand-600/50'}`}
+            >
+              {sinCodigo ? '✓ Recibo sin código' : 'No tengo el código: recibir sin código'}
+            </button>
+          )}
+        </>
       )}
 
-      <Campo etiqueta="¿Lo que hay en bodega cuadra?">
-        {productos.length === 0 ? (
-          <p className="text-sm text-slate-500">La bodega no tiene saldo registrado.</p>
-        ) : (
-          <div className="divide-y divide-slate-100 rounded-xl ring-1 ring-inset ring-slate-200" data-cuadre-relevo>
-            {productos.map(([id, v]) => {
-              const hay = id in diferencias
-              return (
-                <div key={id} className="flex flex-wrap items-center gap-2 px-3 py-2" data-cuadre-material={material(id)?.codigo}>
-                  <span className="min-w-0 flex-1">
-                    <span className="block break-words text-sm font-semibold text-slate-800">{material(id)?.descripcion}</span>
-                    <span className="text-xs text-slate-500">
-                      Sistema: {cantidad(v)} {material(id)?.unidad}
-                    </span>
-                  </span>
-                  {hay ? (
-                    <>
-                      <input
-                        inputMode="decimal"
-                        value={diferencias[id]}
-                        onChange={(e) => setDiferencias({ ...diferencias, [id]: e.target.value.replace(/[^\d.,]/g, '') })}
-                        placeholder="Lo que hay"
-                        autoFocus
-                        className="w-28 rounded-lg border border-red-300 bg-white px-3 py-2 text-right text-base font-semibold tabular-nums"
-                      />
-                      <BotonCalculadora unidad={material(id)?.unidad} onUsar={(valor) => setDiferencias((d) => ({ ...d, [id]: valor }))} />
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setDiferencias({ ...diferencias, [id]: '' })}
-                      data-hay-diferencia
-                      className="text-xs font-semibold text-slate-500 underline"
-                    >
-                      No cuadra
-                    </button>
-                  )}
-                  {!hay && <Insignia tono="verde">Conforme</Insignia>}
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </Campo>
+      {pasoN === 2 && (
+        <>
+          {pendiente && (
+            <div className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-inset ring-slate-300" data-novedades-recibidas>
+              <p className="text-base font-bold text-slate-900">{pendiente.entrega} te deja:</p>
+              <ul className="mt-1 flex flex-col gap-1 text-base text-slate-800">
+                {pendiente.novedades.map((n, i) => (
+                  <li key={i}>
+                    <strong>{estado.turnos.find((t) => t.id === n.turno_ciclo_id)?.turno ?? 'Estación'}</strong>: {ESTADOS_NOVEDAD.find((e) => e.valor === n.estado)?.corto}
+                    {n.nota ? ` — ${n.nota}` : ''}
+                  </li>
+                ))}
+                {pendiente.nota_entrega && <li>{pendiente.nota_entrega}</li>}
+              </ul>
+            </div>
+          )}
+          {productos.length === 0 ? (
+            <p className="rounded-xl bg-white px-3.5 py-3 text-base text-slate-700 ring-1 ring-inset ring-slate-300">La bodega no tiene saldo registrado.</p>
+          ) : (
+            <div className="flex flex-col gap-3" data-cuadre-relevo>
+              {productos.map(([id, v]) => {
+                const hay = hayDiferencia(id)
+                return (
+                  <div key={id} className={`flex flex-col gap-2 rounded-xl bg-white p-3 shadow-sm ring-2 ring-inset ${hay ? 'ring-red-400' : 'ring-slate-300'}`} data-cuadre-material={material(id)?.codigo}>
+                    <p className="flex items-start justify-between gap-3">
+                      <span className="min-w-0">
+                        <span className="block break-words text-lg font-bold leading-snug text-slate-900">{material(id)?.descripcion}</span>
+                        <span className="block text-sm text-slate-600">{material(id)?.codigo}</span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block text-sm font-semibold text-slate-700">El sistema dice</span>
+                        <span className="block text-2xl font-extrabold tabular-nums text-slate-900">
+                          {cantidad(v)} <span className="text-base font-bold text-slate-700">{material(id)?.unidad}</span>
+                        </span>
+                      </span>
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        aria-pressed={!hay}
+                        onClick={() =>
+                          setDiferencias((d) => {
+                            const n = { ...d }
+                            delete n[id]
+                            return n
+                          })
+                        }
+                        className={`min-h-14 rounded-xl text-base font-bold ring-2 ring-inset ${!hay ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-800 ring-slate-300'}`}
+                      >
+                        ✔ Cuadra
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={hay}
+                        onClick={() => setDiferencias({ ...diferencias, [id]: diferencias[id] ?? '' })}
+                        data-hay-diferencia
+                        className={`min-h-14 rounded-xl text-base font-bold ring-2 ring-inset ${hay ? 'bg-red-700 text-white ring-red-700' : 'bg-white text-red-800 ring-red-300'}`}
+                      >
+                        ✖ No cuadra
+                      </button>
+                    </div>
+                    {hay && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-base font-bold text-slate-900">Hay en realidad</span>
+                        <input
+                          inputMode="decimal"
+                          value={diferencias[id]}
+                          onChange={(e) => setDiferencias({ ...diferencias, [id]: e.target.value.replace(/[^\d.,]/g, '') })}
+                          placeholder="0"
+                          autoFocus
+                          className="min-h-12 w-28 rounded-xl border-2 border-red-300 bg-white px-3 text-right text-xl font-bold tabular-nums"
+                        />
+                        <BotonCalculadora unidad={material(id)?.unidad} onUsar={(valor) => setDiferencias((d) => ({ ...d, [id]: valor }))} />
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </>
+      )}
 
-      <Campo etiqueta="Nota (opcional)">
-        <AreaTexto value={nota} onChange={(e) => setNota(e.target.value)} rows={2} />
-      </Campo>
+      {pasoN === 3 && (
+        <>
+          <Ticket
+            titulo="Recibo de estación"
+            subtitulo={estacion.nombre}
+            filas={[
+              { etiqueta: 'Te entrega', valor: quienEntrega ?? '—' },
+              { etiqueta: 'Recibe', valor: yo.nombre },
+              { etiqueta: 'Método', valor: sinCodigo ? 'Sin código (sesión)' : 'Código de 6 dígitos' },
+            ]}
+            encabezadoLineas="Producto · cantidad"
+            lineas={productos.map(([id, v]) => {
+              const real = hayDiferencia(id) && diferencias[id].trim() ? Number(diferencias[id].replace(',', '.')) : null
+              const unidad = material(id)?.unidad ?? ''
+              return real !== null && Number.isFinite(real)
+                ? { nombre: material(id)?.descripcion ?? 'Producto', detalle: `Sistema ${cantidad(v)} · NO cuadra`, cantidad: `${cantidad(real)} ${unidad}`.trim(), resalte: 'rojo' as const }
+                : { nombre: material(id)?.descripcion ?? 'Producto', detalle: 'Cuadra', cantidad: `${cantidad(v)} ${unidad}`.trim() }
+            })}
+            total={{ etiqueta: difs.length ? 'No cuadran' : 'Todo cuadra', valor: difs.length ? String(difs.length) : '✔' }}
+          />
+          <Campo etiqueta="Nota (opcional)">
+            <AreaTexto value={nota} onChange={(e) => setNota(e.target.value)} rows={2} />
+          </Campo>
+        </>
+      )}
     </MarcoRegistro>
   )
 }

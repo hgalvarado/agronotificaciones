@@ -56,6 +56,8 @@ import { RechazarRelevo } from './RechazarRelevo'
 import { ResolverTraslado, type AccionTraslado } from './ResolverTraslado'
 import { FormRecepcion } from './FormRecepcion'
 import { PanelEstacion } from './PanelEstacion'
+import { BarraCustodia } from './BarraCustodia'
+import { olvidarCodigoEntrega } from './PantallaCodigo'
 import { RegistroServiceWorker } from './RegistroServiceWorker'
 import { VistaBitacora } from './VistaBitacora'
 import { useRevisarPendientes } from '@/lib/fertirriego/useRevisarPendientes'
@@ -94,6 +96,29 @@ type Ventana =
 
 /** Enlace profundo de una alerta: sin pestana, un registro o un día llevan a la Bitácora. */
 const pestanaPorDefectoFert = (d: { registro?: string; fecha?: string }) => (d.registro || d.fecha ? 'bitacora' : null)
+
+/** La estación en una línea («Estación: X · Cambiar»); los botones de zona y estación solo salen al pedirlos. */
+function EstacionCompacta({ nombre, children }: { nombre: string; children: React.ReactNode }) {
+  const [abierto, setAbierto] = useState(false)
+  return (
+    <div className="flex flex-col gap-2" data-estacion-compacta>
+      <button
+        type="button"
+        aria-expanded={abierto}
+        onClick={() => setAbierto((v) => !v)}
+        className="flex min-h-12 items-center justify-between gap-2 rounded-xl bg-white px-3.5 text-left ring-2 ring-inset ring-slate-300"
+        data-cambiar-estacion
+      >
+        <span className="min-w-0">
+          <span className="block text-xs font-bold uppercase tracking-wide text-slate-600">Estación</span>
+          <span className="block truncate text-base font-bold text-slate-900">{nombre}</span>
+        </span>
+        <span className="shrink-0 text-sm font-bold text-brand-800">{abierto ? 'Cerrar ▴' : 'Cambiar ▾'}</span>
+      </button>
+      {abierto && children}
+    </div>
+  )
+}
 
 const PESTANAS: { clave: Pestana; nombre: string }[] = [
   { clave: 'estacion', nombre: 'Bodega' },
@@ -198,6 +223,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
 
   /** Cancelar mi entrega: si no se ha enviado, se quita del teléfono; si ya llegó, se avisa a la base. */
   async function cancelarEntrega() {
+    if (estado && estacion) olvidarCodigoEntrega(estado.yo.id, estacion.nombre)
     const local = cola.find((o) => o.estado_local === 'PENDIENTE' && o.tipo === 'relevo_entregar' && o.datos.estacion_id === estacion?.id)
     if (local) await campo.descartar(local.id)
     else if (miEntrega) {
@@ -307,7 +333,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
     <ProveedorModoAcceso valor={modoRegistro}>
     <div className="campo-legible flex flex-col gap-3">
       <RegistroServiceWorker />
-      <EncabezadoModulo titulo="Fertirriego" icono="gota" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
+      <EncabezadoModulo compacto titulo="Fertirriego" icono="gota" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
 
       {/* ---- Regresar + estado de conexión (como WhatsApp) + panel Envíos ---- */}
       <EncabezadoEnvios campo={campo} onCorregir={corregirEnvio} />
@@ -385,7 +411,26 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
       ) : (
         estacion && (
           <>
-            {pestana !== 'general' && <FiltroEstaciones
+            {pestana !== 'general' && estaciones.length > 1 && estaciones.length <= 3 && (
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Estación" data-estaciones-pocas>
+                {estaciones.map((e) => (
+                  <button
+                    key={e.id}
+                    type="button"
+                    aria-pressed={e.id === estacion.id}
+                    data-estacion-boton={e.nombre}
+                    onClick={() => {
+                      setEstacionId(e.id)
+                      setProductosBitacora([])
+                    }}
+                    className={`min-h-12 flex-1 basis-32 rounded-xl px-3 text-base font-bold ring-2 ring-inset ${e.id === estacion.id ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-800 ring-slate-300'}`}
+                  >
+                    {e.id === estacion.id ? '✓ ' : ''}{e.nombre}
+                  </button>
+                ))}
+              </div>
+            )}
+            {pestana !== 'general' && estaciones.length > 3 && <EstacionCompacta nombre={estacion.nombre} ><FiltroEstaciones
               estaciones={estaciones}
               valor={estacion.id}
               onCambiar={(id) => {
@@ -394,13 +439,28 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
               }}
               zona={zona}
               onZona={elegirZona}
-            />}
-            <AvisoModoPruebas estacion={estacion} />
-            <span hidden data-estacion={estacion.nombre} />
-
-            <AvisoDestinoPerdido alerta={alerta} />
-            {visibles.length === 0 && <Alerta tono="ambar">Tu rol no tiene pestañas en Fertirriego. Pídelo a tu supervisor.</Alerta>}
-            <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
+            /></EstacionCompacta>}
+            {pestana !== 'general' && (
+              <BarraCustodia
+                estacion={estacion}
+                yo={estado.yo}
+                regla={puedeRegistrar(estacion, estado.yo, modoRegistro)}
+                enLinea={enLinea}
+                tieneEntregaPendiente={Boolean(entregaPendiente)}
+                onAccion={(a) =>
+                  setVentana(
+                    a === 'entregar'
+                      ? { tipo: 'entregar' }
+                      : a === 'recibir_relevo'
+                        ? { tipo: 'recibir_relevo', pendiente: entregaPendiente }
+                        : a === 'codigo'
+                          ? { tipo: 'codigo' }
+                          : { tipo: 'custodia' }
+                  )
+                }
+              />
+            )}
+            <div className="grid grid-cols-3 gap-2" role="tablist" data-pestanas>
               {visibles.map((p) => (
                 <button
                   key={p.clave}
@@ -409,14 +469,19 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                   aria-selected={pestana === p.clave}
                   data-pestana={p.clave}
                   onClick={() => setPestana(p.clave)}
-                  className={`min-h-11 flex-1 basis-24 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                    pestana === p.clave ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+                  className={`min-h-14 rounded-xl px-2 py-2 text-base font-bold leading-tight ring-2 ring-inset transition-colors ${
+                    pestana === p.clave ? 'bg-brand-700 text-white ring-brand-700 shadow-sm' : 'bg-white text-slate-800 ring-slate-300 hover:ring-brand-500'
                   }`}
                 >
                   {p.nombre}
                 </button>
               ))}
             </div>
+            <AvisoModoPruebas estacion={estacion} />
+            <span hidden data-estacion={estacion.nombre} />
+
+            <AvisoDestinoPerdido alerta={alerta} />
+            {visibles.length === 0 && <Alerta tono="ambar">Tu rol no tiene pestañas en Fertirriego. Pídelo a tu supervisor.</Alerta>}
 
             {pestana === 'general' && (
               <VistaGeneralCapacidad
@@ -464,6 +529,8 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                   )
                 }
                 onAplicarTurno={(t) => setVentana({ tipo: 'aplicar', turno: t })}
+                onAplicarDdt={(t, f) => setVentana({ tipo: 'aplicar', turno: t, eleccion: `plan:${f}` })}
+                cola={cola}
                 onVerProducto={(m) => {
                   setProductosBitacora([m])
                   setPestana('bitacora')

@@ -24,6 +24,22 @@ import { avisarFallido, avisarIniciado } from '@/lib/fertirriego/guardadoFondo'
 import { nuevoId } from '@/lib/fertirriego/operaciones'
 import { aEntradaLocal, hoyIso } from '@/lib/fechas/zona'
 import { useModoAcceso, type ModoRegistro } from '@/lib/campo/modoAcceso'
+import { EncabezadoPaso } from '@/components/campo/kit'
+
+/** Modo «asistente» (un paso por pantalla): el formulario decide qué paso se ve; el marco pone el encabezado y el pie. */
+export type Asistente = {
+  actual: number
+  total: number
+  pregunta: string
+  nota?: string
+  /** Puede pasar al siguiente paso (si no, el botón queda apagado y se dice por qué). */
+  puedeSeguir: boolean
+  motivo?: string
+  onAtras: () => void
+  onSiguiente: () => void
+  /** Aviso fijo solo en el último paso (además de `avisoPie`, que sale siempre). */
+  avisoUltimo?: React.ReactNode
+}
 
 /** «hoy a las 10:32» o «el 11/11 a las 18:05» (hora de Honduras). */
 function horaBorrador(iso: string): string {
@@ -86,7 +102,13 @@ export function MarcoRegistro({
   onCancelar,
   permisoHistorico = false,
   avisoPie,
+  asistente,
+  fondoSuave = false,
 }: {
+  /** Fondo gris suave aunque no sea un asistente (las tarjetas blancas resaltan). */
+  fondoSuave?: boolean
+  /** Un paso por pantalla (Atrás / Siguiente; Guardar solo en el último). Sin esto, el marco es el de siempre. */
+  asistente?: Asistente
   /** Aviso compacto fijo sobre los botones del pie (no tapa el formulario). */
   avisoPie?: React.ReactNode
   /**
@@ -269,6 +291,7 @@ export function MarcoRegistro({
   return (
     <Modal
       abierto
+      fondoSuave={Boolean(asistente) || fondoSuave}
       onCerrar={onCerrar}
       titulo={`${correccion ? 'Corregir · ' : ''}${titulo}${titulo.includes(estacion.nombre) ? '' : ` · ${estacion.nombre}`}`}
       pie={
@@ -279,13 +302,32 @@ export function MarcoRegistro({
         ) : (
         <div className="flex flex-col gap-2">
         {avisoPie}
+        {asistente && asistente.actual >= asistente.total ? asistente.avisoUltimo : null}
+        {asistente && asistente.actual < asistente.total && !asistente.puedeSeguir && asistente.motivo ? (
+          <p className="text-center text-sm font-semibold text-amber-800" data-motivo-paso>
+            {asistente.motivo}
+          </p>
+        ) : null}
         <div className="flex flex-wrap gap-2">
-          <Boton variante="secundario" className="flex-1 basis-32" onClick={onCancelar ?? onCerrar} disabled={guardando} data-cancelar-registro>
-            {textoCancelar}
+          <Boton
+            variante="secundario"
+            className={asistente ? 'min-h-14 flex-none basis-28' : 'flex-1 basis-32'}
+            onClick={asistente && asistente.actual > 1 ? asistente.onAtras : (onCancelar ?? onCerrar)}
+            disabled={guardando}
+            data-cancelar-registro
+            {...(asistente && asistente.actual > 1 ? { 'data-atras': '' } : {})}
+          >
+            {asistente && asistente.actual > 1 ? '‹ Atrás' : textoCancelar}
           </Boton>
-          <Boton className="flex-1 basis-32" onClick={() => void guardar()} disabled={guardando || !regla.si} data-guardar-registro>
-            {guardando ? 'Guardando…' : textoGuardar}
-          </Boton>
+          {asistente && asistente.actual < asistente.total ? (
+            <Boton className="min-h-14 flex-1 basis-32 text-lg" onClick={asistente.onSiguiente} disabled={!asistente.puedeSeguir} data-siguiente>
+              Siguiente ›
+            </Boton>
+          ) : (
+            <Boton className={`flex-1 basis-32 ${asistente ? 'min-h-14 text-lg' : ''}`} onClick={() => void guardar()} disabled={guardando || !regla.si} data-guardar-registro>
+              {guardando ? 'Guardando…' : textoGuardar}
+            </Boton>
+          )}
         </div>
         </div>
         )
@@ -346,6 +388,7 @@ export function MarcoRegistro({
             <Alerta>{error}</Alerta>
           </div>
         )}
+        {asistente && <EncabezadoPaso actual={asistente.actual} total={asistente.total} pregunta={asistente.pregunta} nota={asistente.nota} />}
         {children}
       </div>
     </Modal>

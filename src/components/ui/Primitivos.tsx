@@ -200,7 +200,13 @@ export function Campo({
   error,
   className = '',
   children,
+  como = 'label',
 }: {
+  /**
+   * 'div' cuando el campo tiene VARIOS botones (chips, filas con «Quitar»): dentro de un `<label>` tocar cualquier
+   * espacio activa el primer botón (borraba el primer producto).
+   */
+  como?: 'label' | 'div'
   etiqueta: string
   ayuda?: string
   /** Deja la ayuda escrita debajo, como antes. Para avisos, no para aclaraciones. */
@@ -220,16 +226,17 @@ export function Campo({
   className?: string
   children: ReactNode
 }) {
+  const Envoltura = como === 'div' ? 'div' : 'label'
   return (
     // Sigue siendo un `<label>` que ENVUELVE el campo: así tocar el
     // texto enfoca el control sin necesidad de inventar un `id` para
     // cada uno. El botón de la «i» vive dentro y cancela el gesto del
     // `label` con `preventDefault`, para que tocarlo abra el globo en
     // vez de enfocar el campo de atrás.
-    <label className={`flex flex-col gap-1.5 ${className}`}>
-      <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+    <Envoltura className={`flex flex-col gap-1.5 ${className}`}>
+      <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
         {etiqueta}
-        {requerido && <span className="ml-0.5 text-red-500">*</span>}
+        {requerido && <span className="ml-0.5 text-red-600">*</span>}
         {ayuda && !ayudaVisible && <Ayuda texto={ayuda} etiqueta={etiqueta} />}
       </span>
       {children}
@@ -244,7 +251,7 @@ export function Campo({
       ) : (
         ayuda && ayudaVisible && <span className="text-xs text-slate-400">{ayuda}</span>
       )}
-    </label>
+    </Envoltura>
   )
 }
 

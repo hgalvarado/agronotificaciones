@@ -33,6 +33,8 @@ import { armarBitacora, horasCambiadas, horasDesde, type DatosHoras } from '@/li
 import { CamposHoras } from './CamposHoras'
 import { EditorLineas, leerLineas, useCrearProducto, type LineaEditable } from './EditorLineas'
 import { MarcoRegistro } from './MarcoRegistro'
+import { Ticket, fechaLegible } from '@/components/campo/kit'
+import { EtiquetaTurno } from './FichaTurno'
 import { useCorreccion } from './Correccion'
 
 /** Cuántos DDT se muestran antes de «Ver más». */
@@ -122,9 +124,8 @@ export function FormAplicacion({
   // bitácora (la misma regla del botón Horas): sin ese permiso la sección no se ofrece
   // Al corregir no se ofrecen las horas (se corrigen aparte)
   const puedeHoras = estacion.permisos.aplicar && !correccion
-  const [horasAbierto, setHorasAbierto] = useState(b?.horasAbierto ?? false)
   const [horasEditadas, setHorasEditadas] = useState<DatosHoras | null>(b?.horas ?? null)
-  useAutoguardado(borrador, { turno, fecha, ejecutor2, editadas, eleccion: elegida, productosNuevos: productos.nuevos, horas: horasEditadas, horasAbierto })
+  useAutoguardado(borrador, { turno, fecha, ejecutor2, editadas, eleccion: elegida, productosNuevos: productos.nuevos, horas: horasEditadas })
 
   const t = turnos.find((x) => x.id === turno)
   const elegirTurno = (id: string) => {
@@ -212,6 +213,21 @@ export function FormAplicacion({
       </label>
     ) : null
 
+  // ---- Asistente: un paso por pantalla (los mismos datos y la misma validación de siempre) ----
+  const pasos = (puedeHoras ? ['ddt', 'productos', 'horas', 'revisa'] : ['ddt', 'productos', 'revisa']) as ('ddt' | 'productos' | 'horas' | 'revisa')[]
+  const [pasoN, setPasoN] = useState(() => (correccion ? pasos.length : eleccionInicial || fechaInicial ? 2 : 1))
+  const paso = pasos[Math.min(pasoN, pasos.length) - 1]
+  const lecturaLineas = leerLineas(lineas)
+  const horasValidas = !(puedeHoras && horasEditadas && horasCambiadas(horasEditadas, horasBase)) || !('error' in armarBitacora(horasEditadas, { estacion_id: estacion.id, turno_ciclo_id: turno, fecha, ejecutor_id: yo.id, ejecutor2_id: null }))
+  const etiquetaDdt = ddtElegido ? `DDT ${textoDdt(ddtElegido.ddt)} · ${diaCorto(ddtElegido.fecha)}` : eleccion === EXTRA ? 'Extra (fuera del plan)' : '—'
+  const seguir: Record<typeof paso, { ok: boolean; motivo: string }> = {
+    ddt: { ok: Boolean(turno) && Boolean(eleccion) && Boolean(fecha) && fecha <= ultimoDia, motivo: !turno ? 'Elige el turno' : !eleccion ? 'Elige el DDT del plan o «Extra»' : 'Elige un día que no sea futuro' },
+    productos: { ok: !('error' in lecturaLineas), motivo: 'Escribe la cantidad de al menos un producto' },
+    horas: { ok: horasValidas, motivo: 'Revisa las horas de riego' },
+    revisa: { ok: true, motivo: '' },
+  }
+  const PREGUNTA = { ddt: '¿Qué turno y qué DDT?', productos: 'Productos al tanque', horas: 'Horas de riego', revisa: 'Revisa y guarda' }
+  const nombreProducto = (id: string) => productos.materiales.find((m) => m.id === id)?.descripcion ?? 'Producto'
   return (
     <MarcoRegistro
       titulo={historico ? 'Registro histórico · aplicación' : 'Preparar / aplicar turno'}
@@ -224,6 +240,16 @@ export function FormAplicacion({
       borrador={borrador}
       rapido
       avisoPie={avisoSinInventario}
+      asistente={{
+        actual: pasoN,
+        total: pasos.length,
+        pregunta: PREGUNTA[paso],
+        nota: paso !== 'ddt' && t ? `${t.turno}${t.ciclo ? ` · ${t.ciclo}` : ''} · ${etiquetaDdt}` : undefined,
+        puedeSeguir: seguir[paso].ok,
+        motivo: seguir[paso].motivo,
+        onAtras: () => setPasoN((n) => Math.max(1, n - 1)),
+        onSiguiente: () => setPasoN((n) => Math.min(pasos.length, n + 1)),
+      }}
       construir={({ ubicacion, enNombreDe, ejecutor }) => {
         if (!turno) return 'Elige el turno.'
         if (!fecha || fecha > ultimoDia) {
@@ -246,7 +272,7 @@ export function FormAplicacion({
         if (faltante.length) datos.acepta_negativo = true
         // Horas de riego del mismo turno y día, si se escribieron (se valida ANTES de guardar nada)
         let opHoras: Operacion | null = null
-        if (puedeHoras && horasAbierto && horasEditadas && horasCambiadas(horasEditadas, horasBase)) {
+        if (puedeHoras && horasEditadas && horasCambiadas(horasEditadas, horasBase)) {
           const h = armarBitacora(horasEditadas, {
             estacion_id: estacion.id,
             turno_ciclo_id: turno,
@@ -274,12 +300,14 @@ export function FormAplicacion({
         ]
       }}
     >
+      {paso === 'ddt' && (
+        <>
       {historico && !correccion && (
         // Nota discreta y en línea (no flota ni tapa el formulario): una línea pequeña al inicio
         <p className="text-xs leading-snug text-slate-500" role="note" data-alerta-historico>
           Registro inicial del proceso: lo aplicado antes de usar el sistema; no mueve el inventario.{' '}
           <span data-dias-historico={historico.dias_restantes}>
-            Permiso hasta el {historico.hasta}
+            Permiso hasta el {fechaLegible(historico.hasta)}
             {historico.dias_restantes <= 0 ? ' (vence hoy)' : ` · te quedan ${historico.dias_restantes} día(s)`}.
           </span>
         </p>
@@ -287,7 +315,7 @@ export function FormAplicacion({
       {turnos.length === 0 ? (
         <Alerta tono="ambar">Esta estación no tiene turnos activos publicados desde AGL.</Alerta>
       ) : (
-        <Campo etiqueta="Turno" requerido>
+        <Campo etiqueta="Turno" requerido como="div">
           <div className="flex flex-wrap gap-2" data-selector-turno>
             {turnos.map((x) => (
               <FichaTurno
@@ -306,6 +334,9 @@ export function FormAplicacion({
             ))}
           </div>
         </Campo>
+      )}
+
+        </>
       )}
 
       <Modal
@@ -333,48 +364,11 @@ export function FormAplicacion({
         <p className="text-base font-medium text-slate-800">{porConfirmar?.aviso}</p>
       </Modal>
 
-      <Campo etiqueta="Día de aplicación" requerido>
-        <div className="flex flex-wrap items-center gap-2">
-          <Entrada
-            type="date"
-            value={fecha}
-            max={ultimoDia}
-            onChange={(e) => {
-              setFecha(e.target.value)
-              if (elegida === null) setEditadas(null)
-            }}
-            className="w-44"
-            data-fecha
-          />
-          {(historico ? [['Ayer', ayerIso()]] : [['Hoy', hoyIso()], ['Ayer', ayerIso()]]).map(([txt, v]) => (
-            <button
-              key={txt}
-              type="button"
-              onClick={() => {
-                setFecha(v)
-                if (elegida === null) setEditadas(null)
-              }}
-              className={`min-h-11 rounded-full px-4 text-xs font-semibold ring-1 ring-inset ${fecha === v ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200'}`}
-            >
-              {txt}
-            </button>
-          ))}
-        </div>
-        {real !== null && (
-          <p className="mt-1.5 text-xs text-slate-600" data-ddt-real={real}>
-            DDT real <strong>{textoDdt(real)}</strong>
-            {diferencia !== null && (
-              <span className={diferencia === 0 ? ' text-brand-700' : ' text-amber-700'}>
-                {' · '}
-                {diferencia === 0 ? 'igual al plan' : `${diferencia > 0 ? '+' : ''}${diferencia} día(s) respecto del plan (DDT ${textoDdt(ddtElegido?.ddt)})`}
-              </span>
-            )}
-          </p>
-        )}
-      </Campo>
 
+      {paso === 'ddt' && (
+        <>
       {turno && (
-        <Campo etiqueta="¿Qué DDT del plan aplicas?" requerido>
+        <Campo etiqueta="¿Qué DDT del plan aplicas?" requerido como="div">
           <div className="flex flex-wrap gap-2" data-ddts>
             {visibles.map((d) => {
               const marcado = fechaPlan === d.fecha
@@ -414,17 +408,77 @@ export function FormAplicacion({
             >
               Extra
             </button>
+            {ordenados.length > DDT_VISIBLES && (
+              // Botón (no texto): alto, con icono de reloj; muestra también los DDT pasados
+              <button
+                type="button"
+                aria-pressed={verTodos}
+                aria-label={verTodos ? 'Ver menos DDT' : `Ver los DDT pasados y todos (${ordenados.length})`}
+                onClick={() => setVerTodos((v) => !v)}
+                className={`flex min-h-14 items-center gap-2 rounded-xl px-3.5 text-base font-bold ring-2 ring-inset ${verTodos ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-brand-800 ring-brand-600/50 hover:bg-brand-50'}`}
+                data-ver-mas-ddt
+              >
+                <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 12a9 9 0 1 0 3-6.7" />
+                  <path d="M3 4v5h5" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+                {verTodos ? 'Menos' : 'Anteriores'}
+              </button>
+            )}
           </div>
-          {ordenados.length > DDT_VISIBLES && (
-            <button type="button" onClick={() => setVerTodos((v) => !v)} className="mt-1.5 text-xs font-semibold text-slate-500 underline" data-ver-mas-ddt>
-              {verTodos ? 'Ver menos' : `Ver más (${ordenados.length} DDT en el plan)`}
-            </button>
-          )}
           {ddts.length === 0 && <p className="mt-1.5 text-xs text-amber-700">Este turno no tiene plan publicado: lo que apliques va como «Extra».</p>}
         </Campo>
       )}
 
-      <Campo etiqueta="Productos al tanque" requerido>
+      <Campo etiqueta="Día de aplicación" requerido como="div">
+        <div className="flex flex-wrap items-center gap-2">
+          <Entrada
+            type="date"
+            value={fecha}
+            max={ultimoDia}
+            onChange={(e) => {
+              setFecha(e.target.value)
+              if (elegida === null) setEditadas(null)
+            }}
+            className="w-44"
+            data-fecha
+          />
+          {(historico ? [['Ayer', ayerIso()]] : [['Hoy', hoyIso()], ['Ayer', ayerIso()]]).map(([txt, v]) => (
+            <button
+              key={txt}
+              type="button"
+              onClick={() => {
+                setFecha(v)
+                if (elegida === null) setEditadas(null)
+              }}
+              className={`min-h-11 rounded-full px-4 text-xs font-semibold ring-1 ring-inset ${fecha === v ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200'}`}
+            >
+              {txt}
+            </button>
+          ))}
+        </div>
+        {real !== null && (
+          <p className="mt-1.5 text-xs text-slate-600" data-ddt-real={real}>
+            {diferencia === null ? (
+              <>Hoy es el DDT <strong>{textoDdt(real)}</strong></>
+            ) : diferencia === 0 ? (
+              <span className="font-semibold text-brand-700">✔ A tiempo: día {textoDdt(real)}, igual al plan</span>
+            ) : (
+              <span className="font-semibold text-amber-800">
+                Ese día es el DDT {textoDdt(real)}; el plan decía DDT {textoDdt(ddtElegido?.ddt)} ({Math.abs(diferencia)} {Math.abs(diferencia) === 1 ? 'día' : 'días'} {diferencia > 0 ? 'después' : 'antes'})
+              </span>
+            )}
+          </p>
+        )}
+      </Campo>
+
+        </>
+      )}
+
+      {paso === 'productos' && (
+        <>
+      <Campo etiqueta="Productos al tanque" requerido como="div">
         {plan.size > 0 && <p className="mb-2 text-xs text-slate-500">Vienen las cantidades del DDT elegido. Corrige lo que cambió y deja vacío lo que no se aplicó.</p>}
         {eleccion === EXTRA && <p className="mb-2 text-xs text-amber-700">Aplicación extra (fuera del plan): agrega los productos que se aplicaron.</p>}
         <EditorLineas
@@ -434,34 +488,40 @@ export function FormAplicacion({
           saldos={historico ? undefined : saldos}
           plan={fechaPlan ? plan : undefined}
           etiquetaCantidad="Aplicado"
+          estilo="asistente"
           crearProducto={productos.crearProducto}
         />
       </Campo>
 
-      {puedeHoras && (
-        <div className="rounded-xl ring-1 ring-inset ring-slate-200" data-seccion-horas>
-          <button
-            type="button"
-            aria-expanded={horasAbierto}
-            onClick={() => setHorasAbierto((v) => !v)}
-            className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-semibold text-slate-800"
-            data-abrir-horas
-          >
-            <span>
-              Registrar horas de riego {turno ? `· ${t?.turno ?? ''} · ${fecha}` : ''}
-              {horasEditadas && horasCambiadas(horasEditadas, horasBase) && <span className="ml-2 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-800">con datos</span>}
-            </span>
-            <span className="text-xs text-slate-400">{horasAbierto ? '▾' : '▸'}</span>
-          </button>
-          {horasAbierto && (
-            <div className="flex flex-col gap-3 border-t border-slate-100 p-3">
-              <p className="text-xs text-slate-500">Opcional: se guardan junto con la aplicación. Es lo mismo que el botón «Horas» (no mueve la bodega).</p>
-              <CamposHoras valor={horas} onCambiar={setHorasEditadas} />
-            </div>
-          )}
-        </div>
+        </>
       )}
 
+      {paso === 'horas' && puedeHoras && (
+        <>
+          <p className="text-base text-slate-700">Se guardan junto con la aplicación (no mueven la bodega). Si no las tienes ahora, sigue.</p>
+          <CamposHoras valor={horas} onCambiar={setHorasEditadas} />
+        </>
+      )}
+
+      {paso === 'revisa' && (
+        <>
+          <Ticket
+            titulo="Recibo de aplicación"
+            subtitulo={estacion.nombre}
+            filas={[
+              { etiqueta: 'Turno', valor: t ? `${t.turno}${t.ciclo ? ` · ${t.ciclo}` : ''}` : '—' },
+              { etiqueta: 'Plan', valor: etiquetaDdt },
+              { etiqueta: 'Día', valor: fechaLegible(fecha) },
+              ...(puedeHoras && horasEditadas && (horas.ppmCabezal || horas.ppmCampo) ? [{ etiqueta: 'Cloro', valor: `cabezal ${horas.ppmCabezal || '—'} · campo ${horas.ppmCampo || '—'} ppm` }] : []),
+              ...(puedeHoras
+                ? [{ etiqueta: 'Horas de riego', valor: horasEditadas && horasCambiadas(horasEditadas, horasBase) ? `${horas.hr || 0} h riego · ${horas.hf || 0} h fert.${horas.pct ? ` · ${horas.pct}%` : ''}` : horasBase.hr || horasBase.hf ? 'ya registradas' : 'sin registrar' }]
+                : []),
+            ]}
+            encabezadoLineas="Producto · cantidad al tanque"
+            lineas={!('error' in lecturaLineas) ? lecturaLineas.lineas.map((l) => ({ nombre: nombreProducto(l.material_id), cantidad: `${cantidad(l.cantidad)} ${productos.materiales.find((m) => m.id === l.material_id)?.unidad ?? ''}`.trim() })) : []}
+            total={{ etiqueta: 'Productos', valor: String(!('error' in lecturaLineas) ? lecturaLineas.lineas.length : 0) }}
+            nota={historico && !correccion ? <strong>Registro histórico: NO mueve el inventario.</strong> : undefined}
+          />
       {estacion.personas.length > 1 && (
         <Campo etiqueta="Otro estacionero que participó (opcional)">
           <SelectorBuscable
@@ -474,6 +534,8 @@ export function FormAplicacion({
             textoVacio="Nadie más"
           />
         </Campo>
+      )}
+        </>
       )}
     </MarcoRegistro>
   )

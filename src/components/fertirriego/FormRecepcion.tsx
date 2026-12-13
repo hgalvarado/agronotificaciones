@@ -31,6 +31,7 @@ import { productosUsados } from '@/lib/fertirriego/productos'
 import type { Chofer, EnvaseTipo, EstadoCampo, Estacion, Operacion, Persona, Vehiculo } from '@/lib/fertirriego/tipos'
 import { EditorLineas, leerLineas, SIN_LINEAS, useCrearProducto, type LineaEditable } from './EditorLineas'
 import { BloqueEnvases, SelectorChofer, SelectorVehiculo } from './ChoferVehiculo'
+import { TituloSeccion, Ticket, fechaLegible } from '@/components/campo/kit'
 import { MarcoRegistro } from './MarcoRegistro'
 import { useCorreccion } from './Correccion'
 
@@ -172,6 +173,23 @@ export function FormRecepcion({
     () => [...(estado.envases_tipos ?? []), ...envasesAqui.filter((e) => !(estado.envases_tipos ?? []).some((x) => x.id === e.id))],
     [estado.envases_tipos, envasesAqui]
   )
+  // ---- Asistente: un paso por pantalla (los mismos datos y la misma validación de siempre) ----
+  const pasos = (con99 ? ['quien', 'que', 'envases', 'revisa'] : ['quien', 'que', 'revisa']) as ('quien' | 'que' | 'envases' | 'revisa')[]
+  const [pasoN, setPasoN] = useState(correccion ? pasos.length : 1)
+  const paso = pasos[Math.min(pasoN, pasos.length) - 1]
+  const fhValida = deEntradaLocal(fechaHora)
+  const futura = fhValida ? Date.parse(fhValida) > Date.now() + 5 * 60_000 : false
+  const hayEnvases = tiposEnvase.some((t) => (Number(String(envases[t.id]?.recibidos ?? '').replace(',', '.')) || 0) > 0 || (Number(String(envases[t.id]?.entregados ?? '').replace(',', '.')) || 0) > 0)
+  const lecturaLineas = leerLineas(lineas)
+  const lecturaEnvases = con99 ? leerEnvases(tiposEnvase.map((t) => ({ envase_id: t.id, recibidos: envases[t.id]?.recibidos ?? '', entregados: envases[t.id]?.entregados ?? '' }))) : { envases: [] }
+  const seguir: Record<typeof paso, { ok: boolean; motivo: string }> = {
+    quien: { ok: Boolean(chofer) && Boolean(fhValida) && !futura, motivo: !chofer ? 'Elige quién entregó' : futura ? 'La fecha no puede ser futura' : 'Indica la fecha y hora' },
+    que: { ok: !('error' in lecturaLineas), motivo: 'Escribe la cantidad de al menos un producto' },
+    envases: { ok: !('error' in lecturaEnvases), motivo: 'Revisa las cantidades de envases' },
+    revisa: { ok: true, motivo: '' },
+  }
+  const nombreProducto = (id: string) => productos.materiales.find((m) => m.id === id)?.descripcion ?? 'Producto'
+  const PREGUNTA = { quien: '¿Quién entregó?', que: '¿Qué llegó?', envases: '¿Qué pasó con los envases?', revisa: 'Revisa y guarda' }
   return (
     <MarcoRegistro
       titulo="Recibir producto"
@@ -183,6 +201,16 @@ export function FormRecepcion({
       borrador={borrador}
       rapido
       avisoPie={avisoExceso}
+      asistente={{
+        actual: pasoN,
+        total: pasos.length,
+        pregunta: PREGUNTA[paso],
+        nota: paso === 'que' ? 'Productos del plan de la estación. Si llegó otro, agrégalo abajo.' : undefined,
+        puedeSeguir: seguir[paso].ok,
+        motivo: seguir[paso].motivo,
+        onAtras: () => setPasoN((n) => Math.max(1, n - 1)),
+        onSiguiente: () => setPasoN((n) => Math.min(pasos.length, n + 1)),
+      }}
       construir={({ ubicacion, enNombreDe }) => {
         if (!chofer) return 'Indica quién entregó (chofer).'
         const fh = deEntradaLocal(fechaHora)
@@ -217,6 +245,8 @@ export function FormRecepcion({
         return [...previos, ...productosNuevos, recepcion].map((n) => ({ ...n, ubicacion }))
       }}
     >
+      {paso === 'quien' && (
+        <>
       <Campo etiqueta="Fecha y hora de la entrega" requerido>
         <Entrada type="datetime-local" value={fechaHora} onChange={(e) => setFechaHora(e.target.value)} data-fecha-hora />
       </Campo>
@@ -248,7 +278,7 @@ export function FormRecepcion({
       </Campo>
 
       {turnosEstacion.length > 0 && (
-        <Campo etiqueta="¿Para qué turnos es? (puedes marcar varios)">
+        <Campo etiqueta="¿Para qué turnos es? (opcional, puedes marcar varios)" como="div">
           <div className="flex flex-wrap gap-2" data-turnos-recepcion>
             {turnosEstacion.map((t) => {
               const marcado = turnos.includes(t.id)
@@ -266,11 +296,12 @@ export function FormRecepcion({
         </Campo>
       )}
 
-      <Campo etiqueta="Documento (opcional)">
-        <Entrada value={documento} onChange={(e) => setDocumento(e.target.value)} placeholder="Remisión / vale" data-documento />
-      </Campo>
+        </>
+      )}
 
-      <Campo etiqueta="Productos recibidos" requerido>
+      {paso === 'que' && (
+        <>
+      <Campo etiqueta="Productos recibidos" requerido como="div">
         {materialesPlan.length > 0 && (
           <p className="mb-2 text-xs text-slate-500" data-productos-del-plan>
             Vienen los productos del plan de los turnos de esta estación. Escribe lo que llegó; lo que no llegó, déjalo
@@ -285,13 +316,28 @@ export function FormRecepcion({
           plan={proximos}
           etiquetaPlan={`Plan ${DIAS_PLAN} días`}
           etiquetaCantidad="Recibido"
+          estilo="asistente"
           crearProducto={productos.crearProducto}
         />
       </Campo>
 
+        </>
+      )}
+
+      {paso === 'envases' && (
+        <>
       {con99 && (
-        <Campo etiqueta="Envases">
+        <Campo etiqueta="Envases" como="div">
           <p className="mb-2 text-xs text-slate-500">Cuántos llegaron llenos y cuántos vacíos se llevó el chofer. Lo vacío cuenta como 0.</p>
+          <button
+            type="button"
+            aria-pressed={!hayEnvases}
+            onClick={() => setEnvases({})}
+            className={`min-h-14 w-full rounded-xl text-lg font-semibold ring-1 ring-inset ${!hayEnvases ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-brand-800 ring-brand-300 hover:bg-brand-50'}`}
+            data-sin-envases
+          >
+            {!hayEnvases ? '✓ Sin envases' : 'Sin envases (borrar lo escrito)'}
+          </button>
           <BloqueEnvases
             tipos={tiposEnvase}
             valores={envases}
@@ -305,6 +351,40 @@ export function FormRecepcion({
         </Campo>
       )}
 
+        </>
+      )}
+
+      {paso === 'revisa' && (
+        <>
+      <Ticket
+        titulo="Recibo de entrega"
+        subtitulo={estacion.nombre}
+        filas={[
+          { etiqueta: 'Entregó', valor: choferes.find((c) => c.id === chofer)?.nombre ?? '—' },
+          { etiqueta: 'Llegó', valor: fechaLegible(fechaHora) },
+          ...(vehiculo ? [{ etiqueta: 'Vehículo', valor: vehiculos.find((v) => v.id === vehiculo)?.placa ?? '—' }] : []),
+          ...(turnos.length > 0 ? [{ etiqueta: 'Para', valor: turnosEstacion.filter((t) => turnos.includes(t.id)).map((t) => t.turno).join(', ') }] : []),
+        ]}
+        encabezadoLineas="Producto · cantidad"
+        lineas={[
+          ...(!('error' in lecturaLineas)
+            ? lecturaLineas.lineas.map((l) => ({ nombre: nombreProducto(l.material_id), detalle: productos.materiales.find((m) => m.id === l.material_id)?.codigo ?? undefined, cantidad: `${cantidad(l.cantidad)} ${productos.materiales.find((m) => m.id === l.material_id)?.unidad ?? ''}`.trim() }))
+            : []),
+          ...(con99
+            ? hayEnvases
+              ? tiposEnvase
+                  .filter((t) => Number(envases[t.id]?.recibidos || 0) > 0 || Number(envases[t.id]?.entregados || 0) > 0)
+                  .map((t) => ({ nombre: `Envase: ${t.nombre}`, detalle: `Llegaron llenos ${Number(envases[t.id]?.recibidos) || 0} · Se llevó vacíos ${Number(envases[t.id]?.entregados) || 0}`, cantidad: String(Number(envases[t.id]?.recibidos) || 0) }))
+              : [{ nombre: 'Sin envases', cantidad: '—' }]
+            : []),
+        ]}
+        total={{ etiqueta: 'Productos', valor: String(!('error' in lecturaLineas) ? lecturaLineas.lineas.length : 0) }}
+      />
+          <TituloSeccion texto="Más datos (opcional)" />
+      <Campo etiqueta="Documento (opcional)">
+        <Entrada value={documento} onChange={(e) => setDocumento(e.target.value)} placeholder="Remisión / vale" data-documento />
+      </Campo>
+
       <Campo etiqueta="Comentarios / problemas (opcional)">
         <AreaTexto
           value={comentario}
@@ -314,6 +394,8 @@ export function FormRecepcion({
           data-comentario-recepcion
         />
       </Campo>
+        </>
+      )}
     </MarcoRegistro>
   )
 }
