@@ -17,14 +17,19 @@ import { IconChevronRight } from '@/components/ui/Icons'
 import { AplicarDemo } from './AplicarDemo'
 import { BarraContexto, BarraEstado, TituloSeccion, EstadoEnvio, IcoAplicar, IcoContar, IcoDevolver, IcoRecibir, Mosaico, type ItemEstado } from '@/components/campo/kit'
 import { RecibirDemo } from './RecibirDemo'
+import { PorTurnoDemo } from './PorTurnoDemo'
+import { TrasladosDemo } from './TrasladosDemo'
 
-type Pantalla = { tipo: 'inicio' } | { tipo: 'recibir' } | { tipo: 'aplicar'; turno?: string }
+type Pantalla = { tipo: 'inicio' } | { tipo: 'recibir' } | { tipo: 'aplicar'; turno?: string; fechaPlan?: string }
+type Pestana = 'estacion' | 'turnos' | 'bitacora' | 'relevos' | 'traslados' | 'capacidades'
+const PESTANAS: [Pestana, string][] = [['estacion', 'Bodega'], ['turnos', 'Por turno'], ['bitacora', 'Bitácora'], ['relevos', 'Relevos'], ['traslados', 'Traslados'], ['capacidades', 'Capacidades']]
 
 export function DemoCampo({ usuarioId }: { usuarioId: string }) {
   const campo = useCampo(usuarioId)
   const estado = campo.estado
   const { estacionId, elegirEstacion } = useEstacionElegida(usuarioId)
   const [pantalla, setPantalla] = useState<Pantalla>({ tipo: 'inicio' })
+  const [pestana, setPestana] = useState<Pestana>('estacion')
   const hoy = hoyIso()
 
   const estaciones = estado?.estaciones ?? []
@@ -62,7 +67,7 @@ export function DemoCampo({ usuarioId }: { usuarioId: string }) {
 
   const volver = () => setPantalla({ tipo: 'inicio' })
   if (pantalla.tipo === 'recibir') return <>{banner}<RecibirDemo estado={estado} estacion={estacion} saldos={saldos} turnos={turnos} onSalir={volver} /></>
-  if (pantalla.tipo === 'aplicar') return <>{banner}<AplicarDemo estado={estado} estacion={estacion} saldos={saldos} turnos={turnos} turnoInicial={pantalla.turno} onSalir={volver} /></>
+  if (pantalla.tipo === 'aplicar') return <>{banner}<AplicarDemo estado={estado} estacion={estacion} saldos={saldos} turnos={turnos} turnoInicial={pantalla.turno} fechaPlanInicial={pantalla.fechaPlan} onSalir={volver} /></>
 
   const enBodega = [...saldos.entries()]
     .map(([id, v]) => ({ id, v, m: material(id) }))
@@ -90,6 +95,27 @@ export function DemoCampo({ usuarioId }: { usuarioId: string }) {
       {banner}
       <BarraContexto modulo="Fertirriego" estacion={estacion.nombre} selector={selector} derecha={<EstadoEnvio porEnviar={campo.cola.length} enLinea={campo.conexion === 'en_linea'} />} />
       <BarraEstado items={items} />
+
+      <div className="grid grid-cols-3 gap-2" role="tablist" data-pestanas>
+        {PESTANAS.map(([k, n]) => (
+          <button key={k} type="button" role="tab" aria-selected={pestana === k} data-pestana={k} onClick={() => setPestana(k)} className={`min-h-14 rounded-xl px-2 text-base font-bold leading-tight ring-2 ring-inset ${pestana === k ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-800 ring-slate-300 hover:ring-brand-500'}`}>
+            {n}
+          </button>
+        ))}
+      </div>
+
+      {pestana === 'turnos' ? <PorTurnoDemo estado={estado} turnos={turnos} onAplicar={(t, f) => setPantalla({ tipo: 'aplicar', turno: t, fechaPlan: f })} /> : null}
+      {pestana === 'traslados' ? <TrasladosDemo estado={estado} estacion={estacion} saldos={saldos} /> : null}
+      {pestana === 'bitacora' || pestana === 'relevos' || pestana === 'capacidades' ? (
+        <div className="rounded-xl bg-white px-4 py-5 text-center ring-1 ring-inset ring-slate-300">
+          <p className="text-lg font-bold text-slate-900">{PESTANAS.find(([k]) => k === pestana)?.[1]}</p>
+          <p className="mt-1 text-base text-slate-700">Esta pestaña se rediseña después. En la demo todavía no está.</p>
+          <Link href="/fertirriego" className="mt-3 inline-flex min-h-12 items-center rounded-xl px-4 text-base font-bold text-brand-800 ring-2 ring-inset ring-brand-600/50">Ver la pantalla actual</Link>
+        </div>
+      ) : null}
+
+      {pestana === 'estacion' ? (
+      <>
 
       <div className="grid grid-cols-2 gap-3" data-k="acciones">
         <Mosaico principal icono={<IcoRecibir />} texto="Recibir" ayuda="Llegó producto" onClick={() => setPantalla({ tipo: 'recibir' })} />
@@ -150,6 +176,8 @@ export function DemoCampo({ usuarioId }: { usuarioId: string }) {
         </div>
         <p className="text-center text-xs text-slate-500">En la demo estas abren la pantalla actual.</p>
       </section>
+      </>
+      ) : null}
     </>
   )
 }

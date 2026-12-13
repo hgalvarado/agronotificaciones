@@ -25,14 +25,14 @@ const EXTRA = 'extra'
 const DIA_CORTO = new Intl.DateTimeFormat('es-HN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 const diaCorto = (iso: string) => DIA_CORTO.format(new Date(`${iso}T12:00:00Z`))
 
-export function AplicarDemo({ estado, estacion, saldos, turnos, turnoInicial, onSalir }: { estado: EstadoCampo; estacion: Estacion; saldos?: Map<string, number>; turnos: Turno[]; turnoInicial?: string; onSalir: () => void }) {
+export function AplicarDemo({ estado, estacion, saldos, turnos, turnoInicial, fechaPlanInicial, onSalir }: { estado: EstadoCampo; estacion: Estacion; saldos?: Map<string, number>; turnos: Turno[]; turnoInicial?: string; fechaPlanInicial?: string; onSalir: () => void }) {
   const hoy = hoyIso()
   const ahoraLocal = () => aEntradaLocal(new Date().toISOString())
-  const [paso, setPaso] = useState(turnoInicial ? 2 : 1)
+  const [paso, setPaso] = useState(fechaPlanInicial ? 3 : turnoInicial ? 2 : 1)
   const [turno, setTurno] = useState(turnoInicial ?? (turnos.length === 1 ? turnos[0].id : ''))
   const [porConfirmar, setPorConfirmar] = useState<{ id: string; aviso: string } | null>(null)
   const [cuando, setCuando] = useState(ahoraLocal)
-  const [elegida, setElegida] = useState<string | null>(null)
+  const [elegida, setElegida] = useState<string | null>(fechaPlanInicial ? `plan:${fechaPlanInicial}` : null)
   const [verTodos, setVerTodos] = useState(false)
   const [editadas, setEditadas] = useState<Record<string, Linea>>({})
   const [horas, setHoras] = useState<DatosHoras>(HORAS_VACIAS)
