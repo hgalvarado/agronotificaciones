@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { Boton, Insignia } from '@/components/ui/Primitivos'
 import { formatearFechaHoraCorta } from '@/lib/estados'
 import { hoyIso } from '@/lib/fechas/zona'
+import { EtiquetaTurno } from './FichaTurno'
 import { cantidad, planDelDia } from '@/lib/fertirriego/calculos'
 import type { EstadoCampo, Estacion, Persona, PermisoHistorico } from '@/lib/fertirriego/tipos'
 import { NOMBRE_BORRADOR, useBorradoresEstacion } from '@/lib/fertirriego/borrador'
@@ -224,7 +225,9 @@ export function PanelEstacion({
                 data-plan-turno={t.turno}
                 className="rounded-xl bg-white p-3 text-left ring-1 ring-inset ring-slate-200 transition-colors hover:ring-brand-300 disabled:opacity-60"
               >
-                <p className="text-sm font-bold text-slate-800">{t.turno}</p>
+                <p className="text-sm font-bold text-slate-800">
+                  <EtiquetaTurno turno={t} />
+                </p>
                 <p className="text-xs text-slate-500">
                   {[...plan.entries()].map(([m, c]) => `${material(m)?.descripcion ?? '—'} ${cantidad(c)} ${material(m)?.unidad ?? ''}`).join(' · ')}
                 </p>

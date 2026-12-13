@@ -10,6 +10,8 @@
 import { useMemo, useState } from 'react'
 import { Boton, Campo, Entrada } from '@/components/ui/Primitivos'
 import { hoyIso } from '@/lib/fechas/zona'
+import { ordenarTurnos } from '@/lib/fertirriego/fichaTurno'
+import { FichaTurno } from './FichaTurno'
 import type { CorreccionVisible, LlamadaCorregir } from '@/lib/fertirriego/corregir'
 import { DetalleCorreccion, ProveedorCorreccion, type ContextoCorreccion } from './Correccion'
 import { useEsAdmin } from '@/lib/fertirriego/useEsAdmin'
@@ -141,18 +143,8 @@ export function FormBitacora({
           {turnos.length > 1 && (
             <Campo etiqueta="Turno" requerido>
               <div className="flex flex-wrap gap-2" data-turno-correccion>
-                {turnos.map((x) => (
-                  <button
-                    key={x.id}
-                    type="button"
-                    aria-pressed={turnoN === x.id}
-                    onClick={() => setTurnoN(x.id)}
-                    className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-inset ${
-                      turnoN === x.id ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'
-                    }`}
-                  >
-                    {x.turno}
-                  </button>
+                {ordenarTurnos(turnos, hoyIso()).map((x) => (
+                  <FichaTurno key={x.id} turno={x} marcado={turnoN === x.id} onClick={() => setTurnoN(x.id)} />
                 ))}
               </div>
             </Campo>

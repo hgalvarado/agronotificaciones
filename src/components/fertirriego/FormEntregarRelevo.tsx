@@ -11,6 +11,7 @@ import { AreaTexto, Campo } from '@/components/ui/Primitivos'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
 import type { EstadoCampo, EstadoNovedad, Estacion, Operacion, Persona } from '@/lib/fertirriego/tipos'
+import { EtiquetaTurno } from './FichaTurno'
 import { MarcoRegistro } from './MarcoRegistro'
 
 export const ESTADOS_NOVEDAD: { valor: EstadoNovedad; nombre: string }[] = [
@@ -76,7 +77,9 @@ export function FormEntregarRelevo({
           <div className="flex flex-col gap-2" data-novedades>
             {turnos.map((t) => (
               <div key={t.id} className="rounded-xl p-2.5 ring-1 ring-inset ring-slate-200" data-novedad-turno={t.turno}>
-                <p className="mb-1.5 text-sm font-bold text-slate-800">{t.turno}</p>
+                <p className="mb-1.5 text-sm font-bold text-slate-800">
+                  <EtiquetaTurno turno={t} siembra />
+                </p>
                 <div className="flex flex-wrap gap-1.5">
                   {ESTADOS_NOVEDAD.map((e) => (
                     <button
