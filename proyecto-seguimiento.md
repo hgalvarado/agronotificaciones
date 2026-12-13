@@ -59,7 +59,7 @@ Ya hechos por el usuario (borrados de la lista; el menú de producción de AGL Y
 
 **K. Decisiones abiertas de producto**: colores del código nutricional del Comparativo; «Medir en» del Comparativo; «Sin base» gris o ámbar; ácido fosfórico 0-54-0 (P=104.78 en /CF06, revisar el dato); señal débil del menú por rol (`experimental.useOffline` o refrescar menú sin RSC); `getReglas` convierte cualquier error de `fn_mis_permisos` en «sin migración» (muestra todos los botones; las pantallas igual exigen permiso); freno de intentos del login en memoria por instancia; cambiar el «Usuario (AGL)» no queda en la bitácora de accesos.
 
-**L. ⚠ Presentación PowerPoint del Planificador (alta gerencia)**: 20 láminas en `docs/presentaciones/Planificador_Propuesta_Gerencia.pptx`, falta que el usuario la revise y apruebe. Reconstruir: `node docs/presentaciones/planificador_gerencia_build.js` (necesita `pptxgenjs`, react, react-dom, react-icons, sharp, jszip en NODE_PATH). Cifras ilustrativas rotuladas «Maqueta».
+**L. (Eliminado 2026-12-12)** La presentación del Planificador ya se presentó y se borró del repo (sigue en el historial de git).
 
 **M. Planificador /PL01 (AGL, centrado en LOTES; pausado)**: estado y traspaso en `AGLGestion_App\docs\planificador-estado-y-traspaso.md`. Pendientes: catálogo de Labores Culturales y tarifa del jornal; 16 combinaciones producto/labor «por revisar»; ~7 s en frío; falta Polinización.
 
