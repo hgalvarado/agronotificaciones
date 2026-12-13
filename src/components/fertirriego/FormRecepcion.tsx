@@ -278,7 +278,7 @@ export function FormRecepcion({
       </Campo>
 
       {turnosEstacion.length > 0 && (
-        <Campo etiqueta="¿Para qué turnos es? (opcional, puedes marcar varios)">
+        <Campo etiqueta="¿Para qué turnos es? (opcional, puedes marcar varios)" como="div">
           <div className="flex flex-wrap gap-2" data-turnos-recepcion>
             {turnosEstacion.map((t) => {
               const marcado = turnos.includes(t.id)
@@ -301,7 +301,7 @@ export function FormRecepcion({
 
       {paso === 'que' && (
         <>
-      <Campo etiqueta="Productos recibidos" requerido>
+      <Campo etiqueta="Productos recibidos" requerido como="div">
         {materialesPlan.length > 0 && (
           <p className="mb-2 text-xs text-slate-500" data-productos-del-plan>
             Vienen los productos del plan de los turnos de esta estación. Escribe lo que llegó; lo que no llegó, déjalo
@@ -327,7 +327,7 @@ export function FormRecepcion({
       {paso === 'envases' && (
         <>
       {con99 && (
-        <Campo etiqueta="Envases">
+        <Campo etiqueta="Envases" como="div">
           <p className="mb-2 text-xs text-slate-500">Cuántos llegaron llenos y cuántos vacíos se llevó el chofer. Lo vacío cuenta como 0.</p>
           <button
             type="button"

@@ -73,8 +73,14 @@ function NuevoTraslado({ estado, estacion, saldos, onSalir, mat }: { estado: Est
   const [autoriza, setAutoriza] = useState('')
   const [motivo, setMotivo] = useState('')
   const [hecho, setHecho] = useState(false)
+  const [extra, setExtra] = useState<string[]>([])
   const destinos = estado.estaciones.filter((e) => e.id !== estacion.id)
-  const productos = useMemo(() => [...saldos.entries()].filter(([, v]) => v > 0).sort((a, b) => (mat(a[0])?.descripcion ?? '').localeCompare(mat(b[0])?.descripcion ?? '')), [saldos]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Los que tienen saldo + los que se agreguen buscando (en la demo se puede probar aunque no haya saldo)
+  const productos = useMemo(() => {
+    const ids = new Set<string>([...saldos.entries()].filter(([, v]) => v > 0).map(([id]) => id))
+    for (const id of extra) ids.add(id)
+    return [...ids].map((id): [string, number] => [id, saldos.get(id) ?? 0]).sort((a, b) => (mat(a[0])?.descripcion ?? '').localeCompare(mat(b[0])?.descripcion ?? ''))
+  }, [saldos, extra]) // eslint-disable-line react-hooks/exhaustive-deps
   const elegidos = productos.filter(([id]) => (cant[id] ?? 0) > 0)
   const nombreDestino = destinos.find((e) => e.id === destino)?.nombre ?? ''
   const nombreAutoriza = estacion.personas.find((p) => p.id === autoriza)?.nombre ?? ''
@@ -93,6 +99,8 @@ function NuevoTraslado({ estado, estacion, saldos, onSalir, mat }: { estado: Est
         <SelectorBuscable valor={destino} opciones={destinos.map((e) => ({ id: e.id, titulo: e.nombre, subtitulo: e.zona ?? undefined }))} onCambiar={setDestino} placeholder="Buscar estación…" etiquetaBusqueda="Buscar estación" permitirVacio={false} />
       ) : null}
       {paso === 2 ? (
+        <div className="flex flex-col gap-3">
+        {productos.length === 0 ? <p className="rounded-xl bg-white px-3.5 py-3 text-base text-slate-700 ring-1 ring-inset ring-slate-300">Esta estación no tiene saldo. Busca abajo el producto que quieres probar (en la demo se permite).</p> : null}
         <ul className="flex flex-col gap-2">
           {productos.map(([id, saldo]) => (
             <li key={id} className="flex flex-col gap-2 rounded-xl bg-white px-3.5 py-3 shadow-sm ring-1 ring-inset ring-slate-300">
@@ -102,11 +110,16 @@ function NuevoTraslado({ estado, estacion, saldos, onSalir, mat }: { estado: Est
               </p>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-semibold text-slate-700">Mandas</span>
-                <Contador valor={cant[id] ?? 0} onCambiar={(n) => setCant((c) => ({ ...c, [id]: Math.min(saldo, n) }))} etiqueta={`cantidad de ${mat(id)?.descripcion}`} />
+                <Contador valor={cant[id] ?? 0} onCambiar={(n) => setCant((c) => ({ ...c, [id]: saldo > 0 ? Math.min(saldo, n) : n }))} etiqueta={`cantidad de ${mat(id)?.descripcion}`} />
               </div>
             </li>
           ))}
         </ul>
+        <div className="flex flex-col gap-1.5" data-agregar-producto-traslado>
+          <span className="text-sm font-bold text-slate-700">+ Agregar otro producto</span>
+          <SelectorBuscable valor="" opciones={estado.materiales.filter((m) => !productos.some(([id]) => id === m.id)).map((m) => ({ id: m.id, titulo: m.descripcion ?? m.codigo ?? 'Producto', subtitulo: m.codigo ?? undefined }))} onCambiar={(id) => id && setExtra((x) => [...x, id])} placeholder="Buscar producto…" etiquetaBusqueda="Buscar producto" permitirVacio={false} />
+        </div>
+        </div>
       ) : null}
       {paso === 3 ? (
         <div className="flex flex-col gap-4">

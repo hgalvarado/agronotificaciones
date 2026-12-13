@@ -314,7 +314,7 @@ export function FormAplicacion({
       {turnos.length === 0 ? (
         <Alerta tono="ambar">Esta estación no tiene turnos activos publicados desde AGL.</Alerta>
       ) : (
-        <Campo etiqueta="Turno" requerido>
+        <Campo etiqueta="Turno" requerido como="div">
           <div className="flex flex-wrap gap-2" data-selector-turno>
             {turnos.map((x) => (
               <FichaTurno
@@ -367,7 +367,7 @@ export function FormAplicacion({
       {paso === 'ddt' && (
         <>
       {turno && (
-        <Campo etiqueta="¿Qué DDT del plan aplicas?" requerido>
+        <Campo etiqueta="¿Qué DDT del plan aplicas?" requerido como="div">
           <div className="flex flex-wrap gap-2" data-ddts>
             {visibles.map((d) => {
               const marcado = fechaPlan === d.fecha
@@ -417,7 +417,7 @@ export function FormAplicacion({
         </Campo>
       )}
 
-      <Campo etiqueta="Día de aplicación" requerido>
+      <Campo etiqueta="Día de aplicación" requerido como="div">
         <div className="flex flex-wrap items-center gap-2">
           <Entrada
             type="date"
@@ -462,7 +462,7 @@ export function FormAplicacion({
 
       {paso === 'productos' && (
         <>
-      <Campo etiqueta="Productos al tanque" requerido>
+      <Campo etiqueta="Productos al tanque" requerido como="div">
         {plan.size > 0 && <p className="mb-2 text-xs text-slate-500">Vienen las cantidades del DDT elegido. Corrige lo que cambió y deja vacío lo que no se aplicó.</p>}
         {eleccion === EXTRA && <p className="mb-2 text-xs text-amber-700">Aplicación extra (fuera del plan): agrega los productos que se aplicaron.</p>}
         <EditorLineas

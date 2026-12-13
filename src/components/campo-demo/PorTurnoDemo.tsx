@@ -11,6 +11,7 @@ import { cantidad } from '@/lib/fertirriego/calculos'
 import { aplicacionesDelTurno, ddtsDelTurno, diasEntre, fechaPlanDe, textoDdt } from '@/lib/fertirriego/ddt'
 import type { EstadoCampo, Turno } from '@/lib/fertirriego/tipos'
 import { EtiquetaTurno } from '@/components/fertirriego/FichaTurno'
+import { datosEjemplo } from './datosEjemplo'
 
 const DIA = new Intl.DateTimeFormat('es-HN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 const diaCorto = (iso: string) => DIA.format(new Date(`${iso}T12:00:00Z`))
@@ -23,8 +24,12 @@ const ESTILO: Record<Estado, { texto: string; clase: string; borde: string; icon
   proximo: { texto: 'Próximo', clase: 'bg-slate-100 text-slate-800', borde: 'border-slate-400', icono: '○' },
 }
 
-export function PorTurnoDemo({ estado, turnos, onAplicar }: { estado: EstadoCampo; turnos: Turno[]; onAplicar: (turnoId: string, fechaPlan: string) => void }) {
+export function PorTurnoDemo({ estado: estadoReal, turnos: turnosReales, onAplicar }: { estado: EstadoCampo; turnos: Turno[]; onAplicar: (turnoId: string, fechaPlan: string) => void }) {
   const hoy = hoyIso()
+  const [ejemplo, setEjemplo] = useState(false)
+  const sintetico = useMemo(() => (ejemplo ? datosEjemplo(estadoReal) : null), [ejemplo, estadoReal])
+  const estado = sintetico?.estado ?? estadoReal
+  const turnos = sintetico?.turnos ?? turnosReales
   const [abiertos, setAbiertos] = useState<Record<string, boolean>>({})
   const [conAplicados, setConAplicados] = useState<Record<string, boolean>>({})
   const mat = (id: string) => estado.materiales.find((m) => m.id === id)
@@ -47,10 +52,16 @@ export function PorTurnoDemo({ estado, turnos, onAplicar }: { estado: EstadoCamp
     [estado.plan, estado.aplicaciones, turnos, hoy]
   )
 
-  if (tarjetas.length === 0) return <p className="rounded-xl bg-white px-3.5 py-3 text-base text-slate-600 ring-1 ring-inset ring-slate-200">Esta estación no tiene turnos activos.</p>
+  const interruptor = (
+    <button type="button" aria-pressed={ejemplo} onClick={() => setEjemplo((v) => !v)} className={`min-h-12 rounded-xl px-3 text-base font-bold ring-2 ring-inset ${ejemplo ? 'bg-amber-100 text-amber-900 ring-amber-500' : 'bg-white text-slate-800 ring-slate-300'}`} data-datos-ejemplo>
+      {ejemplo ? '✓ Datos de ejemplo (4 turnos, ~12 DDT cada uno)' : 'Ver con datos de ejemplo (volumen real)'}
+    </button>
+  )
+  if (tarjetas.length === 0) return <div className="flex flex-col gap-3">{interruptor}<p className="rounded-xl bg-white px-3.5 py-3 text-base text-slate-600 ring-1 ring-inset ring-slate-200">Esta estación no tiene turnos activos.</p></div>
 
   return (
     <div className="flex flex-col gap-3" data-demo-por-turno>
+      {interruptor}
       {tarjetas.map(({ t, filas }, idx) => {
         const abierto = abiertos[t.id] ?? idx === 0
         const cuenta = (e: Estado) => filas.filter((f) => f.est === e).length

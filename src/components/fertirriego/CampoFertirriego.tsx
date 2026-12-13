@@ -409,24 +409,26 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
       ) : (
         estacion && (
           <>
-            <div className="grid grid-cols-3 gap-2" role="tablist" data-pestanas>
-              {visibles.map((p) => (
-                <button
-                  key={p.clave}
-                  type="button"
-                  role="tab"
-                  aria-selected={pestana === p.clave}
-                  data-pestana={p.clave}
-                  onClick={() => setPestana(p.clave)}
-                  className={`min-h-14 rounded-xl px-2 py-2 text-base font-bold leading-tight ring-2 ring-inset transition-colors ${
-                    pestana === p.clave ? 'bg-brand-700 text-white ring-brand-700 shadow-sm' : 'bg-white text-slate-800 ring-slate-300 hover:ring-brand-500'
-                  }`}
-                >
-                  {p.nombre}
-                </button>
-              ))}
-            </div>
-            {pestana !== 'general' && estaciones.length > 1 && <EstacionCompacta nombre={estacion.nombre} ><FiltroEstaciones
+            {pestana !== 'general' && estaciones.length > 1 && estaciones.length <= 3 && (
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Estación" data-estaciones-pocas>
+                {estaciones.map((e) => (
+                  <button
+                    key={e.id}
+                    type="button"
+                    aria-pressed={e.id === estacion.id}
+                    data-estacion-boton={e.nombre}
+                    onClick={() => {
+                      setEstacionId(e.id)
+                      setProductosBitacora([])
+                    }}
+                    className={`min-h-12 flex-1 basis-32 rounded-xl px-3 text-base font-bold ring-2 ring-inset ${e.id === estacion.id ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-800 ring-slate-300'}`}
+                  >
+                    {e.id === estacion.id ? '✓ ' : ''}{e.nombre}
+                  </button>
+                ))}
+              </div>
+            )}
+            {pestana !== 'general' && estaciones.length > 3 && <EstacionCompacta nombre={estacion.nombre} ><FiltroEstaciones
               estaciones={estaciones}
               valor={estacion.id}
               onCambiar={(id) => {
@@ -456,6 +458,23 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 }
               />
             )}
+            <div className="grid grid-cols-3 gap-2" role="tablist" data-pestanas>
+              {visibles.map((p) => (
+                <button
+                  key={p.clave}
+                  type="button"
+                  role="tab"
+                  aria-selected={pestana === p.clave}
+                  data-pestana={p.clave}
+                  onClick={() => setPestana(p.clave)}
+                  className={`min-h-14 rounded-xl px-2 py-2 text-base font-bold leading-tight ring-2 ring-inset transition-colors ${
+                    pestana === p.clave ? 'bg-brand-700 text-white ring-brand-700 shadow-sm' : 'bg-white text-slate-800 ring-slate-300 hover:ring-brand-500'
+                  }`}
+                >
+                  {p.nombre}
+                </button>
+              ))}
+            </div>
             <AvisoModoPruebas estacion={estacion} />
             <span hidden data-estacion={estacion.nombre} />
 
