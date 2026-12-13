@@ -132,4 +132,4 @@
 
 - [ ] **Step 1:** Brief autocontenido para un agente sin contexto: pantallas y reportes de las tareas 3–7 en AGL (copia aislada) y AgroNoti (worktree + `next start -p 3100`, 412 px claro/oscuro): ningún reporte gerencial muestra 2B/2C/3C; detalle, selectores y captura muestran las 7; Rubio/Zamora/Espino/Sierra con su zona vieja; `foto_zonas` ANTES = DESPUÉS; permisos de un usuario de cada caso.
 - [ ] **Step 2:** Atender el informe completo (causa raíz, sin parche por parche) y una sola QA final.
-- [ ] **Step 3:** Actualizar `proyecto-seguimiento.md` (ambas copias), borrar el punto Q al aprobarse, esperar «pasa a producción»; orden de pase: código → Vercel → SQL 223, 224, 225 ×2 → verificar.
+- [ ] **Step 3:** Actualizar `proyecto-seguimiento.md` (ambas copias), borrar el punto Q al aprobarse, esperar «pasa a producción»; orden de pase: código → Vercel → SQL 223 ×2 → AGL → 225 ×2 → 224 ×2 (ver runbook de pase a producción) → verificar.
