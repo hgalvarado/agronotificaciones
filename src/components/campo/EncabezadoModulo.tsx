@@ -24,12 +24,13 @@ export function EncabezadoModulo({ titulo, icono, subtitulo, compacto = false }:
         <button
           type="button"
           aria-pressed={activa}
-          aria-label={activa ? 'Ver mejor (activado)' : 'Ver mejor: letra grande'}
+          aria-label={activa ? 'Ver mejor: letra grande activada. Toca para quitarla' : 'Ver mejor: poner letra grande y más contraste'}
           onClick={alternar}
           data-ver-mejor={activa ? 'si' : 'no'}
-          className={`min-h-11 shrink-0 rounded-full px-3.5 text-base font-extrabold ring-2 ring-inset ring-white focus:outline-none focus-visible:ring-4 ${activa ? 'bg-white text-brand-800' : 'bg-transparent text-white'}`}
+          className={`flex min-h-12 shrink-0 flex-col items-center justify-center rounded-xl px-3 leading-none ring-2 ring-inset ring-white focus:outline-none focus-visible:ring-4 ${activa ? 'bg-white text-brand-800' : 'bg-transparent text-white'}`}
         >
-          {activa ? '✓ Aa' : 'Aa'}
+          <span className="text-xl font-extrabold" aria-hidden="true">Aa</span>
+          <span className="mt-0.5 text-xs font-bold">{activa ? '✓ Ver mejor' : 'Ver mejor'}</span>
         </button>
       </header>
     )
