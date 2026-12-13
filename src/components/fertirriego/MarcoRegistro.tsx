@@ -312,7 +312,7 @@ export function MarcoRegistro({
         <div className="flex flex-wrap gap-2">
           <Boton
             variante="secundario"
-            className={asistente ? 'min-h-14 flex-none basis-28' : 'flex-1 basis-32'}
+            className={asistente ? 'min-h-14 flex-none basis-24' : 'flex-1 basis-32'}
             onClick={asistente && asistente.actual > 1 ? asistente.onAtras : (onCancelar ?? onCerrar)}
             disabled={guardando}
             data-cancelar-registro
@@ -321,11 +321,11 @@ export function MarcoRegistro({
             {asistente && asistente.actual > 1 ? '‹ Atrás' : textoCancelar}
           </Boton>
           {asistente && asistente.actual < asistente.total ? (
-            <Boton className="min-h-14 flex-1 basis-32 text-lg" onClick={asistente.onSiguiente} disabled={!asistente.puedeSeguir} data-siguiente>
+            <Boton className="min-h-14 flex-1 basis-20 text-lg" onClick={asistente.onSiguiente} disabled={!asistente.puedeSeguir} data-siguiente>
               Siguiente ›
             </Boton>
           ) : (
-            <Boton className={`flex-1 basis-32 ${asistente ? 'min-h-14 text-lg' : ''}`} onClick={() => void guardar()} disabled={guardando || !regla.si} data-guardar-registro>
+            <Boton className={`flex-1 basis-20 ${asistente ? 'min-h-14 text-lg' : ''}`} onClick={() => void guardar()} disabled={guardando || !regla.si} data-guardar-registro>
               {guardando ? 'Guardando…' : textoGuardar}
             </Boton>
           )}
