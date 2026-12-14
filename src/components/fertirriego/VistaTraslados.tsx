@@ -40,7 +40,7 @@ export function VistaTraslados({
   const enCola = new Set(pendientesLocales.map((o) => String(o.datos.traslado_id ?? '')))
   const material = (id: string) => estado.materiales.find((m) => m.id === id)
 
-  const porAutorizar = todos.filter((t) => t.estado === 'POR_AUTORIZAR' && t.creado_por !== yo.id && (t.autorizador_id === yo.id || (t.origen_id === estacion.id && estacion.permisos.autorizar_traslado)))
+  const porAutorizar = todos.filter((t) => t.estado === 'POR_AUTORIZAR' && (t.creado_por !== yo.id || estacion.permisos.autorizar_propio) && (t.autorizador_id === yo.id || (t.origen_id === estacion.id && estacion.permisos.autorizar_traslado)))
   const llegando = todos.filter((t) => t.estado === 'EN_TRANSITO' && t.destino_id === estacion.id)
   const resto0 = todos.filter((t) => !porAutorizar.includes(t) && !llegando.includes(t) && (t.origen_id === estacion.id || t.destino_id === estacion.id))
   // Lo que YO pedí y todavía espera autorización no es historial: va en su propia sección, con «Cancelar»
@@ -116,7 +116,7 @@ export function VistaTraslados({
         <div>
           <div className="mb-2"><TituloSeccion texto="Te toca autorizar" cuenta={String(porAutorizar.length)} /></div>
           <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2" data-por-autorizar>
-            {porAutorizar.map((t) => tarjeta(t, estacion.permisos.autorizar_traslado ? [{ a: 'autorizar', texto: '✔ Autorizar' }, { a: 'no_autorizar', texto: '✖ No autorizar', tono: 'malo' }] : []))}
+            {porAutorizar.map((t) => tarjeta(t, estacion.permisos.autorizar_traslado ? [{ a: 'autorizar' as const, texto: '✔ Autorizar' }, { a: 'no_autorizar' as const, texto: '✖ No autorizar', tono: 'malo' as const }, ...(t.creado_por === yo.id ? [{ a: 'cancelar' as const, texto: 'Cancelar traslado', tono: 'malo' as const }] : [])] : []))}
             {!estacion.permisos.autorizar_traslado && <p className="text-base font-semibold text-amber-900">Tu rol no puede autorizar traslados. Avísale a quien sí puede.</p>}
           </div>
         </div>
