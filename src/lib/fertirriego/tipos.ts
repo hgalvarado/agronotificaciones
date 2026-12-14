@@ -10,6 +10,8 @@ export type PermisosEstacion = {
   relevo: boolean
   trasladar: boolean
   autorizar_traslado: boolean
+  /** sql/228: puede elegirse a sí mismo para autorizar un traslado que pidió, y autorizarlo. */
+  autorizar_propio?: boolean
   anular: boolean
   en_nombre_de: boolean
   administrar: boolean

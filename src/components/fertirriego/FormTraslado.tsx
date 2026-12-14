@@ -35,7 +35,8 @@ export function FormTraslado({
   onGuardado: (m: string) => void
 }) {
   const destinos = (estado.destinos ?? []).filter((d) => d.id !== estacion.id)
-  const autorizadores = (estacion.autorizadores ?? []).filter((a) => a.id !== yo.id)
+  // Uno mismo solo si el rol tiene «Autorizar sus propios traslados» (sql/228)
+  const autorizadores = (estacion.autorizadores ?? []).filter((a) => a.id !== yo.id || estacion.permisos.autorizar_propio)
   const borrador = useBorrador<{ destino: string; autorizador: string; motivo: string; lineas: LineaEditable[] }>(
     claveBorrador('traslado', yo.id, estacion.id)
   )
