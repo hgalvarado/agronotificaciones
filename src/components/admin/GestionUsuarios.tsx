@@ -36,6 +36,7 @@ import type { PantallaDeMenu } from '@/lib/navegacion/menuBase'
 import { HistorialAccesos } from './HistorialAccesos'
 import { DataGrid, type ColumnaGrid } from '@/components/ui/DataGrid'
 import { useMemoria } from '@/lib/memoria/useMemoria'
+import { formatearWhatsapp, whatsappValido } from '@/lib/whatsapp'
 import { normalizarUsuario, problemaUsuario } from '@/lib/usuarios/alias'
 
 type RolUsuario = {
@@ -626,7 +627,7 @@ function ModalUsuario({
     roles: usuario ? (usuario.roles_ids ?? [usuario.rol_id]) : ([] as number[]),
     principal: usuario?.rol_id ?? 0,
     departamento: usuario?.departamento ?? '',
-    whatsapp: usuario?.whatsapp ?? '',
+    whatsapp: formatearWhatsapp(usuario?.whatsapp ?? ''),
     todasLasZonas: delegado ? false : (usuario?.todas_las_zonas ?? false),
     zonas: usuario?.zonas ?? [],
     estaciones: usuario?.estaciones ?? [],
@@ -868,10 +869,16 @@ function ModalUsuario({
               ))}
             </Selector>
           </Campo>
-          <Campo etiqueta="WhatsApp">
+          <Campo
+            etiqueta="WhatsApp"
+            ayudaVisible={!whatsappValido(form.whatsapp)}
+            ayuda={whatsappValido(form.whatsapp) ? undefined : 'Faltan dígitos: son 8 (9999-9999).'}
+          >
             <Entrada
               value={form.whatsapp}
-              onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
+              onChange={(e) => setForm({ ...form, whatsapp: formatearWhatsapp(e.target.value) })}
+              inputMode="tel"
+              autoComplete="off"
               placeholder="+504 9999-9999"
             />
           </Campo>

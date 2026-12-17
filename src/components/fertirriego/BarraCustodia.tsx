@@ -19,6 +19,7 @@ export function BarraCustodia({
   enLinea,
   tieneEntregaPendiente,
   onAccion,
+  onContactar,
 }: {
   estacion: Estacion
   yo: Persona
@@ -26,6 +27,8 @@ export function BarraCustodia({
   enLinea: boolean
   tieneEntregaPendiente: boolean
   onAccion: (a: Accion) => void
+  /** sql/230: abre WhatsApp con quien tiene la estación (solo si hay permiso «Contactar por WhatsApp»). */
+  onContactar?: () => void
 }) {
   const borradores = useBorradoresEstacion(yo.id, estacion.id)
   const mia = estacion.custodio_id === yo.id
@@ -51,6 +54,18 @@ export function BarraCustodia({
           </span>
         </p>
         <div className="flex flex-wrap items-center gap-2">
+          {onContactar && estacion.permisos.contactar && estacion.custodio_id && !mia && (
+            <button
+              type="button"
+              disabled={!enLinea}
+              onClick={onContactar}
+              data-contactar-custodio
+              className={`${BTN} bg-white text-brand-800 ring-brand-600/50`}
+              title={enLinea ? `Escribirle por WhatsApp a ${quien}` : 'Necesita señal'}
+            >
+              WhatsApp
+            </button>
+          )}
           {estacion.permisos.administrar && (
             <button type="button" disabled={!enLinea} onClick={() => onAccion('custodia')} data-asignar-custodia className={`${BTN} bg-white text-brand-800 ring-brand-600/50`} title={enLinea ? undefined : 'Necesita señal'}>
               Asignar

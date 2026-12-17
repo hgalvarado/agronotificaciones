@@ -12,6 +12,8 @@ export type PermisosEstacion = {
   autorizar_traslado: boolean
   /** sql/228: puede elegirse a sí mismo para autorizar un traslado que pidió, y autorizarlo. */
   autorizar_propio?: boolean
+  /** sql/230: ve el botón «WhatsApp» junto a quien tiene la estación. */
+  contactar?: boolean
   anular: boolean
   en_nombre_de: boolean
   administrar: boolean
