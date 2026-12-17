@@ -164,7 +164,7 @@ self.addEventListener('push', (evento) => {
     self.registration.showNotification(d.titulo || 'AgroNotificaciones', {
       body: d.cuerpo || '',
       icon: '/marca/icono-192.png',
-      badge: '/marca/icono-192.png',
+      badge: '/marca/badge-96.png',
       tag: d.tag || undefined,
       renotify: Boolean(d.tag),
       data: { url },
