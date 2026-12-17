@@ -10,10 +10,11 @@ const { urlDeAlerta, leerDestino, hayDestino, rutaInternaSegura, haceCuanto, arm
 
 const E = '11111111-1111-4111-8111-111111111111'
 
-test('los 4 tipos iniciales existen y tienen nombre', () => {
-  for (const t of ['cuadre_combustible', 'mantenimiento_vencido', 'saldo_negativo', 'capacidad_llena']) {
+test('los tipos vigentes existen y los quitados ya no se ofrecen', () => {
+  for (const t of ['cuadre_combustible', 'mantenimiento_vencido', 'saldo_negativo']) {
     assert.ok(TIPOS_ALERTA.some((x) => x.id === t), t)
   }
+  assert.ok(!TIPOS_ALERTA.some((x) => x.id === 'aplicacion_pendiente' || x.id === 'capacidad_llena'))
   assert.equal(nombreTipo('no_existe'), 'Otros')
 })
 

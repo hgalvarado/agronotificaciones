@@ -7,13 +7,12 @@
 export type TipoAlerta = 'cuadre_combustible' | 'descuadre_combustible' | 'aplicacion_pendiente' | 'mantenimiento_vencido' | 'saldo_negativo' | 'capacidad_llena' | 'otro'
 export type Gravedad = 'alta' | 'media' | 'baja'
 
+/** Tipos que se pueden filtrar y activar. «aplicacion_pendiente» y «capacidad_llena» ya no se generan (sql/229). */
 export const TIPOS_ALERTA: { id: TipoAlerta; nombre: string }[] = [
   { id: 'cuadre_combustible', nombre: 'Cuadre de combustible' },
   { id: 'descuadre_combustible', nombre: 'Descuadre del tanque' },
-  { id: 'aplicacion_pendiente', nombre: 'Aplicación pendiente' },
   { id: 'mantenimiento_vencido', nombre: 'Mantenimiento' },
   { id: 'saldo_negativo', nombre: 'Saldo negativo' },
-  { id: 'capacidad_llena', nombre: 'Capacidad llena' },
   { id: 'otro', nombre: 'Otros' },
 ]
 
