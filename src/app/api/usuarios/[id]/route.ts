@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { formatearWhatsapp, whatsappValido } from '@/lib/whatsapp'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { exigirPermiso } from '@/lib/permisos/portero'
 import { ahoraIso } from '@/lib/fechas'
@@ -70,7 +71,12 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     const cambios: Record<string, unknown> = {}
     if (nombre !== undefined) cambios.nombre = nombre
     if (departamento !== undefined) cambios.departamento = departamento || null
-    if (whatsapp !== undefined) cambios.whatsapp = whatsapp || null
+    if (whatsapp !== undefined) {
+      if (whatsapp && !whatsappValido(String(whatsapp))) {
+        return NextResponse.json({ error: 'El WhatsApp debe tener 8 dígitos de Honduras (ejemplo: 9999-9999).' }, { status: 400 })
+      }
+      cambios.whatsapp = whatsapp ? formatearWhatsapp(String(whatsapp)) : null
+    }
     if (activo !== undefined) cambios.activo = activo
     if (usuarioCorto !== undefined) cambios.usuario = usuarioCorto
 

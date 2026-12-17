@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { formatearWhatsapp, whatsappValido } from '@/lib/whatsapp'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { exigirPermiso } from '@/lib/permisos/portero'
 import { accesosSinMigracion93, leerRoles, rolesPorPerfil, validarRoles } from '@/lib/usuarios/rolesPerfil'
@@ -104,6 +105,9 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { email, password, nombre, departamento, whatsapp, zonas, todas_las_zonas } = body
     const roles = leerRoles(body)
+    if (whatsapp && !whatsappValido(String(whatsapp))) {
+      return NextResponse.json({ error: 'El WhatsApp debe tener 8 dígitos de Honduras (ejemplo: 9999-9999).' }, { status: 400 })
+    }
     // «Usuario (AGL)» (174): opcional; el correo sigue siendo obligatorio.
     let usuarioCorto: string | null = null
     try {
@@ -158,7 +162,7 @@ export async function POST(request: NextRequest) {
       nombre,
       rol_id: roles.principal,
       departamento: departamento || null,
-      whatsapp: whatsapp || null,
+      whatsapp: whatsapp ? formatearWhatsapp(String(whatsapp)) : null,
       activo: true,
     }
     // Solo si se escribió: sin la 174 la columna no existe y el alta de siempre debe seguir funcionando.

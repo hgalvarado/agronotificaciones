@@ -57,6 +57,7 @@ import { ResolverTraslado, type AccionTraslado } from './ResolverTraslado'
 import { FormRecepcion } from './FormRecepcion'
 import { PanelEstacion } from './PanelEstacion'
 import { BarraCustodia } from './BarraCustodia'
+import { enlaceWhatsapp } from '@/lib/whatsapp'
 import { olvidarCodigoEntrega } from './PantallaCodigo'
 import { RegistroServiceWorker } from './RegistroServiceWorker'
 import { VistaBitacora } from './VistaBitacora'
@@ -310,6 +311,17 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
     setTimeout(() => setAviso((a) => (a === m ? null : a)), 6000)
   }
 
+  /** Botón «WhatsApp» de la barra de custodia: pide el contacto del encargado (solo con permiso) y abre su conversación. */
+  async function contactarCustodio() {
+    if (!estacion) return
+    const { data, error } = await campo.supabase.rpc('fn_fert_contacto_custodio', { p_estacion: estacion.id })
+    if (error) return guardado(error.message || 'No se pudo abrir WhatsApp.')
+    const c = (data ?? {}) as { nombre?: string | null; whatsapp?: string | null; estacion?: string | null }
+    if (!c.nombre) return guardado('Esta estación no tiene a nadie a cargo.')
+    if (!c.whatsapp) return guardado(`${c.nombre} no tiene WhatsApp registrado. Pídele al administrador que lo agregue en Usuarios.`)
+    window.location.assign(enlaceWhatsapp(c.whatsapp, `Hola ${c.nombre.split(' ')[0]}, te escribo por la estación ${c.estacion ?? estacion.nombre}.`))
+  }
+
   /** «Corregir y reenviar» (Envíos): abre el formulario de ese tipo, en su estación, para registrarlo bien. */
   function corregirEnvio(o: Operacion) {
     const est = typeof o.datos.estacion_id === 'string' ? o.datos.estacion_id : ''
@@ -445,6 +457,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 regla={puedeRegistrar(estacion, estado.yo, modoRegistro)}
                 enLinea={enLinea}
                 tieneEntregaPendiente={Boolean(entregaPendiente)}
+                onContactar={() => void contactarCustodio()}
                 onAccion={(a) =>
                   setVentana(
                     a === 'entregar'
