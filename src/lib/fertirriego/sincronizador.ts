@@ -18,6 +18,7 @@ import { leerCuadreAjustado, textoCuadreAjustado } from '@/lib/campo/cuadreAjust
 import { importarLlave, type LlavePersona } from './codigo'
 import type { EstadoCampo, Operacion } from './tipos'
 import { faltaFuncion, fusionarLiviano, liviandadPosible, type ModuloLiviano } from './liviano'
+import { fusionarNucleo } from './porPartes'
 
 export type { ModuloLiviano } from './liviano'
 
@@ -159,7 +160,8 @@ async function sincronizarUnaVez(
       registrarFallaSync(e2, { fase: 'bajar_estado' })
       return { ...r, error: e2.message }
     }
-    estado = completo as EstadoCampo
+    // 232: el núcleo (45 días; plan de ±30 días) manda en su ventana; lo más viejo ya bajado (tramos, turnos completos) se conserva
+    estado = fusionarNucleo((await almacen.leerEstado()).estado, completo as EstadoCampo)
   }
   await almacen.guardarEstado(estado, ahoraIso())
   r.estado = estado

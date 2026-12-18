@@ -27,6 +27,7 @@ import { correccionDelNuevo, correccionDelOriginal, esCorregible } from '@/lib/f
 import { DetalleCorreccion } from './Correccion'
 import { MarcoRegistro } from './MarcoRegistro'
 import { fechaLegible } from '@/components/campo/kit'
+import { movimientosConocidos } from '@/lib/fertirriego/porPartes'
 
 const NOMBRE_DOC: Record<string, string> = {
   recepcion: 'Recepción',
@@ -101,7 +102,9 @@ export function DetalleDocumento({
   // null = solo ver el detalle (el pie dice «Listo»)
   const [modo, setModo] = useState<'anular' | 'devolver' | null>(null)
   const [motivo, setMotivo] = useState('')
-  const movs = estado.movimientos.filter((m) => m.documento_id === documentoId)
+  // 232: los del libro + los que llegaron con un turno completo (un registro viejo se abre desde «Por turno»)
+  const conocidos = movimientosConocidos(estado)
+  const movs = conocidos.filter((m) => m.documento_id === documentoId)
   const material = (id: string) => estado.materiales.find((m) => m.id === id)
   const envase = (id: string) => (estado.envases_tipos ?? []).find((e) => e.id === id)?.nombre ?? 'Envase'
   const turno = (id: string | null | undefined) => (id ? estado.turnos.find((t) => t.id === id)?.turno : undefined)
@@ -114,7 +117,7 @@ export function DetalleDocumento({
   const dev = documentoTipo === 'devolucion_bodega' ? vistaDevolucion(estado, cola ?? [], documentoId, persona) : null
   const anulado =
     Boolean(dev?.anulado_at) ||
-    movs.some((m) => estado.movimientos.some((x) => x.anula_id === m.id)) || Boolean(recepcion?.anulado_at || aplicacion?.anulado_at || conteo?.anulado_at)
+    movs.some((m) => conocidos.some((x) => x.anula_id === m.id)) || Boolean(recepcion?.anulado_at || aplicacion?.anulado_at || conteo?.anulado_at)
   const motivoAnulacion = dev?.motivo_anulacion ?? recepcion?.motivo_anulacion ?? aplicacion?.motivo_anulacion ?? conteo?.motivo_anulacion ?? null
   const autor = dev?.registrado_por ?? recepcion?.registrado_por ?? aplicacion?.registrado_por ?? conteo?.registrado_por ?? movs[0]?.registrado_por ?? envasesMovs[0]?.registrado_por ?? null
   const fechaHora = dev?.fecha_hora ?? recepcion?.fecha_hora ?? aplicacion?.fecha_hora ?? conteo?.fecha_hora ?? movs[0]?.fecha_hora ?? envasesMovs[0]?.fecha_hora ?? null

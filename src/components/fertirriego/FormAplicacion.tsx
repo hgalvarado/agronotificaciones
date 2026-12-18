@@ -16,7 +16,7 @@
  * saldos, libro ni envases). Alerta fija arriba con la fecha límite del permiso.
  */
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Alerta, Boton, Campo, Entrada } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
 import { avisoDeTurno, ordenarTurnos } from '@/lib/fertirriego/fichaTurno'
@@ -70,6 +70,7 @@ export function FormAplicacion({
   registrar,
   onCerrar,
   onGuardado,
+  cargarTurno,
 }: {
   /** sql/170 · Corregir: el formulario lleno con la aplicación original (dentro de ProveedorCorreccion). */
   inicial?: DatosAplicacion
@@ -88,6 +89,8 @@ export function FormAplicacion({
   registrar: (...ops: Operacion[]) => Promise<void>
   onCerrar: () => void
   onGuardado: (m: string) => void
+  /** 232: al elegir un turno se baja su plan y sus aplicaciones completos (el teléfono solo trae hoy ±30 días de todos). */
+  cargarTurno?: (turnoId: string) => void
 }) {
   const con99 = Array.isArray(estado.envases_tipos)
   // Ciclo en curso primero y el ciclo siempre a la vista: el mismo turno existe en Ciclo 1 y en Ciclo 2
@@ -128,6 +131,10 @@ export function FormAplicacion({
   useAutoguardado(borrador, { turno, fecha, ejecutor2, editadas, eleccion: elegida, productosNuevos: productos.nuevos, horas: horasEditadas })
 
   const t = turnos.find((x) => x.id === turno)
+  useEffect(() => {
+    if (turno) cargarTurno?.(turno)
+    // bucle-ok: una sola petición por turno elegido (cargarTurno no repite si ya está o si falló)
+  }, [turno, cargarTurno])
   const elegirTurno = (id: string) => {
     setTurno(id)
     setElegida(null)

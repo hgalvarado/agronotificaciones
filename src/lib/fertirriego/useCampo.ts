@@ -19,6 +19,8 @@ import { ocultarCorregidos, type LlamadaCorregir } from './corregir'
 import { nuevoId } from './operaciones'
 import { guardarRechazos, juntarRechazos, leerRechazos, podarRechazos } from '@/lib/campo/rechazosGuardados'
 import { sincronizar, type ModuloLiviano } from './sincronizador'
+import { fusionarTramo, fusionarTurno, siguienteTramo, turnoCompleto, type TramoFert, type TurnoCompleto } from './porPartes'
+import { ahoraIso } from '@/lib/fechas/zona'
 import type { LlavePersona } from './codigo'
 import type { EstadoCampo, Operacion } from './tipos'
 
@@ -32,6 +34,19 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
   const supabase = useMemo(() => createClient(), [])
   const almacen = useRef<AlmacenLocal | null>(null)
   const [estado, setEstado] = useState<EstadoCampo | null>(null)
+  /** Lo último en pantalla: la sincronización, los tramos y los turnos se juntan sobre esto (no sobre un render viejo). */
+  const estadoRef = useRef<EstadoCampo | null>(null)
+  const poner = useCallback((e: EstadoCampo | null) => {
+    estadoRef.current = e
+    setEstado(e)
+  }, [])
+  // 232 · carga por partes: tramos anteriores y turnos completos, solo cuando la persona los necesita
+  const [cargandoHistorial, setCargandoHistorial] = useState(false)
+  const [errorHistorial, setErrorHistorial] = useState<string | null>(null)
+  const historialEnCurso = useRef(false)
+  const [turnosCargando, setTurnosCargando] = useState<string[]>([])
+  const [erroresTurno, setErroresTurno] = useState<Record<string, string>>({})
+  const turnosEnCurso = useRef(new Set<string>())
   const [cola, setCola] = useState<Operacion[]>([])
   const [sincronizadoEn, setSincronizadoEn] = useState<string | null>(null)
   const [cargando, setCargando] = useState(true)
@@ -47,8 +62,9 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
 
   /** Quita al instante un documento eliminado (sql/119) del estado en pantalla; la sincronización trae después la verdad. */
   const quitarDocumento = useCallback((documentoId: string) => {
-    setEstado((e) => (e ? quitarDocumentoDelEstado(e, documentoId) : e))
-  }, [])
+    const actual = estadoRef.current
+    poner(actual ? quitarDocumentoDelEstado(actual, documentoId) : actual)
+  }, [poner])
 
   const recargarCola = useCallback(async () => {
     if (almacen.current) {
@@ -68,14 +84,14 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     // Apenas baja el estado se refresca TODO junto (estado + cola + hora): sin parpadeos ni esperas por las llaves
     const alEstado = async (e: EstadoCampo) => {
       const c = almacen.current ? await almacen.current.listarCola() : null
-      setEstado(e)
+      poner(e)
       setSincronizadoEn(new Date().toISOString())
       if (c) setCola(c)
     }
     const r = await sincronizar(almacen.current, supabase, alEstado, modulo)
     setSincronizando(false)
     if (r.estado) {
-      setEstado(r.estado)
+      poner(r.estado)
       setSincronizadoEn(new Date().toISOString())
     }
     setConexion(r.sinRed ? 'sin_senal' : 'en_linea')
@@ -96,7 +112,7 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     // uno cada 2 minutos, aunque se sincronice seguido
     void enviarLatido()
     return r
-  }, [supabase, recargarCola, modulo])
+  }, [supabase, recargarCola, modulo, poner])
 
   // Los avisos «No se aceptó» sobreviven a recargar (por persona, con tope y caducidad). Se leen UNA vez; el primer guardado
   // (que corre en el MISMO ciclo que la lectura, con la lista aún vacía) se salta para no borrar lo leído.
@@ -132,7 +148,7 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
         almacen.current = a
         const guardado = await a.leerEstado()
         if (!vivo) return
-        setEstado(guardado.estado)
+        poner(guardado.estado)
         setSincronizadoEn(guardado.sincronizadoEn)
         setCola(await a.listarCola())
         setLlaves(await a.leerLlaves())
@@ -147,7 +163,7 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     return () => {
       vivo = false
     }
-  }, [usuarioId, sincronizarAhora, supabase])
+  }, [usuarioId, sincronizarAhora, supabase, poner])
 
   // Volvió la señal / volvió a la pantalla / cada minuto si hay pendientes
   useEffect(() => {
@@ -173,6 +189,79 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
       clearInterval(reloj)
     }
   }, [sincronizarAhora, cola])
+
+  const mensajeDeRed = (e: unknown, texto: string) => {
+    const mensaje = e instanceof Error ? e.message : ''
+    const sinRed = (typeof navigator !== 'undefined' && !navigator.onLine) || /fetch|network|Failed|Load failed/i.test(mensaje)
+    return sinRed ? 'Sin señal: no se pudo traer lo anterior.' : mensaje || texto
+  }
+
+  /**
+   * 232 · Pide tramos anteriores del libro hasta cubrir `fecha` (o UN tramo de 30 días si no se dice fecha). Uno a la vez; lo
+   * pedido se guarda en el teléfono. Nunca se repite solo: si falla, avisa y espera a que la persona reintente.
+   */
+  const cargarHistorial = useCallback(
+    async (fecha?: string) => {
+      if (historialEnCurso.current) return
+      historialEnCurso.current = true
+      setCargandoHistorial(true)
+      setErrorHistorial(null)
+      try {
+        for (let vuelta = 0; vuelta < 6; vuelta++) {
+          const actual = estadoRef.current
+          if (!actual || actual.hay_mas === false) break
+          const cubierto = actual.cubierto_desde
+          if (!cubierto || (fecha && cubierto <= fecha)) break
+          const tramo = siguienteTramo(cubierto, fecha)
+          const { data, error: e } = await supabase.rpc('fn_fert_historial', { p_desde: tramo.desde, p_hasta: tramo.hasta })
+          if (e) throw new Error(e.message)
+          const nuevo = fusionarTramo(estadoRef.current ?? actual, data as TramoFert)
+          poner(nuevo)
+          try {
+            await almacen.current?.guardarEstado(nuevo, (await almacen.current.leerEstado()).sincronizadoEn ?? ahoraIso())
+          } catch {
+            // sin espacio: se sigue con lo que hay en pantalla
+          }
+          if (!fecha) break // al desplazarse: un tramo por vez
+        }
+      } catch (e) {
+        setErrorHistorial(mensajeDeRed(e, 'No se pudo traer lo anterior.'))
+      } finally {
+        historialEnCurso.current = false
+        setCargandoHistorial(false)
+      }
+    },
+    [supabase, poner]
+  )
+
+  /** 232 · Baja TODO el plan y todas las aplicaciones de un turno (al abrirlo). Si ya está (y no caducó) no hace nada; si falla no se repite solo. */
+  const cargarTurno = useCallback(
+    async (turnoId: string) => {
+      if (!turnoId || turnosEnCurso.current.has(turnoId) || turnoCompleto(estadoRef.current, turnoId)) return
+      turnosEnCurso.current.add(turnoId)
+      setTurnosCargando([...turnosEnCurso.current])
+      setErroresTurno((p) => (p[turnoId] ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== turnoId)) : p))
+      try {
+        const { data, error: e } = await supabase.rpc('fn_fert_turno_completo', { p_turno: turnoId })
+        if (e) throw new Error(e.message)
+        const actual = estadoRef.current
+        if (!actual) return
+        const nuevo = fusionarTurno(actual, data as TurnoCompleto)
+        poner(nuevo)
+        try {
+          await almacen.current?.guardarEstado(nuevo, (await almacen.current.leerEstado()).sincronizadoEn ?? ahoraIso())
+        } catch {
+          // sin espacio: se sigue con lo que hay en pantalla
+        }
+      } catch (e) {
+        setErroresTurno((p) => ({ ...p, [turnoId]: mensajeDeRed(e, 'No se pudo traer el turno completo.').replace('lo anterior', 'el turno completo') }))
+      } finally {
+        turnosEnCurso.current.delete(turnoId)
+        setTurnosCargando([...turnosEnCurso.current])
+      }
+    },
+    [supabase, poner]
+  )
 
   /** Guarda en el teléfono (siempre) y luego intenta enviar. Varios registros van juntos y en orden. */
   const registrar = useCallback(
@@ -289,6 +378,12 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     cerrarAviso: (id: string) => setAvisos((p) => p.filter((x) => x.id !== id)),
     cerrarRechazo: (id: string) => setRechazos((p) => p.filter((x) => x.id !== id)),
     quitarDocumento,
+    cargarHistorial,
+    cargandoHistorial,
+    errorHistorial,
+    cargarTurno,
+    turnosCargando,
+    erroresTurno,
     preferencia,
     guardarPreferencia,
   }
