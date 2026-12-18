@@ -690,6 +690,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 onEliminado={(m, documentoId) => {
                   setVentana(null)
                   campo.quitarDocumento(documentoId)   // desaparece al instante; la sincronización trae después la verdad
+                  campo.marcarCambioViejo()   // si era un registro viejo, lo viejo que ya se tenía se vuelve a pedir
                   guardado(m)
                   void campo.sincronizarAhora()
                 }}

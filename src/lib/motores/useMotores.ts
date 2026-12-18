@@ -15,6 +15,7 @@ import { esperaMs } from '@/lib/errores/cola'
 import { AlmacenLocal } from '@/lib/fertirriego/almacenLocal'
 import { normalizarEstado, type EstadoMotores } from './estado'
 import { fusionarNucleo, fusionarTramo, siguienteTramo, type TramoHistorial } from './historial'
+import { hastaDondeRefrescar } from '@/lib/campo/refrescoViejo'
 
 const CLAVE = 'mot_estado'
 
@@ -37,6 +38,11 @@ export function useMotores(usuarioId: string) {
   const [cargandoHistorial, setCargandoHistorial] = useState(false)
   const [errorHistorial, setErrorHistorial] = useState<string | null>(null)
   const historialEnCurso = useRef(false)
+  /** Se pidió un refresco de lo viejo mientras corría otro tramo: al terminar se hace (la fecha más antigua pedida). */
+  const historialPendiente = useRef<string | null>(null)
+  /** Se registró/anuló/corrigió algo con fecha anterior a la ventana: la próxima bajada olvida lo viejo y lo vuelve a pedir (B1). */
+  const pedidoViejo = useRef<{ fechas: string[]; sinFecha: boolean } | null>(null)
+  const cargarHistorialRef = useRef<(fecha?: string) => Promise<void>>(async () => undefined)
 
   /** Cambia lo que se ve y lo que se guarda para trabajar sin señal. */
   const poner = useCallback((nuevo: EstadoMotores) => {
@@ -60,16 +66,25 @@ export function useMotores(usuarioId: string) {
       }
       enCurso.current = true
       setCargando(true)
+      const pedido = pedidoViejo.current
+      pedidoViejo.current = null
       try {
         const { data, error: e } = await supabase.rpc('fn_mot_estado_campo')
         if (e) throw new Error(e.message)
         // 231: el núcleo (últimos 21 días) manda en su ventana; lo más viejo ya bajado se conserva
-        const nuevo = fusionarNucleo(estadoRef.current, normalizarEstado(data as EstadoMotores))
+        const nucleo = normalizarEstado(data as EstadoMotores)
+        const previo = estadoRef.current
+        // B1 (QA 2026-12-18): un registro con fecha anterior a la ventana no viene en el núcleo ni estaba en lo viejo: se olvida lo viejo y se vuelve a pedir
+        const ventana = nucleo.desde ?? null
+        const hasta = pedido && ventana ? hastaDondeRefrescar({ ventana, cubierto: previo?.cubierto_desde ?? null, fechas: pedido.fechas, sinFecha: pedido.sinFecha }) : null
+        const nuevo = fusionarNucleo(hasta ? null : previo, nucleo)
         poner(nuevo)
+        if (hasta) setTimeout(() => void cargarHistorialRef.current(hasta), 0)
         setError(null)
         fallos.current = 0
         proximo.current = 0
       } catch (e) {
+        if (pedido && !pedidoViejo.current) pedidoViejo.current = pedido // no se bajó: el pedido de refrescar lo viejo sigue en pie
         fallos.current++
         proximo.current = Date.now() + Math.max(esperaMs(fallos.current), 60_000)
         const mensaje = e instanceof Error ? e.message : ''
@@ -142,7 +157,10 @@ export function useMotores(usuarioId: string) {
    */
   const cargarHistorial = useCallback(
     async (fecha?: string) => {
-      if (historialEnCurso.current) return
+      if (historialEnCurso.current) {
+        if (fecha && (!historialPendiente.current || fecha < historialPendiente.current)) historialPendiente.current = fecha
+        return
+      }
       historialEnCurso.current = true
       setCargandoHistorial(true)
       setErrorHistorial(null)
@@ -168,11 +186,23 @@ export function useMotores(usuarioId: string) {
       } finally {
         historialEnCurso.current = false
         setCargandoHistorial(false)
+        const pendiente = historialPendiente.current
+        historialPendiente.current = null
+        if (pendiente) setTimeout(() => void cargarHistorialRef.current(pendiente), 0)
       }
     },
     [supabase, poner]
   )
+  useEffect(() => {
+    cargarHistorialRef.current = cargarHistorial
+  }, [cargarHistorial])
 
   const actualizar = useCallback(() => void bajar(true), [bajar])
-  return { estado, cargando, error, actualizar, cargarHistorial, cargandoHistorial, errorHistorial }
+  /** Algo se registró/corrigió/anuló: si es de una fecha vieja (o no se sabe cuál), la próxima bajada vuelve a pedir lo viejo (B1). */
+  const registradoEn = useCallback((fechas: string[], sinFecha: boolean) => {
+    if (!fechas.length && !sinFecha) return
+    const p = pedidoViejo.current ?? { fechas: [], sinFecha: false }
+    pedidoViejo.current = { fechas: [...p.fechas, ...fechas], sinFecha: p.sinFecha || sinFecha }
+  }, [])
+  return { estado, cargando, error, actualizar, registradoEn, cargarHistorial, cargandoHistorial, errorHistorial }
 }

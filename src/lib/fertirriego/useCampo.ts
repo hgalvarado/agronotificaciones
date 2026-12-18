@@ -44,6 +44,12 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
   const [cargandoHistorial, setCargandoHistorial] = useState(false)
   const [errorHistorial, setErrorHistorial] = useState<string | null>(null)
   const historialEnCurso = useRef(false)
+  /** Se pidió un refresco de lo viejo mientras corría otro tramo: al terminar se hace (la fecha más antigua pedida). */
+  const historialPendiente = useRef<string | null>(null)
+  /** Cambió algo en una fecha vieja (corregir, eliminar): la próxima sincronización olvida lo viejo y lo vuelve a pedir. */
+  const pedidoViejo = useRef<{ fechas: string[]; sinFecha: boolean } | null>(null)
+  /** Lo que se hace al terminar una sincronización que dejó viejo un tramo (se asigna más abajo, con las cargas ya definidas). */
+  const despuesDeSync = useRef<(r: { refrescarDesde?: string; turnosPrevios?: string[] }) => void>(() => undefined)
   const [turnosCargando, setTurnosCargando] = useState<string[]>([])
   const [erroresTurno, setErroresTurno] = useState<Record<string, string>>({})
   const turnosEnCurso = useRef(new Set<string>())
@@ -82,17 +88,22 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     if (!almacen.current) return
     setSincronizando(true)
     // Apenas baja el estado se refresca TODO junto (estado + cola + hora): sin parpadeos ni esperas por las llaves
-    const alEstado = async (e: EstadoCampo) => {
+    const alEstado = async (e: EstadoCampo, rehacer?: () => EstadoCampo) => {
       const c = almacen.current ? await almacen.current.listarCola() : null
-      poner(e)
+      poner(rehacer ? rehacer() : e) // B2: se junta con lo que haya en pantalla AHORA (un tramo o turno que llegó mientras tanto no se pierde)
       setSincronizadoEn(new Date().toISOString())
       if (c) setCola(c)
     }
-    const r = await sincronizar(almacen.current, supabase, alEstado, modulo, () => estadoRef.current)
+    const r = await sincronizar(almacen.current, supabase, alEstado, modulo, () => estadoRef.current, () => {
+      const p = pedidoViejo.current
+      pedidoViejo.current = null
+      return p
+    })
     setSincronizando(false)
     if (r.estado) {
-      poner(r.estado)
+      poner(r.rehacer ? r.rehacer() : r.estado)
       setSincronizadoEn(new Date().toISOString())
+      if (r.refrescarDesde) despuesDeSync.current(r)
     }
     setConexion(r.sinRed ? 'sin_senal' : 'en_linea')
     setError(r.error)
@@ -202,7 +213,10 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
    */
   const cargarHistorial = useCallback(
     async (fecha?: string) => {
-      if (historialEnCurso.current) return
+      if (historialEnCurso.current) {
+        if (fecha && (!historialPendiente.current || fecha < historialPendiente.current)) historialPendiente.current = fecha
+        return
+      }
       historialEnCurso.current = true
       setCargandoHistorial(true)
       setErrorHistorial(null)
@@ -229,6 +243,9 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
       } finally {
         historialEnCurso.current = false
         setCargandoHistorial(false)
+        const pendiente = historialPendiente.current
+        historialPendiente.current = null
+        if (pendiente) setTimeout(() => despuesDeSync.current({ refrescarDesde: pendiente }), 0)
       }
     },
     [supabase, poner]
@@ -336,6 +353,15 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     await almacen.current?.guardarPreferencia(clave, valor)
   }, [])
 
+  // B1: tras una sincronización que dejó viejo un tramo (se registró/corrigió algo con fecha anterior a la ventana) se vuelve a pedir
+  // lo anterior hasta esa fecha y los últimos turnos completos que se tenían (pocos: el resto se pide al abrirlos)
+  useEffect(() => {
+    despuesDeSync.current = (r) => {
+      if (r.refrescarDesde) void cargarHistorial(r.refrescarDesde)
+      for (const id of (r.turnosPrevios ?? []).slice(-3)) void cargarTurno(id)
+    }
+  }, [cargarHistorial, cargarTurno])
+
   /**
    * sql/170 · «Corregir»: SIEMPRE en línea (la base anula y guarda en una sola transacción). Sin señal, avisa.
    * Después se sincroniza para traer lo corregido (y, si fue el administrador, quitar el original de la vista).
@@ -348,10 +374,19 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
         if (/fetch|network|Failed/i.test(e.message)) throw new Error('Necesitas señal para corregir.')
         throw new Error(e.message)
       }
+      pedidoViejo.current = { fechas: [], sinFecha: true } // B1: puede ser un registro viejo: se vuelve a pedir lo viejo que ya se tenía
       await sincronizarAhora()
     },
     [supabase, sincronizarAhora]
   )
+
+  /** Cambió algo (se eliminó, se anuló) en una fecha vieja: la próxima sincronización vuelve a pedir lo viejo que ya se tenía (y esa fecha). */
+  const marcarCambioViejo = useCallback((fecha?: string) => {
+    const p = pedidoViejo.current ?? { fechas: [], sinFecha: false }
+    if (fecha) p.fechas.push(fecha.slice(0, 10))
+    else p.sinFecha = true
+    pedidoViejo.current = p
+  }, [])
 
   // sql/170: lo que el administrador corrigió en silencio no se muestra en ninguna vista (como si siempre fuera el corregido)
   const estadoVisible = useMemo(() => (estado ? ocultarCorregidos(estado) : estado), [estado])
@@ -384,6 +419,7 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     cargarTurno,
     turnosCargando,
     erroresTurno,
+    marcarCambioViejo,
     preferencia,
     guardarPreferencia,
   }

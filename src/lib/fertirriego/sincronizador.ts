@@ -18,7 +18,8 @@ import { leerCuadreAjustado, textoCuadreAjustado } from '@/lib/campo/cuadreAjust
 import { importarLlave, type LlavePersona } from './codigo'
 import type { EstadoCampo, Operacion } from './tipos'
 import { faltaFuncion, fusionarLiviano, liviandadPosible, type ModuloLiviano } from './liviano'
-import { fusionarNucleo } from './porPartes'
+import { diaLocal, fusionarNucleo } from './porPartes'
+import { diaDeOperacion, hastaDondeRefrescar } from '@/lib/campo/refrescoViejo'
 
 export type { ModuloLiviano } from './liviano'
 
@@ -35,6 +36,15 @@ export type ResultadoSincronizacion = {
   nuevosRechazos: { id: string; resumen: string; mensaje: string }[]
   /** 190: avisos informativos para quien registró (el sistema ajustó su tanque). Una vez por operación. */
   nuevosAvisos: { id: string; texto: string }[]
+  /**
+   * 232: lo registrado/corregido en una fecha ANTERIOR a la ventana dejó viejo lo que el teléfono tenía de ese tramo: el estado
+   * se armó SIN lo viejo y la pantalla debe volver a pedir los tramos hasta esta fecha (`cargarHistorial`) y los turnos que
+   * tenía completos (`turnosPrevios`, `cargarTurno`).
+   */
+  refrescarDesde?: string
+  turnosPrevios?: string[]
+  /** 232: vuelve a armar el estado juntando el núcleo con LO QUE HAY EN PANTALLA AHORA (un tramo o turno que llegó mientras tanto no se pierde). */
+  rehacer?: () => EstadoCampo
 }
 
 type Respuesta = { id: string; estado: string; mensaje: string | null; observaciones: string[] | null }
@@ -72,9 +82,10 @@ export function sobreDe(op: Operacion, ahora = new Date()) {
 async function sincronizarUnaVez(
   almacen: AlmacenLocal,
   supabase: SupabaseClient,
-  alEstado?: (e: EstadoCampo) => void | Promise<void>,
+  alEstado?: (e: EstadoCampo, rehacer?: () => EstadoCampo) => void | Promise<void>,
   modulo?: ModuloLiviano,
-  estadoEnPantalla?: () => EstadoCampo | null
+  estadoEnPantalla?: () => EstadoCampo | null,
+  pedidoViejo?: () => { fechas: string[]; sinFecha: boolean } | null
 ): Promise<ResultadoSincronizacion> {
   const r: ResultadoSincronizacion = { enviados: 0, rechazados: 0, estado: null, sinRed: false, error: null, nuevosRechazos: [], nuevosAvisos: [] }
   // 165: se baja lo liviano solo si todo lo enviado es de lo que el liviano deja al día
@@ -145,6 +156,7 @@ async function sincronizarUnaVez(
 
   // 2 · Bajar el estado nuevo (saldos, movimientos, catálogos). Motores/Inyección/Envíos: el liviano (165)
   let estado: EstadoCampo | null = null
+  let pantallaAlArmar: EstadoCampo | null = null
   if (liviano && modulo) {
     const { data: liv, error: eL } = await supabase.rpc('fn_fert_estado_campo_liviano', { p_modulo: modulo })
     if (eL && !faltaFuncion(eL)) {
@@ -163,7 +175,30 @@ async function sincronizarUnaVez(
     }
     // 232: el núcleo (14 días; plan hasta hoy+14) manda en su ventana; lo más viejo ya bajado (tramos, turnos completos) se conserva.
     // Se junta con lo que está en PANTALLA (si lo hay): un tramo o turno que llegó mientras tanto aún no se guardó en el teléfono.
-    estado = fusionarNucleo(estadoEnPantalla?.() ?? (await almacen.leerEstado()).estado, completo as EstadoCampo)
+    const nucleo = completo as EstadoCampo
+    const enPantalla = estadoEnPantalla?.() ?? null
+    const previo = enPantalla ?? (await almacen.leerEstado()).estado
+    // B1 (QA 2026-12-18): lo aceptado en esta vuelta (o corregido/anulado desde la pantalla) con fecha anterior a la ventana no viene en el
+    // núcleo ni estaba en lo viejo bajado: se olvida lo viejo y la pantalla lo vuelve a pedir hasta esa fecha.
+    const pedido = pedidoViejo?.() ?? null
+    const fechas = pedido ? [...pedido.fechas] : []
+    let sinFecha = pedido?.sinFecha ?? false
+    for (const o of await almacen.listarCola()) {
+      if (o.estado_local !== 'ACEPTADO' && o.estado_local !== 'OBSERVADO') continue
+      const d = diaDeOperacion(o.datos)
+      if (d) fechas.push(d)
+      else if (o.tipo === 'anulacion') sinFecha = true
+    }
+    const hasta = nucleo.plan_desde ? hastaDondeRefrescar({ ventana: diaLocal(nucleo.desde), cubierto: previo?.cubierto_desde ?? null, fechas, sinFecha }) : null
+    estado = fusionarNucleo(hasta ? null : previo, nucleo)
+    if (hasta) {
+      r.refrescarDesde = hasta
+      r.turnosPrevios = Object.keys(previo?.turnos_completos ?? {})
+    }
+    // B2 (QA 2026-12-18): entre armar el estado y ponerlo en pantalla hay esperas de red; si en ese rato llegó un tramo o un turno,
+    // se vuelve a juntar con lo que haya en pantalla en el momento de ponerlo (no se pisa con un estado viejo)
+    r.rehacer = () => fusionarNucleo(hasta ? null : estadoEnPantalla?.() ?? previo, nucleo)
+    pantallaAlArmar = enPantalla
   }
   await almacen.guardarEstado(estado, ahoraIso())
   r.estado = estado
@@ -186,7 +221,11 @@ async function sincronizarUnaVez(
   }
 
   // La pantalla se refresca YA (estado, cola y bodega): las llaves no la hacen esperar
-  if (alEstado) await alEstado(r.estado)
+  if (r.rehacer && estadoEnPantalla && estadoEnPantalla() !== pantallaAlArmar) {
+    r.estado = r.rehacer()
+    await almacen.guardarEstado(r.estado, ahoraIso())
+  }
+  if (alEstado) await alEstado(r.estado, r.rehacer)
 
   // 2b · Llaves del código de relevo (si su rol tiene «Relevo»). Se importan como no exportables.
   const { data: llaves, error: e3 } = await supabase.rpc('fn_fert_mis_llaves')
@@ -215,12 +254,13 @@ let otraVuelta: Promise<ResultadoSincronizacion> | null = null
 export function sincronizar(
   almacen: AlmacenLocal,
   supabase: SupabaseClient,
-  alEstado?: (e: EstadoCampo) => void | Promise<void>,
+  alEstado?: (e: EstadoCampo, rehacer?: () => EstadoCampo) => void | Promise<void>,
   modulo?: ModuloLiviano,
-  estadoEnPantalla?: () => EstadoCampo | null
+  estadoEnPantalla?: () => EstadoCampo | null,
+  pedidoViejo?: () => { fechas: string[]; sinFecha: boolean } | null
 ): Promise<ResultadoSincronizacion> {
   if (!enCurso) {
-    enCurso = sincronizarUnaVez(almacen, supabase, alEstado, modulo, estadoEnPantalla)
+    enCurso = sincronizarUnaVez(almacen, supabase, alEstado, modulo, estadoEnPantalla, pedidoViejo)
       .catch((e: unknown) => {
         const mensaje = e instanceof Error ? e.message : String(e)
         if (!esFallaDeRed(mensaje)) registrarFallaSync(e, { fase: 'inesperado' })
@@ -234,7 +274,7 @@ export function sincronizar(
   if (!otraVuelta) {
     otraVuelta = enCurso.then(() => {
       otraVuelta = null
-      return sincronizar(almacen, supabase, alEstado, modulo, estadoEnPantalla)
+      return sincronizar(almacen, supabase, alEstado, modulo, estadoEnPantalla, pedidoViejo)
     })
   }
   return otraVuelta
