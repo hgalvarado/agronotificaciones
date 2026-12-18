@@ -7,7 +7,7 @@
  * filas y «Ver más». Las señales se calculan aquí con las reglas de la base, así que funcionan sin señal.
  */
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Boton, Insignia } from '@/components/ui/Primitivos'
 import { EliminarPorCompleto } from '@/components/fertirriego/EliminarPorCompleto'
 import { formatearFechaHoraCorta } from '@/lib/estados'
@@ -29,6 +29,7 @@ import { DetalleRegistroMotor, fechaCorta } from './DetalleRegistroMotor'
 import { FormAnularMotor, type AnulableMotor } from './FormAnularMotor'
 import { BarraVistaHistorial, HojaMotor, type VistaHistorial } from './HojaMotor'
 import { ResumenTemporada } from './ResumenTemporada'
+import { FinHistorial, useCargaAlFinal, type HistorialPorPartes } from './FinHistorial'
 import { EncabezadoDia } from '@/components/campo/EncabezadoDia'
 
 const NOMBRE_MOV: Record<string, string> = { INSTALADO: 'Motor recibido', CAMBIO_TANQUE: 'Cambio de tanque', TRASLADADO: 'Motor movido', RETIRADO: 'Motor retirado', AL_TALLER: 'Al taller', DE_VUELTA: 'De vuelta del taller' }
@@ -60,6 +61,7 @@ export function PestanaHistorial({
   registrar,
   onGuardado,
   onEliminado,
+  historial,
 }: {
   estado: EstadoMotores
   cola: Operacion[]
@@ -80,6 +82,8 @@ export function PestanaHistorial({
   registrar: (...ops: Operacion[]) => Promise<void>
   onGuardado: (m: string) => void
   onEliminado: (m: string) => void
+  /** 231: el historial baja por partes; esto pide los tramos anteriores (al llegar al final, o al elegir una fecha vieja). */
+  historial?: HistorialPorPartes
 }) {
   const [abierta, setAbierta] = useState<string | null>(null)
   const [anulando, setAnulando] = useState<AnulableMotor | null>(null)
@@ -354,6 +358,20 @@ export function PestanaHistorial({
     })
   }, [eventos, motoresSel, soloAlertas, desde, hasta])
 
+  // 231: una fecha de filtro más vieja que lo bajado pide lo que falta (una vez por fecha; si falla espera al botón «Reintentar»)
+  const cubierto = estado.cubierto_desde ?? estado.desde
+  const pideFecha = historial && desde && cubierto && desde < cubierto && (estado.hay_mas ?? true) ? desde : null
+  const cargarHistorial = historial?.cargar
+  const yaPedida = useRef<string | null>(null)
+  useEffect(() => {
+    if (!pideFecha || !cargarHistorial || historial?.cargando || historial?.error) return
+    if (yaPedida.current === `${pideFecha}|${cubierto}`) return // ya se pidió y no avanzó (no hay nada más viejo): no se insiste
+    yaPedida.current = `${pideFecha}|${cubierto}`
+    void cargarHistorial(pideFecha)
+    // bucle-ok: una sola petición por fecha elegida y límite de lo bajado; no corre otra vez si no avanzó
+  }, [pideFecha, cubierto, cargarHistorial, historial?.cargando, historial?.error])
+  const alFinal = useCargaAlFinal(Boolean(historial) && (estado.hay_mas ?? true) && visibles.length <= limite, historial?.cargando ?? false, historial?.error ?? null, () => void cargarHistorial?.())
+
   const pendientes = cola.filter((o) => TIPOS_PENDIENTES.includes(o.tipo) && o.estado_local !== 'ACEPTADO' && (o.datos.estacion_id === estacion.id || motores.some((m) => m.equipo_id === o.datos.equipo_id)))
   const mostradas = visibles.slice(0, limite)
   const porDia = useMemo(() => {
@@ -437,7 +455,7 @@ export function PestanaHistorial({
           )}
         </div>
       </div>
-      <ResumenTemporada cifras={cifras} subtitulo={desde || hasta ? 'Fechas elegidas' : (estado.temporada?.nombre ?? 'Últimos 45 días')} />
+      <ResumenTemporada cifras={cifras} subtitulo={desde || hasta ? 'Fechas elegidas' : cubierto ? `Desde el ${fechaCorta(cubierto)}` : (estado.temporada?.nombre ?? 'Últimos días')} />
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -492,7 +510,7 @@ export function PestanaHistorial({
 
       {vista === 'lista' && visibles.length === 0 && (
         <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500 ring-1 ring-inset ring-slate-200">
-          {activos > 0 ? 'Nada con esos filtros.' : 'Sin registros en la temporada.'}
+          {activos > 0 ? 'Nada con esos filtros.' : 'Sin registros en este periodo.'}
         </p>
       )}
       {vista === 'tabla' && secciones.map((x) => <HojaMotor key={x.motor.equipo_id} titulo={x.titulo} filas={x.filas} />)}
@@ -506,6 +524,9 @@ export function PestanaHistorial({
         <Boton variante="fantasma" className="min-h-11" onClick={() => setLimite((l) => l + 40)} data-ver-mas>
           Ver más ({visibles.length - limite})
         </Boton>
+      )}
+      {historial && (vista === 'tabla' || visibles.length <= limite) && (
+        <FinHistorial cubiertoDesde={cubierto ? fechaCorta(cubierto) : null} hayMas={estado.hay_mas ?? true} cargando={historial.cargando} error={historial.error} onCargar={() => void cargarHistorial?.()} centinela={alFinal} />
       )}
 
       {eliminando && (

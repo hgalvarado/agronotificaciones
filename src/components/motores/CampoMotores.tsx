@@ -327,6 +327,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               onCorregirRecepcion={(r) => setVentana({ tipo: 'corregir_recepcion', equipoId: '', recepcionId: r.id })}
               puedeEliminar={extras.eliminar_definitivo}
               registrar={campo.registrar}
+              historial={{ cargar: mot.cargarHistorial, cargando: mot.cargandoHistorial, error: mot.errorHistorial }}
               onGuardado={guardado}
               onEliminado={(m) => {
                 guardado(m)
@@ -404,6 +405,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               yo={estado.yo}
               corregir={me.registros.find((x) => x.id === ventana.registroId)}
               motivoOpcional={me.permisos.es_admin === true}
+              cargarHasta={mot.cargarHistorial}
               registrar={campo.registrar}
               onAbrirRecibir={(f) => setVentana({ tipo: 'recibir', equipoId: motorVentana.equipo_id, fecha: f })}
               onCerrar={() => setVentana(null)}
@@ -418,6 +420,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               estacion={estacion}
               yo={estado.yo}
               historico={permisoHistoricoDe(extras, estacion.id)}
+              cargarHasta={mot.cargarHistorial}
               registrar={campo.registrar}
               onAbrirRecibir={(f) => setVentana({ tipo: 'recibir', equipoId: motorVentana.equipo_id, fecha: f })}
               onCerrar={() => setVentana(null)}

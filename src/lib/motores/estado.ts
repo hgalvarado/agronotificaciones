@@ -254,6 +254,14 @@ export type EstadoMotores = {
     /** sql/149: vista General de solo lectura (todos los motores, tiempo real). */
     ver_general?: boolean
   }
+  /** sql/231: hasta qué fecha trae historial el núcleo que se baja siempre (los últimos 21 días). */
+  desde?: string
+  /** 231 (solo teléfono): hasta qué fecha llega lo guardado (núcleo + tramos anteriores ya pedidos). */
+  cubierto_desde?: string
+  /** 231 (solo teléfono): ¿hay historial todavía más viejo por pedir? */
+  hay_mas?: boolean
+  /** 231 (solo teléfono): cuándo se pidieron los tramos anteriores (pasadas 12 h se sueltan y se piden de nuevo si hacen falta). */
+  historial_en?: string
   /** sql/149: temporada activa (el historial baja desde su inicio). */
   temporada?: { id: string; nombre: string; desde: string; hasta: string } | null
   material_diesel_id: string | null

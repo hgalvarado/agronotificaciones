@@ -9,7 +9,7 @@
  * (operación `motor_registro_diario`). Se registran jornadas de ayer o anteriores: nunca se asume «hoy».
  */
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AreaTexto, Campo, Insignia } from '@/components/ui/Primitivos'
 import { ayerIso, deEntradaLocal, ahoraIso, hoyIso } from '@/lib/fechas/zona'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
@@ -20,6 +20,7 @@ import { avisoTanqueRegistro, entradasTras, exentoDeAlertasCuadre, fechaPropuest
 import { useConfirmarSuma } from './ConfirmarSuma'
 import { recibidoEnDia, type EstadoMotores, type MotorEstacion, type OperacionPendienteMotor, type RegistroMotor } from '@/lib/motores/estado'
 import { armarRegistroDiario, calcularRegistro, proponerInicial } from '@/lib/motores/registroDiario'
+import { sumarDias } from '@/lib/motores/historial'
 import { alertasRegistro, fechaUltimaLocal, horasEstimadas, rendimientoReferencia } from '@/lib/motores/senales'
 import { MarcoRegistro } from '@/components/fertirriego/MarcoRegistro'
 import { TONO_DE_NIVEL } from './ElementosMotor'
@@ -89,6 +90,7 @@ export function FormRegistroMotor({
   onAbrirRecibir,
   onCerrar,
   onGuardado,
+  cargarHasta,
 }: {
   motor: MotorEstacion
   estado: EstadoMotores
@@ -106,6 +108,8 @@ export function FormRegistroMotor({
   onAbrirRecibir: (fecha: string) => void
   onCerrar: () => void
   onGuardado: (m: string) => void
+  /** 231: el teléfono solo baja los últimos 21 días; al registrar un día más viejo se piden los anteriores (para validar el horómetro y el visor). */
+  cargarHasta?: (fecha: string) => Promise<void>
 }) {
   const borrador = useBorrador<Datos>(claveBorrador('motor_registro', yo.id, estacion.id, corregir ? `corregir-${corregir.id}` : motor.equipo_id))
   const c0 = corregir
@@ -129,6 +133,15 @@ export function FormRegistroMotor({
   // sql/140 · Registro histórico: día pasado, sin custodia y SIN mover el diésel del tanque (la base lo vuelve a validar)
   const [esHistorico, setEsHistorico] = useState(false)
   useAutoguardado(borrador, { fecha, horoIni, horoFin, visorIni, visorFin, rpm, horoCambiado, visorCambiado, horoMalo, comentario, caudalIni, caudalFin })
+
+  // 231: un día cerca del borde de lo bajado (o más viejo) necesita lo anterior para validar. Una sola vez por fecha: si no avanza, no se insiste.
+  const cubierto = estado.cubierto_desde ?? estado.desde
+  const hayMas = estado.hay_mas ?? true
+  useEffect(() => {
+    if (!cargarHasta || !cubierto || !hayMas || fecha.length !== 10) return
+    if (fecha < sumarDias(cubierto, 7)) void cargarHasta(sumarDias(fecha, -21))
+    // bucle-ok: al cubrir la fecha (cubierto retrocede) la condición deja de cumplirse; si falla no cambia cubierto y no se repite
+  }, [fecha, cubierto, hayMas, cargarHasta])
 
   // El inicial propuesto es la lectura final del último registro ANTERIOR a esta fecha (cola incluida)
   const propuesta = useMemo(() => proponerInicial({ equipoId: motor.equipo_id, fecha, estado, pendientes }), [motor.equipo_id, fecha, estado, pendientes])
