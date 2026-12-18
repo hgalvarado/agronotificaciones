@@ -73,6 +73,8 @@ function juntarTramo(base: EstadoMotores, t: Pick<TramoHistorial, 'registros' | 
 /** Suma un tramo anterior pedido a la base a lo que ya hay. */
 export function fusionarTramo(estado: EstadoMotores, tramo: TramoHistorial, ahora = Date.now()): EstadoMotores {
   const previo = estado.cubierto_desde ?? estado.desde ?? tramo.desde
+  // Un tramo que llega TARDE (pedido antes de que se olvidara lo viejo) dejaría un hueco entre él y lo cubierto: se descarta y se vuelve a pedir el que toca
+  if (sumarDias(tramo.hasta, 1) < previo) return estado
   return {
     ...juntarTramo(estado, tramo),
     cubierto_desde: tramo.desde < previo ? tramo.desde : previo,

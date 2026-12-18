@@ -69,3 +69,11 @@ test('fusionarNucleo: una base sin la 231 (sin desde) baja todo como antes', () 
   const nuevo = { servidor_en: 'x', registros: [reg('a', '2026-01-01')], recepciones: [], motores: [] }
   assert.equal(fusionarNucleo(estado({ registros: [reg('z', '2026-12-01')] }), nuevo, AHORA), nuevo)
 })
+
+test('fusionarTramo: un tramo que llega tarde y dejaría un hueco se descarta (se vuelve a pedir el que toca)', () => {
+  const e = estado({ registros: [reg('a', '2026-12-10')], cubierto_desde: '2026-11-27', hay_mas: true })
+  const tarde = { desde: '2026-09-28', hasta: '2026-10-27', hay_mas: true, registros: [reg('x', '2026-10-01')], recepciones: [] }
+  assert.equal(fusionarTramo(e, tarde, AHORA), e, 'queda igual')
+  const justo = { desde: '2026-10-28', hasta: '2026-11-26', hay_mas: true, registros: [reg('y', '2026-11-01')], recepciones: [] }
+  assert.equal(fusionarTramo(e, justo, AHORA).cubierto_desde, '2026-10-28')
+})

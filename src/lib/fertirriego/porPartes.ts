@@ -87,9 +87,11 @@ function ajustarPrevios(previos: EstadoCampo['saldos_previos'], movs: Movimiento
 
 /** Suma un tramo anterior (fn_fert_historial) a lo que ya hay. */
 export function fusionarTramo(estado: EstadoCampo, t: TramoFert, ahora = Date.now()): EstadoCampo {
+  const previo = estado.cubierto_desde ?? diaLocal(estado.desde)
+  // Un tramo que llega TARDE (pedido antes de que se olvidara lo viejo) dejaría un hueco entre él y lo cubierto: se descarta y se vuelve a pedir el que toca
+  if (sumarDias(t.hasta, 1) < previo) return estado
   const ids = new Set(estado.movimientos.map((m) => m.id))
   const nuevosMov = t.movimientos.filter((m) => !ids.has(m.id))
-  const previo = estado.cubierto_desde ?? diaLocal(estado.desde)
   return {
     ...estado,
     plan: t.plan?.length ? unirPor(estado.plan, t.plan, clavePlan, (a, b) => String(a.fecha).localeCompare(String(b.fecha))) : estado.plan,

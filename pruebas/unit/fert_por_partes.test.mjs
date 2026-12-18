@@ -93,3 +93,12 @@ test('fusionarTurno: trae todo el plan del turno y sus aplicaciones; sobrevive a
   assert.equal(tarde.plan.filter((p) => p.turno_ciclo_id === 't1').length, 1)
   assert.equal(tarde.aplicaciones.some((a) => a.id === 'a1'), false)
 })
+
+test('fusionarTramo: un tramo que llega tarde y dejaría un hueco se descarta (se vuelve a pedir el que toca)', () => {
+  const e = nucleo({ movimientos: [mov('m1', '2026-12-10', 10)] }) // cubierto desde 2026-11-03
+  const tarde = { desde: '2026-09-04', hasta: '2026-10-03', hay_mas: true, movimientos: [mov('m9', '2026-09-20', 7)], recepciones: [], aplicaciones: [], bitacora_riego: [] }
+  const r = fusionarTramo(e, tarde, AHORA)
+  assert.equal(r, e, 'queda igual: ni movimientos ni cubierto_desde cambian')
+  const justo = { desde: '2026-10-04', hasta: '2026-11-02', hay_mas: true, movimientos: [mov('m8', '2026-10-20', 7)], recepciones: [], aplicaciones: [], bitacora_riego: [] }
+  assert.equal(fusionarTramo(e, justo, AHORA).cubierto_desde, '2026-10-04', 'el contiguo sí entra')
+})
