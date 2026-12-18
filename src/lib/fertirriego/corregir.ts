@@ -69,6 +69,7 @@ export function ocultarCorregidos<T extends Partial<EstadoCampo> & { correccione
   return {
     ...estado,
     movimientos: fuera(estado.movimientos, (m) => m.documento_id),
+    movimientos_doc: fuera(estado.movimientos_doc, (m) => m.documento_id),
     recepciones: fuera(estado.recepciones, (r) => r.id),
     aplicaciones: fuera(estado.aplicaciones, (a) => a.id),
     conteos: fuera(estado.conteos, (c) => c.id),

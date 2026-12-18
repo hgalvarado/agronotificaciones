@@ -157,10 +157,12 @@ export type Pendiente = {
  * Lo del plan que ya tocaba y no se ha aplicado: fecha del plan entre hoy − ventana y hoy, cantidad > 0, sin aplicación
  * vigente (servidor o por enviar) del turno con ese producto en ese DDT. Es la misma cuenta que `_fert_pendientes`.
  */
-export function pendientesDelPlan(estado: Pick<EstadoCampo, 'turnos' | 'plan' | 'aplicaciones'>, cola: Operacion[], estacionId: string, hoy: string, ventana = VENTANA_PENDIENTES_DIAS): Pendiente[] {
+export function pendientesDelPlan(estado: Pick<EstadoCampo, 'turnos' | 'plan' | 'aplicaciones' | 'en_uso'>, cola: Operacion[], estacionId: string, hoy: string, ventana = VENTANA_PENDIENTES_DIAS): Pendiente[] {
   const salida: Pendiente[] = []
   // Estación «en uso»: alguna aplicación vigente en los últimos EN_USO_DIAS (si nadie la usa, no hay nada que reclamar)
+  // 232: el servidor dice qué estaciones están en uso (el teléfono ya no baja 30 días de aplicaciones); sin ese dato se deduce como antes
   const enUso =
+    (estado.en_uso ? estado.en_uso.includes(estacionId) : false) ||
     estado.aplicaciones.some((a) => a.estacion_id === estacionId && !a.anulado_at && diasEntre(String(a.fecha).slice(0, 10), hoy) <= EN_USO_DIAS) ||
     cola.some((o) => o.estado_local === 'PENDIENTE' && (o.tipo === 'aplicacion' || o.tipo === 'aplicacion_historica') && o.datos.estacion_id === estacionId)
   if (!enUso) return salida

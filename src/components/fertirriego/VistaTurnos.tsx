@@ -8,7 +8,7 @@
  * Piloto 1, punto 7 / rediseño 2026-12-13.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { hoyIso } from '@/lib/fechas/zona'
 import { cantidad } from '@/lib/fertirriego/calculos'
 import { nombrePersona } from '@/lib/fertirriego/bitacora'
@@ -59,6 +59,9 @@ export function VistaTurnos({
   yo,
   onAplicar,
   onHoras,
+  cargarTurno,
+  turnosCargando = [],
+  erroresTurno = {},
 }: {
   estado: EstadoCampo
   cola: Operacion[]
@@ -68,12 +71,23 @@ export function VistaTurnos({
   /** eleccion: `plan:AAAA-MM-DD` (DDT de la tarjeta) o `extra`. */
   onAplicar: (turnoId: string, fecha: string, eleccion?: string) => void
   onHoras: (turnoId: string, fecha: string) => void
+  /** 232: el plan y las aplicaciones de un turno bajan completos al abrirlo (el teléfono solo trae los últimos 14 días y hasta hoy+14 de todos). */
+  cargarTurno?: (turnoId: string) => void
+  turnosCargando?: string[]
+  erroresTurno?: Record<string, string>
 }) {
   const hoy = hoyIso()
   const turnos = ordenarTurnos(estado.turnos.filter((t) => t.estacion_id === estacion.id), hoy)
   const modoAcceso = useModoAcceso()
   const regla = puedeRegistrar(estacion, yo, modoAcceso)
   const [sel, setSel] = useState<string>('')
+  const idSel = (turnos.find((x) => x.id === sel) ?? turnos[0])?.id ?? ''
+  const cargandoTurno = turnosCargando.includes(idSel)
+  const errorTurno = erroresTurno[idSel] ?? null
+  useEffect(() => {
+    if (idSel) cargarTurno?.(idSel)
+    // bucle-ok: una sola petición por turno elegido (cargarTurno no repite si ya está o si falló)
+  }, [idSel, cargarTurno])
   // Orden: lo nuevo primero (por defecto) o lo viejo primero. Vista: las últimas 3 y las próximas 3, o todo.
   const [orden, setOrden] = useState<'nuevo' | 'viejo'>('nuevo')
   const [vista, setVista] = useState<'recientes' | 'todo'>('recientes')
@@ -118,6 +132,13 @@ export function VistaTurnos({
             )
           })}
         </div>
+      )}
+      {cargandoTurno && <p role="status" className="rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700" data-cargando-turno>Cargando el plan completo del turno…</p>}
+      {!cargandoTurno && errorTurno && (
+        <p role="alert" className="flex flex-wrap items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" data-error-turno>
+          {errorTurno}
+          <button type="button" className="min-h-11 rounded-lg px-3 font-semibold underline" onClick={() => cargarTurno?.(idSel)} data-reintentar-turno>Reintentar</button>
+        </p>
       )}
       <div className="grid grid-cols-1 gap-2" data-controles-turnos>
         <Segmentos etiqueta="Qué hojas ver" valor={vista} onCambiar={setVista} opciones={[['recientes', 'Últimas 3 · próximas 3'], ['todo', 'Todo']]} data="vista" />

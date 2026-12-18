@@ -9,7 +9,8 @@
  * una barra que se abre y cierra; los movimientos de envases (también los de «solo envases») salen en la lista.
  */
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { FinHistorial, useCargaAlFinal, type HistorialPorPartes } from '@/components/campo/FinHistorial'
 import { Insignia } from '@/components/ui/Primitivos'
 import { SelectorMultiple } from '@/components/ui/SelectorMultiple'
 import { hoyIso, sumarDias } from '@/lib/fechas/zona'
@@ -64,6 +65,7 @@ export function VistaBitacora({
   onProductos,
   onAbrir,
   inyeccion = null,
+  historial,
 }: {
   /** Lo último de Inyección que bajó este teléfono (solo lectura): da el detalle de los movimientos de Inyección. */
   inyeccion?: EstadoInyeccion | null
@@ -74,10 +76,27 @@ export function VistaBitacora({
   productos: string[]
   onProductos: (ids: string[]) => void
   onAbrir: (documentoTipo: string, documentoId: string) => void
+  /** 232: el libro baja por partes (14 días siempre); esto pide los tramos anteriores al elegir fechas viejas o «Todo». */
+  historial?: HistorialPorPartes
 }) {
   // Por defecto el último mes de TODOS los productos (la bitácora es general: no se limita a un turno ni a un producto)
   const [filtros, setFiltros] = useState<Omit<FiltrosBitacora, 'productos'>>({ ...SIN_FILTROS, desde: sumarDias(hoyIso(), -30), hasta: hoyIso() })
   const [hoja, setHoja] = useState<'libro' | 'resumen'>('libro')
+  // 232: una fecha de filtro más vieja que lo bajado pide lo que falta (una vez por fecha; si falla espera al botón «Reintentar»)
+  const cubierto = estado.cubierto_desde
+  const hayMas = estado.hay_mas ?? true
+  const cargarHistorial = historial?.cargar
+  const pideFecha = historial && filtros.desde && cubierto && filtros.desde < cubierto && hayMas ? filtros.desde : null
+  const yaPedida = useRef<string | null>(null)
+  useEffect(() => {
+    if (!pideFecha || !cargarHistorial || historial?.cargando || historial?.error) return
+    if (yaPedida.current === `${pideFecha}|${cubierto}`) return // ya se pidió y no avanzó (no hay nada más viejo): no se insiste
+    yaPedida.current = `${pideFecha}|${cubierto}`
+    void cargarHistorial(pideFecha)
+    // bucle-ok: una sola petición por fecha elegida y límite de lo bajado; no corre otra vez si no avanzó
+  }, [pideFecha, cubierto, cargarHistorial, historial?.cargando, historial?.error])
+  const verTodo = !filtros.desde
+  const alFinal = useCargaAlFinal(Boolean(historial) && verTodo && hayMas, historial?.cargando ?? false, historial?.error ?? null, () => void cargarHistorial?.())
   const [abiertos, setAbiertos] = useState(false)
   const [modoFecha, setModoFecha] = useState<'dia' | 'rango'>('dia')
   const [modoCantidad, setModoCantidad] = useState<'exacta' | 'entre'>('entre')
@@ -586,6 +605,9 @@ export function VistaBitacora({
             {!unico && <p className="mt-1 text-center text-sm text-slate-700">Elige un producto en «Filtros» (o en «Resumen») para ver su saldo anterior y final.</p>}
           </footer>
         </article>
+      )}
+      {historial && hoja === 'libro' && verTodo && (
+        <FinHistorial cubiertoDesde={cubierto ? `${cubierto.slice(8, 10)}/${cubierto.slice(5, 7)}/${cubierto.slice(0, 4)}` : null} hayMas={hayMas} cargando={historial.cargando} error={historial.error} onCargar={() => void cargarHistorial?.()} centinela={alFinal} />
       )}
     </div>
   )

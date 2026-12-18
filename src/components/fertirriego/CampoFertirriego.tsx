@@ -556,6 +556,9 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 yo={estado.yo}
                 onAplicar={(turno, fecha, eleccion) => setVentana({ tipo: 'aplicar', turno, fecha, eleccion })}
                 onHoras={(turno, fecha) => setVentana({ tipo: 'horas', turno, fecha })}
+                cargarTurno={campo.cargarTurno}
+                turnosCargando={campo.turnosCargando}
+                erroresTurno={campo.erroresTurno}
               />
             )}
             {pestana === 'bitacora' && (
@@ -567,6 +570,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 inyeccion={inyGuardada}
                 onProductos={setProductosBitacora}
                 onAbrir={(documentoTipo, documentoId) => setVentana({ tipo: 'documento', documentoTipo, documentoId })}
+                historial={{ cargar: campo.cargarHistorial, cargando: campo.cargandoHistorial, error: campo.errorHistorial }}
               />
             )}
             {pestana === 'relevos' && (
@@ -634,6 +638,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 registrar={campo.registrar}
                 onCerrar={() => setVentana(null)}
                 onGuardado={guardado}
+                cargarTurno={campo.cargarTurno}
               />
             )}
             {ventana?.tipo === 'historico' && permisoHistorico && (
@@ -647,6 +652,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 registrar={campo.registrar}
                 onCerrar={() => setVentana(null)}
                 onGuardado={guardado}
+                cargarTurno={campo.cargarTurno}
               />
             )}
             {ventana?.tipo === 'contar' && (
@@ -684,6 +690,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 onEliminado={(m, documentoId) => {
                   setVentana(null)
                   campo.quitarDocumento(documentoId)   // desaparece al instante; la sincronización trae después la verdad
+                  campo.marcarCambioViejo()   // si era un registro viejo, lo viejo que ya se tenía se vuelve a pedir
                   guardado(m)
                   void campo.sincronizarAhora()
                 }}
@@ -706,6 +713,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 registrar={campo.registrar}
                 onCerrar={() => setVentana(null)}
                 onGuardado={guardado}
+                cargarTurno={campo.cargarTurno}
               />
             )}
             {ventana?.tipo === 'anular_diferencia' && (

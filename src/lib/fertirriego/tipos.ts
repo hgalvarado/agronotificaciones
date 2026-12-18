@@ -367,6 +367,21 @@ export type EstadoCampo = {
   capacidades?: import('./capacidad').CapacidadSolucion[]
   /** sql/170: correcciones. `ocultos` = lo que el administrador corrigió en silencio (no se muestra). */
   correcciones?: import('./corregir').CorreccionesEstado | null
+  /** sql/232 · carga por partes: de qué fechas es el plan que baja siempre (de la ventana de 14 días hasta hoy+14). */
+  plan_desde?: string
+  plan_hasta?: string
+  /** sql/232: estaciones con una aplicación vigente en los últimos 30 días (para las pendientes). */
+  en_uso?: string[]
+  /** 232 (solo teléfono): hasta qué día llega lo guardado de movimientos, recepciones, aplicaciones y bitácora (núcleo + tramos pedidos). */
+  cubierto_desde?: string
+  /** 232 (solo teléfono): ¿hay historial todavía más viejo por pedir? */
+  hay_mas?: boolean
+  /** 232 (solo teléfono): cuándo se bajó lo más viejo (pasadas 12 h se suelta). */
+  historial_en?: string
+  /** 232 (solo teléfono): turnos cuyo plan y aplicaciones se bajaron completos → cuándo. */
+  turnos_completos?: Record<string, string>
+  /** 232 (solo teléfono): movimientos de los documentos de turnos completos (para el detalle de un registro viejo; no entran al libro). */
+  movimientos_doc?: Movimiento[]
 }
 
 export type TipoOperacion =

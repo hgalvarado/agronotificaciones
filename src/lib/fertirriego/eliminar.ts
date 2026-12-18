@@ -114,6 +114,7 @@ export function quitarDocumentoDelEstado(estado: EstadoCampo, documentoId: strin
     ...estado,
     saldos,
     movimientos: estado.movimientos.filter((m) => !quitados.has(m.id)),
+    movimientos_doc: estado.movimientos_doc ? estado.movimientos_doc.filter((m) => m.documento_id !== documentoId && !quitados.has(m.id)) : estado.movimientos_doc,
     recepciones: sinId(estado.recepciones) ?? [],
     aplicaciones: sinId(estado.aplicaciones) ?? [],
     conteos: sinId(estado.conteos),

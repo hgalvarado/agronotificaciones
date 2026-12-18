@@ -581,6 +581,19 @@ html[data-tema='oscuro'] {
 .campo-legible input:not([type='checkbox']):not([type='radio']),
 .campo-legible textarea,
 .campo-legible select { border-color: var(--color-slate-400); }
+/* Casillas de escribir con borde visible en TODA la app (pedido 2026-12-18: en iPhone el borde de las casillas casi no
+ * se veía). Antes: borde slate-200 (#e2e8f0) sobre blanco = 1.2:1, y la sombra es de 4-6 % de opacidad. Ahora ~3.5:1
+ * (el mínimo de WCAG para el borde de un control es 3:1). Solo cambia el color de las que usaban ese borde claro; no se
+ * tocan las de error (rojo) ni las que ya traen otro borde. `:not(:focus)` deja que gane el borde verde del foco. */
+:is(input, textarea, select):is([class*='border-slate-200'], [class*='border-slate-300']):not([type='checkbox']):not([type='radio']):not(:focus),
+button[class*='border-slate-200'][class*='bg-white'][class*='py-3']:not(:focus):not(:focus-visible) {
+  border-color: #7b8aa0;
+}
+html[data-tema='oscuro'] :is(input, textarea, select):is([class*='border-slate-200'], [class*='border-slate-300']):not([type='checkbox']):not([type='radio']):not(:focus),
+html[data-tema='oscuro'] button[class*='border-slate-200'][class*='bg-white'][class*='py-3']:not(:focus):not(:focus-visible) {
+  border-color: #6f7e95;
+}
+
 html[data-tema='oscuro'] .campo-legible .text-slate-400,
 html[data-tema='oscuro'] .campo-legible .text-slate-500,
 html[data-tema='oscuro'] .campo-legible .text-slate-600 { color: #d2dae6; }

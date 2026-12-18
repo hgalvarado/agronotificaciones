@@ -18,6 +18,7 @@ import { FormAplicacion } from './FormAplicacion'
 import { FormConteo } from './FormConteo'
 import { FormEnvases } from './FormEnvases'
 import { FormRecepcion } from './FormRecepcion'
+import { movimientosConocidos } from '@/lib/fertirriego/porPartes'
 
 export function CorregirRegistro({
   estado,
@@ -34,6 +35,7 @@ export function CorregirRegistro({
   registrar,
   onCerrar,
   onGuardado,
+  cargarTurno,
 }: {
   estado: EstadoCampo
   estacion: Estacion
@@ -49,6 +51,8 @@ export function CorregirRegistro({
   registrar: (...ops: Operacion[]) => Promise<void>
   onCerrar: () => void
   onGuardado: (m: string) => void
+  /** 232: baja el plan y las aplicaciones completos del turno que se corrige. */
+  cargarTurno?: (turnoId: string) => void
 }) {
   const aplicacion = documentoTipo === 'aplicacion' ? estado.aplicaciones.find((a) => a.id === documentoId) : undefined
   const recepcion = documentoTipo === 'recepcion' ? estado.recepciones.find((r) => r.id === documentoId) : undefined
@@ -69,7 +73,7 @@ export function CorregirRegistro({
   const inicial = useMemo(() => {
     if (aplicacion) return { aplicacion: inicialAplicacion(aplicacion, nuevoId) }
     if (recepcion) {
-      const lineas = estado.movimientos
+      const lineas = movimientosConocidos(estado)
         .filter((m) => m.documento_id === recepcion.id && m.tipo === 'RECEPCION')
         .map((m) => ({ material_id: m.material_id, cantidad: m.cantidad }))
       return { recepcion: inicialRecepcion(recepcion, lineas, nuevoId, (iso) => aEntradaLocal(iso)) }
@@ -110,6 +114,7 @@ export function CorregirRegistro({
           registrar={registrar}
           onCerrar={onCerrar}
           onGuardado={onGuardado}
+          cargarTurno={cargarTurno}
         />
       )}
       {inicial.recepcion &&

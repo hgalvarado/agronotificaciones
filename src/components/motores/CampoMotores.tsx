@@ -50,6 +50,7 @@ import { AlinearVisor } from './AlinearVisor'
 import { VistaGeneral } from './VistaGeneral'
 import { FormCambiarTanque } from './FormCambiarTanque'
 import { ProveedorModoAcceso } from '@/lib/campo/modoAcceso'
+import { diaDeOperacion } from '@/lib/campo/refrescoViejo'
 import { pestanaPermitida, pestanaValida, type AccesoCampo } from '@/lib/campo/pestanas'
 
 const RUTAS_SW = ['/motores']
@@ -100,10 +101,26 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
   const antes = useRef(pendientes)
   const { actualizar } = mot
   // bucle-ok: «actualizar» es estable (useCallback sobre un cliente memorizado), solo corre al pasar de pendientes a 0 y la bajada pasa por el freno de useMotores
+  // B1: de qué días eran los registros que se enviaron (si alguno es anterior a la ventana de 21 días, la bajada vuelve a pedir lo viejo)
+  const fechasEnviadas = useRef<{ fechas: string[]; sinFecha: boolean }>({ fechas: [], sinFecha: false })
   useEffect(() => {
-    if (antes.current > 0 && pendientes === 0) actualizar()
+    for (const o of cola) {
+      if (o.estado_local !== 'PENDIENTE') continue
+      const d = diaDeOperacion(o.datos)
+      if (d) {
+        if (!fechasEnviadas.current.fechas.includes(d)) fechasEnviadas.current.fechas.push(d)
+      } else if (o.tipo === 'anulacion') fechasEnviadas.current.sinFecha = true
+    }
+  }, [cola])
+  const { registradoEn } = mot
+  useEffect(() => {
+    if (antes.current > 0 && pendientes === 0) {
+      registradoEn(fechasEnviadas.current.fechas, fechasEnviadas.current.sinFecha)
+      fechasEnviadas.current = { fechas: [], sinFecha: false }
+      actualizar()
+    }
     antes.current = pendientes
-  }, [pendientes, actualizar])
+  }, [pendientes, actualizar, registradoEn])
 
   // Guardado en segundo plano que falló: el borrador sigue ahí
   useEffect(() => {
@@ -327,9 +344,11 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               onCorregirRecepcion={(r) => setVentana({ tipo: 'corregir_recepcion', equipoId: '', recepcionId: r.id })}
               puedeEliminar={extras.eliminar_definitivo}
               registrar={campo.registrar}
+              historial={{ cargar: mot.cargarHistorial, cargando: mot.cargandoHistorial, error: mot.errorHistorial }}
               onGuardado={guardado}
               onEliminado={(m) => {
                 guardado(m)
+                mot.registradoEn([], true) // se eliminó un registro: si era viejo, lo viejo que ya se tenía se vuelve a pedir
                 mot.actualizar()
               }}
             />
@@ -404,6 +423,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               yo={estado.yo}
               corregir={me.registros.find((x) => x.id === ventana.registroId)}
               motivoOpcional={me.permisos.es_admin === true}
+              cargarHasta={mot.cargarHistorial}
               registrar={campo.registrar}
               onAbrirRecibir={(f) => setVentana({ tipo: 'recibir', equipoId: motorVentana.equipo_id, fecha: f })}
               onCerrar={() => setVentana(null)}
@@ -418,6 +438,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               estacion={estacion}
               yo={estado.yo}
               historico={permisoHistoricoDe(extras, estacion.id)}
+              cargarHasta={mot.cargarHistorial}
               registrar={campo.registrar}
               onAbrirRecibir={(f) => setVentana({ tipo: 'recibir', equipoId: motorVentana.equipo_id, fecha: f })}
               onCerrar={() => setVentana(null)}

@@ -5,7 +5,8 @@
  *
  *   - al volver a la ventana o a la pestaña (se hizo un cambio en otra y se regresa);
  *   - cuando la base avisa que cambió alguna de `tablas` (Supabase Realtime; requiere sql/84). Los avisos seguidos
- *     se agrupan: diez cambios en un segundo son UNA actualización.
+ *     se agrupan: diez cambios en un segundo son UNA actualización. Cada teléfono espera un tiempo distinto (al azar)
+ *     para que no pidan todos a la vez.
  *
  * Nunca interrumpe a quien está escribiendo en un campo: espera a que termine y entonces avisa.
  * Lo usan `useConsultaViva` (tablas de datos) y la lista de Tickets (sus conteos).
@@ -16,6 +17,10 @@ import { createClient } from '@/lib/supabase/client'
 import { crearFreno } from './frenos'
 
 const ESPERA_AVISOS = 1200         // ms para agrupar avisos seguidos de la base
+// Cada teléfono espera un poco MÁS, al azar (0 a 4 s), antes de recargar: si no, a las 7 a. m. un solo registro hacía que TODOS los teléfonos
+// pidieran el resumen en el mismo segundo y la base se saturaba («statement timeout», 2026-12-18). Así las recargas se reparten.
+const ESPARCIR_AVISOS = 4000
+const ESPARCIR_REINTENTO = 2000
 const MINIMO_AL_VOLVER = 4000      // al volver a la ventana, no repetir lo que se acaba de traer
 const REINTENTO_EDICION = 2500     // si se está escribiendo, se espera y se vuelve a intentar
 
@@ -70,7 +75,7 @@ export function useAvisosCambios({ tablas, alCambiar, habilitado = true, ultima,
       if (d.accion === 'pausado' && d.avisar) {
         console.warn('[useAvisosCambios] demasiados avisos seguidos: avisos automáticos en pausa 2 min')
       }
-      pendiente = window.setTimeout(() => avisarRef.current(), d.enMs + 100)
+      pendiente = window.setTimeout(() => avisarRef.current(), d.enMs + 100 + Math.random() * ESPARCIR_REINTENTO)
     }
     return () => window.clearTimeout(pendiente)
   }, [])
@@ -99,7 +104,7 @@ export function useAvisosCambios({ tablas, alCambiar, habilitado = true, ultima,
     let espera: number | undefined
     const recibir = () => {
       window.clearTimeout(espera)
-      espera = window.setTimeout(() => avisarRef.current(), ESPERA_AVISOS)
+      espera = window.setTimeout(() => avisarRef.current(), ESPERA_AVISOS + Math.random() * ESPARCIR_AVISOS)
     }
     let canal = supabase.channel(`avisos:${tablasClave}:${Math.random().toString(36).slice(2)}`)
     for (const tabla of tablasClave.split(',')) {
