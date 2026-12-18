@@ -1,7 +1,7 @@
 /**
  * 232 · Carga por partes de Fertirriego (puro: ni React, ni red, ni IndexedDB; se prueba con node).
  *
- * El teléfono baja SIEMPRE el núcleo (últimos 45 días de movimientos, recepciones, aplicaciones y bitácora; plan de hoy ±30
+ * El teléfono baja SIEMPRE el núcleo (últimos 14 días de movimientos, recepciones, aplicaciones y bitácora; plan de esos días hasta hoy+14
  * días). Lo demás se pide cuando la persona lo necesita y se junta con lo guardado:
  *   · un TRAMO anterior (fn_fert_historial): al llegar al final del libro o elegir una fecha vieja;
  *   · un TURNO completo (fn_fert_turno_completo): todo su plan y todas sus aplicaciones, al abrirlo.

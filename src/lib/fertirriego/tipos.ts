@@ -367,7 +367,7 @@ export type EstadoCampo = {
   capacidades?: import('./capacidad').CapacidadSolucion[]
   /** sql/170: correcciones. `ocultos` = lo que el administrador corrigió en silencio (no se muestra). */
   correcciones?: import('./corregir').CorreccionesEstado | null
-  /** sql/232 · carga por partes: de qué fechas es el plan que baja siempre (hoy ±30 días). */
+  /** sql/232 · carga por partes: de qué fechas es el plan que baja siempre (de la ventana de 14 días hasta hoy+14). */
   plan_desde?: string
   plan_hasta?: string
   /** sql/232: estaciones con una aplicación vigente en los últimos 30 días (para las pendientes). */

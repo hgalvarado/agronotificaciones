@@ -73,7 +73,8 @@ async function sincronizarUnaVez(
   almacen: AlmacenLocal,
   supabase: SupabaseClient,
   alEstado?: (e: EstadoCampo) => void | Promise<void>,
-  modulo?: ModuloLiviano
+  modulo?: ModuloLiviano,
+  estadoEnPantalla?: () => EstadoCampo | null
 ): Promise<ResultadoSincronizacion> {
   const r: ResultadoSincronizacion = { enviados: 0, rechazados: 0, estado: null, sinRed: false, error: null, nuevosRechazos: [], nuevosAvisos: [] }
   // 165: se baja lo liviano solo si todo lo enviado es de lo que el liviano deja al día
@@ -151,7 +152,7 @@ async function sincronizarUnaVez(
       registrarFallaSync(eL, { fase: 'bajar_estado', liviano: modulo })
       return { ...r, error: eL.message }
     }
-    if (!eL && liv) estado = fusionarLiviano((await almacen.leerEstado()).estado, liv as Partial<EstadoCampo>)
+    if (!eL && liv) estado = fusionarLiviano(estadoEnPantalla?.() ?? (await almacen.leerEstado()).estado, liv as Partial<EstadoCampo>)
   }
   if (!estado) {
     const { data: completo, error: e2 } = await supabase.rpc('fn_fert_estado_campo', {})
@@ -160,8 +161,9 @@ async function sincronizarUnaVez(
       registrarFallaSync(e2, { fase: 'bajar_estado' })
       return { ...r, error: e2.message }
     }
-    // 232: el núcleo (45 días; plan de ±30 días) manda en su ventana; lo más viejo ya bajado (tramos, turnos completos) se conserva
-    estado = fusionarNucleo((await almacen.leerEstado()).estado, completo as EstadoCampo)
+    // 232: el núcleo (14 días; plan hasta hoy+14) manda en su ventana; lo más viejo ya bajado (tramos, turnos completos) se conserva.
+    // Se junta con lo que está en PANTALLA (si lo hay): un tramo o turno que llegó mientras tanto aún no se guardó en el teléfono.
+    estado = fusionarNucleo(estadoEnPantalla?.() ?? (await almacen.leerEstado()).estado, completo as EstadoCampo)
   }
   await almacen.guardarEstado(estado, ahoraIso())
   r.estado = estado
@@ -214,10 +216,11 @@ export function sincronizar(
   almacen: AlmacenLocal,
   supabase: SupabaseClient,
   alEstado?: (e: EstadoCampo) => void | Promise<void>,
-  modulo?: ModuloLiviano
+  modulo?: ModuloLiviano,
+  estadoEnPantalla?: () => EstadoCampo | null
 ): Promise<ResultadoSincronizacion> {
   if (!enCurso) {
-    enCurso = sincronizarUnaVez(almacen, supabase, alEstado, modulo)
+    enCurso = sincronizarUnaVez(almacen, supabase, alEstado, modulo, estadoEnPantalla)
       .catch((e: unknown) => {
         const mensaje = e instanceof Error ? e.message : String(e)
         if (!esFallaDeRed(mensaje)) registrarFallaSync(e, { fase: 'inesperado' })
@@ -231,7 +234,7 @@ export function sincronizar(
   if (!otraVuelta) {
     otraVuelta = enCurso.then(() => {
       otraVuelta = null
-      return sincronizar(almacen, supabase, alEstado, modulo)
+      return sincronizar(almacen, supabase, alEstado, modulo, estadoEnPantalla)
     })
   }
   return otraVuelta

@@ -76,7 +76,7 @@ export function VistaBitacora({
   productos: string[]
   onProductos: (ids: string[]) => void
   onAbrir: (documentoTipo: string, documentoId: string) => void
-  /** 232: el libro baja por partes (45 días siempre); esto pide los tramos anteriores al elegir fechas viejas o «Todo». */
+  /** 232: el libro baja por partes (14 días siempre); esto pide los tramos anteriores al elegir fechas viejas o «Todo». */
   historial?: HistorialPorPartes
 }) {
   // Por defecto el último mes de TODOS los productos (la bitácora es general: no se limita a un turno ni a un producto)

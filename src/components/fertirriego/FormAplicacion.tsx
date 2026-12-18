@@ -89,7 +89,7 @@ export function FormAplicacion({
   registrar: (...ops: Operacion[]) => Promise<void>
   onCerrar: () => void
   onGuardado: (m: string) => void
-  /** 232: al elegir un turno se baja su plan y sus aplicaciones completos (el teléfono solo trae hoy ±30 días de todos). */
+  /** 232: al elegir un turno se baja su plan y sus aplicaciones completos (el teléfono solo trae los últimos 14 días y hasta hoy+14 de todos). */
   cargarTurno?: (turnoId: string) => void
 }) {
   const con99 = Array.isArray(estado.envases_tipos)

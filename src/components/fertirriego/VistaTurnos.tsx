@@ -71,7 +71,7 @@ export function VistaTurnos({
   /** eleccion: `plan:AAAA-MM-DD` (DDT de la tarjeta) o `extra`. */
   onAplicar: (turnoId: string, fecha: string, eleccion?: string) => void
   onHoras: (turnoId: string, fecha: string) => void
-  /** 232: el plan y las aplicaciones de un turno bajan completos al abrirlo (el teléfono solo trae hoy ±30 días de todos). */
+  /** 232: el plan y las aplicaciones de un turno bajan completos al abrirlo (el teléfono solo trae los últimos 14 días y hasta hoy+14 de todos). */
   cargarTurno?: (turnoId: string) => void
   turnosCargando?: string[]
   erroresTurno?: Record<string, string>

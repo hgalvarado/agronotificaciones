@@ -88,7 +88,7 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
       setSincronizadoEn(new Date().toISOString())
       if (c) setCola(c)
     }
-    const r = await sincronizar(almacen.current, supabase, alEstado, modulo)
+    const r = await sincronizar(almacen.current, supabase, alEstado, modulo, () => estadoRef.current)
     setSincronizando(false)
     if (r.estado) {
       poner(r.estado)
