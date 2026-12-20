@@ -8,7 +8,8 @@
  */
 
 import { useState } from 'react'
-import { AreaTexto, Campo } from '@/components/ui/Primitivos'
+import { Campo } from '@/components/ui/Primitivos'
+import { CampoDictado } from '@/components/ui/CampoDictado'
 import { aEntradaLocal, ahoraIso, deEntradaLocal } from '@/lib/fechas/zona'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
@@ -16,7 +17,7 @@ import type { Estacion, Operacion, Persona } from '@/lib/fertirriego/tipos'
 import type { MotorEstacion } from '@/lib/motores/estado'
 import { MarcoRegistro } from '@/components/fertirriego/MarcoRegistro'
 
-type Datos = { fechaHora: string; horometro: string; nota: string }
+type Datos = { fechaHora: string; horometro: string; nota: string; hechoPor: string }
 export type ModoMantenimiento = 'programado' | 'falla'
 
 const TEXTOS = {
@@ -57,7 +58,8 @@ export function FormMantenimiento({
   const [fechaHora, setFechaHora] = useState(b?.fechaHora ?? aEntradaLocal(ahoraIso()))
   const [horometro, setHorometro] = useState(b?.horometro ?? (motor.horo_ultimo !== null ? String(motor.horo_ultimo) : ''))
   const [nota, setNota] = useState(b?.nota ?? '')
-  useAutoguardado(borrador, { fechaHora, horometro, nota })
+  const [hechoPor, setHechoPor] = useState(b?.hechoPor ?? '')
+  useAutoguardado(borrador, { fechaHora, horometro, nota, hechoPor })
   const tipo = modo === 'programado' ? 'PREVENTIVO' : 'CORRECTIVO'
 
   return (
@@ -81,7 +83,7 @@ export function FormMantenimiento({
         return [
           crearOperacion(
             'motor_mantenimiento',
-            { equipo_id: motor.equipo_id, estacion_id: motor.estacion_id ?? undefined, fecha_hora: fh, horometro: h, tipo, nota: nota.trim() || null },
+            { equipo_id: motor.equipo_id, estacion_id: motor.estacion_id ?? undefined, fecha_hora: fh, horometro: h, tipo, nota: nota.trim() || null, hecho_por: hechoPor.trim() || null },
             { ubicacion, enNombreDe, resumen: `${t.titulo} · ${motor.codigo}` }
           ),
         ]
@@ -106,7 +108,17 @@ export function FormMantenimiento({
         />
       </Campo>
       <Campo etiqueta={t.notaRequerida ? 'Qué pasó y qué se hizo' : 'Nota'} requerido={t.notaRequerida}>
-        <AreaTexto value={nota} onChange={(e) => setNota(e.target.value)} rows={3} placeholder={t.nota} data-nota />
+        <CampoDictado value={nota} onChange={setNota} rows={4} placeholder={t.nota} />
+      </Campo>
+      <Campo etiqueta="¿Quién lo hizo? (si no fuiste tú)">
+        <input
+          value={hechoPor}
+          onChange={(e) => setHechoPor(e.target.value)}
+          maxLength={80}
+          placeholder="Nombre del mecánico, del taller…"
+          data-hecho-por
+          className="min-h-12 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base focus:border-brand-600 focus:outline-none"
+        />
       </Campo>
     </MarcoRegistro>
   )

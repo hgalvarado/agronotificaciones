@@ -25,4 +25,8 @@ select pg_temp.fx_como('noex');
 select pg_temp.fx_enviar('motor_mantenimiento', jsonb_build_object('equipo_id', (select eq from fx), 'estacion_id', (select est from fx),
     'fecha_hora', now()::text, 'tipo', 'CORRECTIVO', 'nota', 'Fuga de aceite'))->>'estado';
 select pg_temp.fx_ok((select horas_desde_mant = 0 and ultimo_mant_at < now() - interval '10 seconds' from mot_motores where equipo_id = (select eq from fx)), '6: otra reparación no mueve el contador ni el último mantenimiento');
+-- 7) «¿Quién lo hizo?» queda anotado al final de la nota
+select pg_temp.fx_enviar('motor_mantenimiento', jsonb_build_object('equipo_id', (select eq from fx), 'estacion_id', (select est from fx),
+    'fecha_hora', now()::text, 'tipo', 'CORRECTIVO', 'nota', 'Cambió la banda', 'hecho_por', 'Taller Mecánico Pérez'))->>'estado';
+select pg_temp.fx_ok(exists (select 1 from mot_mantenimientos where equipo_id = (select eq from fx) and nota = 'Cambió la banda · Lo hizo: Taller Mecánico Pérez'), '7: quien lo hizo queda en la nota');
 rollback;

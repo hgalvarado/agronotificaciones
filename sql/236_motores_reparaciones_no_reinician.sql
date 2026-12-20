@@ -8,7 +8,8 @@
 --   1) `_mot_recalcular_horas`: solo el último PREVENTIVO vigente es la referencia del contador (y de `ultimo_mant_at`).
 --   2) `_mot_op_mantenimiento`: reportar una reparación o falla lo puede hacer quien REGISTRA en Motores (permiso «Registrar»); el
 --      mantenimiento programado sigue pidiendo «Registrar mantenimiento» (motor_mantenimiento). Mensajes en el lenguaje de campo.
---   3) se recalculan los motores (idempotente): en producción afecta solo a motores con una reparación ya anotada (1 el 2026-12-20).
+--   3) «¿Quién lo hizo?» opcional se agrega a la nota («· Lo hizo: Taller X»).
+--   4) se recalculan los motores (idempotente): en producción afecta solo a motores con una reparación ya anotada (1 el 2026-12-20).
 -- Correr DESPUÉS de 235. Idempotente (marca «236:»). Si se re-corren 130/147/150/155 (redefinen estas funciones) → re-correr la 236.
 -- =====================================================================
 \set ON_ERROR_STOP 1
@@ -73,5 +74,12 @@ $p$    if v_tipo = 'CORRECTIVO' then   -- 236:alcance
         perform public._mot_autorizar_accion(mo.estacion_id, 'motor_mantenimiento');
     end if;$p$,
 $p$236:alcance$p$);
+
+-- «¿Quién lo hizo?» (mecánico, taller…) opcional: se anota al final de la nota, sin columna nueva (AGL y lo ya bajado no cambian)
+select pg_temp.parchar('public._mot_op_mantenimiento(uuid, jsonb, timestamp with time zone, boolean, uuid)',
+$p$nullif(btrim(coalesce(d->>'nota', '')), ''), mo.horas_desde_mant, (select auth.uid()));$p$,
+$p$nullif(ltrim(btrim(coalesce(d->>'nota', '')) || case when nullif(btrim(coalesce(d->>'hecho_por', '')), '') is not null
+           then ' · Lo hizo: ' || left(btrim(d->>'hecho_por'), 80) else '' end, ' ·'), ''), mo.horas_desde_mant, (select auth.uid())); /* 236:hecho-por */$p$,
+$p$236:hecho-por$p$);
 
 select public._mot_recalcular_horas(m.equipo_id) from public.mot_motores m;

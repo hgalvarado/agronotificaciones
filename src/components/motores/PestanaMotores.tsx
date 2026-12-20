@@ -45,6 +45,9 @@ function TarjetaMotor({ v, puedeRegistrar, onAbrir, onRegistrar, onRecibir }: { 
           <span className="mt-1 block">
             <BarraMantenimiento horas={v.horas} estimadas={v.estimadas} intervalo={m.intervalo_horas} aviso={m.aviso_horas} />
           </span>
+          <span className="mt-1.5 block text-sm text-slate-700" data-ultimo-registro>
+            {m.fecha_ultimo ? `Último registro: ${m.fecha_ultimo.slice(8, 10)}/${m.fecha_ultimo.slice(5, 7)}` : 'Todavía sin registros'}
+          </span>
         </span>
         <IconChevronRight className="h-4 w-4 shrink-0 self-center text-slate-400" />
       </button>
@@ -60,6 +63,10 @@ function TarjetaMotor({ v, puedeRegistrar, onAbrir, onRegistrar, onRecibir }: { 
           )}
         </div>
       )}
+      <button type="button" onClick={onAbrir} data-que-mas className="flex min-h-12 w-full items-center justify-between gap-2 rounded-b-xl border-t border-slate-100 px-3 text-left text-base font-semibold text-brand-800 active:bg-slate-50">
+        ¿Qué más puedo hacer con este motor?
+        <IconChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+      </button>
     </div>
   )
 }
@@ -228,36 +235,26 @@ export function DetalleMotor({
             )}
           </div>
         )}
-        <div className="flex flex-wrap gap-2">
-          <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onAccion('historial')} data-historial-motor>
-            Ver historial
-          </Boton>
-          {instalado && puedeMover && (
-            <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onAccion('mover')} data-mover-motor>
-              Mover
-            </Boton>
-          )}
-          {instalado && puedeRetirar && (
-            <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onAccion('retirar')} data-retirar-motor>
-              Retirar
-            </Boton>
-          )}
-          {instalado && puedeReemplazar && (
-            <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onAccion('reemplazo')} data-reemplazo-motor>
-              Dañado · poner otro
-            </Boton>
-          )}
-          {puedeReportarFalla && (
-            <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onAccion('falla')} data-reportar-falla>
-              Falla o arreglo
-            </Boton>
-          )}
-          {puedeMantenimiento && (
-            <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onAccion('mantenimiento')} data-registrar-mantenimiento>
-              Mantenimiento programado
-            </Boton>
-          )}
-        </div>
+        <h3 className="mt-2 text-base font-semibold text-slate-900">¿Qué más puedo hacer con este motor?</h3>
+        <ul className="flex flex-col gap-2" data-acciones-motor>
+          {[
+            { id: 'historial', ver: true, titulo: 'Ver lo registrado', texto: 'Todo lo que se anotó de este motor.', dato: 'data-historial-motor' },
+            { id: 'falla', ver: puedeReportarFalla, titulo: 'Falla o arreglo', texto: 'Cuenta qué se arregló: una banda, una fuga… No cambia el contador de mantenimiento.', dato: 'data-reportar-falla' },
+            { id: 'mantenimiento', ver: puedeMantenimiento, titulo: 'Mantenimiento programado', texto: 'Cambio de aceite o filtros. El contador de horas vuelve a 0.', dato: 'data-registrar-mantenimiento' },
+            { id: 'reemplazo', ver: instalado && puedeReemplazar, titulo: 'El motor se dañó', texto: 'Pon otro motor mientras arreglan este.', dato: 'data-reemplazo-motor' },
+            { id: 'mover', ver: instalado && puedeMover, titulo: 'Pasar a otra estación', texto: 'Mover este motor a otra estación.', dato: 'data-mover-motor' },
+            { id: 'retirar', ver: instalado && puedeRetirar, titulo: 'Sacar de la estación', texto: 'El motor ya no está aquí.', dato: 'data-retirar-motor' },
+          ]
+            .filter((x) => x.ver)
+            .map((x) => (
+              <li key={x.id}>
+                <button type="button" onClick={() => onAccion(x.id as AccionMotor)} {...{ [x.dato]: '' }} className="flex min-h-14 w-full flex-col items-start justify-center rounded-xl bg-white px-3.5 py-2 text-left ring-1 ring-inset ring-slate-300 active:bg-slate-50">
+                  <span className="text-base font-semibold text-slate-900">{x.titulo}</span>
+                  <span className="text-sm text-slate-700">{x.texto}</span>
+                </button>
+              </li>
+            ))}
+        </ul>
         <Boton variante="fantasma" className="min-h-11" onClick={onCerrar}>
           Regresar
         </Boton>
