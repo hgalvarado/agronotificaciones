@@ -8,12 +8,8 @@
 import { useState } from 'react'
 import { Boton, Insignia } from '@/components/ui/Primitivos'
 import { formatearFechaHoraCorta } from '@/lib/estados'
-import { hoyIso } from '@/lib/fechas/zona'
-import { EtiquetaTurno } from './FichaTurno'
 import { IcoAplicar, IcoContar, IcoDevolver, IcoEnvase, IcoRecibir, Mosaico, TituloSeccion } from '@/components/campo/kit'
-import { PendientesPlan } from './PendientesPlan'
-import type { Operacion } from '@/lib/fertirriego/tipos'
-import { cantidad, planDelDia } from '@/lib/fertirriego/calculos'
+import { cantidad } from '@/lib/fertirriego/calculos'
 import type { EstadoCampo, Estacion, Persona, PermisoHistorico } from '@/lib/fertirriego/tipos'
 import { NOMBRE_BORRADOR, useBorradoresEstacion } from '@/lib/fertirriego/borrador'
 import { NOMBRE_TIPO, ORDEN_TIPOS, conteoPorTipo, type FilaBodega, type TipoBodega } from '@/lib/fertirriego/bodegaGeneral'
@@ -79,9 +75,6 @@ export function PanelEstacion({
   tieneEntregaPendiente = false,
   permisoHistorico = null,
   onAccion,
-  onAplicarTurno,
-  onAplicarDdt,
-  cola = [],
   onVerProducto,
 }: {
   estado: EstadoCampo
@@ -97,11 +90,6 @@ export function PanelEstacion({
   permisoHistorico?: PermisoHistorico | null
   /** sql/144: AGL ya publicó el diésel: se ofrece «Recibir diésel» (entra a la bodega como un producto más). */
   onAccion: (a: Accion) => void
-  onAplicarTurno: (turnoId: string) => void
-  /** Desde «Atrasados»: abre Aplicar en ese turno y ese DDT (fecha del plan). */
-  onAplicarDdt?: (turnoId: string, fechaPlan: string) => void
-  /** Lo pendiente de enviar (para saber qué sigue atrasado). */
-  cola?: Operacion[]
   onVerProducto: (materialId: string) => void
 }) {
   const modoAcceso = useModoAcceso()
@@ -110,10 +98,6 @@ export function PanelEstacion({
   const [explicar, setExplicar] = useState(false)
   const tocar = (a: Accion) => (regla.si ? onAccion(a) : setExplicar(true))
   const borradores = useBorradoresEstacion(yo.id, estacion.id)
-  const hoy = hoyIso()
-  const turnos = estado.turnos.filter((t) => t.estacion_id === estacion.id)
-  const planHoy = turnos.map((t) => ({ t, plan: planDelDia(estado.plan, t.id, hoy) })).filter((x) => x.plan.size > 0)
-  const material = (id: string) => estado.materiales.find((m) => m.id === id)
   const productos = [...saldos.entries()].filter(([, v]) => v !== 0)
   const [filtro, setFiltro] = useState<TipoBodega | 'TODO'>('TODO')
   const conteo = conteoPorTipo(filasBodega)
@@ -171,9 +155,6 @@ export function PanelEstacion({
           <MarcaBorrador si={borradores.has('devolucion_bodega')} />
         </button>
       )}
-      {onAplicarDdt && (
-        <PendientesPlan estado={estado} cola={cola} estacionId={estacion.id} hoy={hoy} puedeAplicar={estacion.permisos.aplicar && regla.si} onAplicar={onAplicarDdt} />
-      )}
       {permisoHistorico && (
         <div className="rounded-xl bg-sky-50 p-3 ring-1 ring-inset ring-sky-200" data-registro-historico-panel>
           <p className="text-xs text-sky-900">
@@ -191,32 +172,6 @@ export function PanelEstacion({
           Tienes {borradores.size === 1 ? 'un registro a medias' : `${borradores.size} registros a medias`} (
           {[...borradores].map((t) => NOMBRE_BORRADOR[t]).join(', ')}): ábrelo para terminarlo o descartarlo.
         </p>
-      )}
-
-      {/* ---- Plan de hoy ---- */}
-      {planHoy.length > 0 && (
-        <div>
-          <div className="mb-2"><TituloSeccion texto="Hoy toca" /></div>
-          <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
-            {planHoy.map(({ t, plan }) => (
-              <button
-                key={t.id}
-                type="button"
-                disabled={!regla.si || !estacion.permisos.aplicar}
-                onClick={() => onAplicarTurno(t.id)}
-                data-plan-turno={t.turno}
-                className="rounded-xl bg-white p-3 text-left ring-1 ring-inset ring-slate-200 transition-colors hover:ring-brand-300 disabled:opacity-60"
-              >
-                <p className="text-sm font-bold text-slate-800">
-                  <EtiquetaTurno turno={t} />
-                </p>
-                <p className="text-xs text-slate-500">
-                  {[...plan.entries()].map(([m, c]) => `${material(m)?.descripcion ?? '—'} ${cantidad(c)} ${material(m)?.unidad ?? ''}`).join(' · ')}
-                </p>
-              </button>
-            ))}
-          </div>
-        </div>
       )}
 
       {/* ---- Bodega general (139): todo lo que hay en la estación, en un solo lugar ---- */}

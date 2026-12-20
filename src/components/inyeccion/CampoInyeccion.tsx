@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
 import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
 import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
+import type { ModuloCampo } from '@/lib/campo/fichas'
 import { useEstacionElegida } from '@/lib/campo/estacionElegida'
 import { RegistroServiceWorker } from '@/components/fertirriego/RegistroServiceWorker'
 import { CLAVE_BODEGA_GENERAL, type BodegaGeneral } from '@/lib/fertirriego/bodegaGeneral'
@@ -56,7 +57,7 @@ const PESTANAS: [Pestana, string][] = [
 const chip = (activo: boolean) =>
   `min-h-11 shrink-0 rounded-full px-4 text-sm font-bold ring-1 ring-inset transition-colors ${activo ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'}`
 
-export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acceso?: AccesoCampo }) {
+export function CampoInyeccion({ usuarioId, acceso, modulos }: { usuarioId: string; acceso?: AccesoCampo; modulos?: ModuloCampo[] }) {
   // sql/169: pestañas con permiso
   const visibles = useMemo(() => PESTANAS.filter(([id]) => pestanaPermitida('inyeccion', id, acceso)), [acceso])
   const clavesVisibles = useMemo(() => visibles.map(([id]) => id), [visibles])
@@ -215,10 +216,10 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
 
   return (
     <div className="campo-legible flex flex-col gap-3 pb-6">
-      <EncabezadoModulo titulo="Inyección" icono="gota" subtitulo={zona ? zona.nombre : null} />
+      <EncabezadoModulo modulos={modulos} actual="inyeccion" titulo="Inyección" icono="gota" subtitulo={zona ? zona.nombre : null} />
       <RegistroServiceWorker rutas={RUTAS_SW} />
 
-      <EncabezadoEnvios campo={campo} onActualizar={iny.actualizar} actualizando={iny.cargando} onCorregir={corregirEnvio} />
+      <EncabezadoEnvios campo={campo} onActualizar={iny.actualizar} actualizando={iny.cargando} onCorregir={corregirEnvio} sinVolver={Boolean(modulos && modulos.length > 1)} />
 
       {campo.error && <Alerta>{campo.error}</Alerta>}
       {iny.error && <Alerta tono="ambar">{iny.error}</Alerta>}

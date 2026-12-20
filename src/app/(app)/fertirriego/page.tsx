@@ -5,6 +5,7 @@ import { getPerfilActual, getPermisos, puede } from '@/lib/auth'
 import { CampoFertirriego } from '@/components/fertirriego/CampoFertirriego'
 import { LimiteError } from '@/components/errores/LimiteError'
 import { getAccesoCampo } from '@/lib/campo/accesoCampo'
+import { modulosCampo } from '@/lib/campo/fichas'
 
 /** El Manual del estacionero (docs/manuales). next.config lo incluye en el despliegue; si faltara, no hay botón. */
 async function leerManual(): Promise<string | null> {
@@ -26,7 +27,7 @@ export default async function FertirriegoPage() {
   return (
     <div className="anim-aparecer mx-auto flex w-full max-w-2xl flex-col gap-3 p-4 lg:max-w-4xl lg:p-6 2xl:max-w-6xl">
       <LimiteError modulo="fertirriego">
-        <CampoFertirriego usuarioId={perfil.id} manual={manual} acceso={acceso} />
+        <CampoFertirriego usuarioId={perfil.id} manual={manual} acceso={acceso} modulos={modulosCampo((p, a) => puede(permisos, p, a))} />
       </LimiteError>
     </div>
   )

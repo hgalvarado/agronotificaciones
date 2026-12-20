@@ -1,6 +1,8 @@
 'use client'
 
+import Link from 'next/link'
 import { IconoMenu } from '@/components/ui/iconosMenu'
+import type { ModuloCampo } from '@/lib/campo/fichas'
 import { useLetraGrande } from '@/lib/campo/letraGrande'
 
 /**
@@ -8,8 +10,42 @@ import { useLetraGrande } from '@/lib/campo/letraGrande'
  * la persona), la estación debajo y el botón «Ver mejor» (letra grande + alto contraste, guardado en el teléfono).
  * Envuelve también la clase `campo-legible` (contraste base para todos) a través de `ContenedorCampo`.
  */
-export function EncabezadoModulo({ titulo, icono, subtitulo, compacto = false }: { titulo: string; icono: string; subtitulo?: string | null; compacto?: boolean }) {
+export function EncabezadoModulo({ titulo, icono, subtitulo, compacto = false, modulos, actual }: { titulo: string; icono: string; subtitulo?: string | null; compacto?: boolean; /** Los módulos de Campo que la persona puede abrir: con 2 o más, la franja pasa a ser pestañas para cambiar de uno a otro sin salir. */ modulos?: ModuloCampo[]; actual?: string }) {
   const { activa, alternar } = useLetraGrande()
+  if (modulos && modulos.length > 1) {
+    return (
+      <header data-encabezado-modulo={titulo} className="flex items-center gap-2 rounded-2xl bg-brand-700 p-1.5 text-white shadow-sm">
+        <nav className="flex min-w-0 flex-1 gap-1" aria-label="Módulos de Campo" data-modulos-campo>
+          {modulos.map((m) => {
+            const es = m.codigo === actual
+            return (
+              <Link
+                key={m.codigo}
+                href={m.ruta}
+                aria-current={es ? 'page' : undefined}
+                data-modulo-campo={m.codigo}
+                className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-[13px] font-bold leading-tight min-[380px]:text-sm ${es ? 'bg-white text-brand-800 shadow-sm' : 'text-white/90 active:bg-white/15'}`}
+              >
+                <IconoMenu nombre={m.icono} className="h-5 w-5 shrink-0" />
+                <span className="max-w-full truncate">{m.nombre}</span>
+              </Link>
+            )
+          })}
+        </nav>
+        <button
+          type="button"
+          aria-pressed={activa}
+          aria-label={activa ? 'Ver mejor: letra grande activada. Toca para quitarla' : 'Ver mejor: poner letra grande y más contraste'}
+          onClick={alternar}
+          data-ver-mejor={activa ? 'si' : 'no'}
+          className={`flex min-h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl leading-none ring-2 ring-inset ring-white focus:outline-none focus-visible:ring-4 ${activa ? 'bg-white text-brand-800' : 'bg-transparent text-white'}`}
+        >
+          <span className="text-lg font-extrabold" aria-hidden="true">Aa</span>
+          <span className="sr-only">Ver mejor</span>
+        </button>
+      </header>
+    )
+  }
   // Compacto: UNA franja baja (nombre + estación + «Aa»), para no gastar la pantalla del teléfono antes del contenido
   if (compacto) {
     return (

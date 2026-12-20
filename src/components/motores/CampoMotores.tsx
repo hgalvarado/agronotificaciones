@@ -13,6 +13,7 @@ import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
+import type { ModuloCampo } from '@/lib/campo/fichas'
 import { FiltroEstaciones } from '@/components/campo/FiltroEstaciones'
 import { useEstacionElegida } from '@/lib/campo/estacionElegida'
 import { RegistroServiceWorker } from '@/components/fertirriego/RegistroServiceWorker'
@@ -68,7 +69,7 @@ type Ventana = {
   recepcionId?: string
 }
 
-export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?: AccesoCampo }) {
+export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string; acceso?: AccesoCampo; modulos?: ModuloCampo[] }) {
   const campo = useCampo(usuarioId, 'motores')
   const mot = useMotores(usuarioId)
   // sql/140: permiso temporal de «Registro histórico» y «Eliminar por completo» (de Motores)
@@ -253,10 +254,10 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
   return (
     <ProveedorModoAcceso valor={modoRegistro}>
     <div className="campo-legible flex flex-col gap-3 pb-24">
-      <EncabezadoModulo titulo="Motores y combustible" icono="tractor" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
+      <EncabezadoModulo modulos={modulos} actual="motores" titulo="Motores y combustible" icono="tractor" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
       <RegistroServiceWorker rutas={RUTAS_SW} />
 
-      <EncabezadoEnvios campo={campo} onActualizar={mot.actualizar} actualizando={mot.cargando} onCorregir={corregirEnvio} />
+      <EncabezadoEnvios campo={campo} onActualizar={mot.actualizar} actualizando={mot.cargando} onCorregir={corregirEnvio} sinVolver={Boolean(modulos && modulos.length > 1)} />
 
       {campo.error && <Alerta>{campo.error}</Alerta>}
       {mot.error && <Alerta tono="ambar">{mot.error}</Alerta>}

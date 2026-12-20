@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
 import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
 import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
+import type { ModuloCampo } from '@/lib/campo/fichas'
 import { FiltroEstaciones } from '@/components/campo/FiltroEstaciones'
 import { useEstacionElegida } from '@/lib/campo/estacionElegida'
 import { formatearFechaHoraCorta } from '@/lib/estados'
@@ -130,7 +131,7 @@ const PESTANAS: { clave: Pestana; nombre: string }[] = [
   { clave: 'general', nombre: 'Capacidades' },
 ]
 
-export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: string; manual?: string | null; acceso?: AccesoCampo }) {
+export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuarioId: string; manual?: string | null; acceso?: AccesoCampo; modulos?: ModuloCampo[] }) {
   // sql/169: pestañas con permiso y modo de acceso del módulo
   const visibles = useMemo(() => PESTANAS.filter((p) => pestanaPermitida('fertirriego', p.clave, acceso)), [acceso])
   const clavesVisibles = useMemo(() => visibles.map((p) => p.clave), [visibles])
@@ -343,12 +344,11 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
     <ProveedorModoAcceso valor={modoRegistro}>
     <div className="campo-legible flex flex-col gap-3">
       <RegistroServiceWorker />
-      <EncabezadoModulo compacto titulo="Fertirriego" icono="gota" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
+      <EncabezadoModulo compacto modulos={modulos} actual="fertirriego" titulo="Fertirriego" icono="gota" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
 
       {/* ---- Regresar + estado de conexión (como WhatsApp) + panel Envíos ---- */}
-      <EncabezadoEnvios campo={campo} onCorregir={corregirEnvio} />
-
-      {manual && <AyudaFertirriego manual={manual} />}
+      <EncabezadoEnvios campo={campo} onCorregir={corregirEnvio} sinVolver={Boolean(modulos && modulos.length > 1)} extra={manual ? <AyudaFertirriego manual={manual} /> : undefined} />
+      {!(modulos && modulos.length > 1) && manual && <AyudaFertirriego manual={manual} />}
       {campo.error && <Alerta>{campo.error}</Alerta>}
       {aviso && (
         <div role="status" data-aviso className="rounded-xl bg-brand-700 px-3 py-2 text-sm font-semibold text-white">
@@ -471,7 +471,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 }
               />
             )}
-            <div className="grid grid-cols-3 gap-2 md:grid-cols-6" role="tablist" data-pestanas>
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="tablist" data-pestanas>
               {visibles.map((p) => (
                 <button
                   key={p.clave}
@@ -480,7 +480,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                   aria-selected={pestana === p.clave}
                   data-pestana={p.clave}
                   onClick={() => setPestana(p.clave)}
-                  className={`min-h-14 min-w-0 rounded-xl px-1 py-2 text-[15px] font-bold min-[360px]:px-2 min-[360px]:text-base leading-tight ring-2 ring-inset transition-colors ${
+                  className={`min-h-12 shrink-0 rounded-xl px-4 py-2 text-base font-bold leading-tight ring-2 ring-inset transition-colors ${
                     pestana === p.clave ? 'bg-brand-700 text-white ring-brand-700 shadow-sm' : 'bg-white text-slate-800 ring-slate-300 hover:ring-brand-500'
                   }`}
                 >
@@ -539,9 +539,6 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                                 : { tipo: 'custodia' }
                   )
                 }
-                onAplicarTurno={(t) => setVentana({ tipo: 'aplicar', turno: t })}
-                onAplicarDdt={(t, f) => setVentana({ tipo: 'aplicar', turno: t, eleccion: `plan:${f}` })}
-                cola={cola}
                 onVerProducto={(m) => {
                   setProductosBitacora([m])
                   setPestana('bitacora')

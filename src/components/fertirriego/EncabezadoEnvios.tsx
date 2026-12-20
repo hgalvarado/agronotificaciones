@@ -21,6 +21,8 @@ export function EncabezadoEnvios({
   onActualizar,
   actualizando,
   onCorregir,
+  sinVolver = false,
+  extra,
 }: {
   campo: ReturnType<typeof useCampo>
   volverHref?: string
@@ -29,6 +31,9 @@ export function EncabezadoEnvios({
   onActualizar?: () => void
   actualizando?: boolean
   onCorregir?: (o: Operacion) => void
+  /** Con las pestañas de módulo arriba «Regresar» sobra: la fila queda con la ayuda (`extra`) y «Actualizar». */
+  sinVolver?: boolean
+  extra?: React.ReactNode
 }) {
   const navegador = useNavegadorEnLinea()
   const enLinea = campo.conexion === 'en_linea' && navegador
@@ -37,9 +42,13 @@ export function EncabezadoEnvios({
   return (
     <>
       <div className="flex items-center justify-between gap-2" data-encabezado-envios>
-        <Link href={volverHref} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-sm font-bold text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600" data-regresar>
-          <span aria-hidden="true">←</span> {volverTexto}
-        </Link>
+        {sinVolver ? (
+          (extra ?? <span />)
+        ) : (
+          <Link href={volverHref} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-sm font-bold text-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600" data-regresar>
+            <span aria-hidden="true">←</span> {volverTexto}
+          </Link>
+        )}
         <span className="flex items-center gap-2 text-xs text-slate-500">
           {campo.sincronizadoEn && <span className="hidden sm:inline">Actualizado {formatearFechaHoraCorta(campo.sincronizadoEn)}</span>}
           <button
