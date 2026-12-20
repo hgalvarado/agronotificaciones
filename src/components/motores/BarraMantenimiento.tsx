@@ -11,13 +11,13 @@ import { barraMantenimiento, type ZonaIndicador } from '@/lib/motores/indicadore
 const RELLENO: Record<ZonaIndicador, string> = { rojo: 'bg-red-600', amarillo: 'bg-amber-500', verde: 'bg-emerald-600', gris: 'bg-slate-300' }
 const TEXTO: Record<ZonaIndicador, string> = { rojo: 'text-red-700', amarillo: 'text-amber-700', verde: 'text-slate-700', gris: 'text-slate-500' }
 
-export function BarraMantenimiento({ horas, estimadas = 0, intervalo, aviso }: { horas: number; estimadas?: number; intervalo: number | null; aviso?: number | null }) {
+export function BarraMantenimiento({ horas, estimadas = 0, intervalo, aviso, proximo = null }: { horas: number; estimadas?: number; intervalo: number | null; aviso?: number | null; /** Horómetro al que toca el próximo mantenimiento programado. */ proximo?: number | null }) {
   const b = barraMantenimiento({ horas, estimadas, intervalo, aviso })
   const etiqueta = b.sinIntervalo ? 'Mantenimiento: sin intervalo' : `Mantenimiento: ${b.texto}${estimadas > 0 ? `, incluye ${Math.round(estimadas * 10) / 10} horas estimadas` : ''}`
   return (
     <span className="block w-full" data-barra-mant={b.zona}>
       <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-slate-500">Mantenimiento</span>
+        <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-amber-900">Mantenimiento</span>
         <span className={`text-sm font-medium tabular-nums ${TEXTO[b.zona]}`}>{b.texto}</span>
       </span>
       <span
@@ -36,6 +36,11 @@ export function BarraMantenimiento({ horas, estimadas = 0, intervalo, aviso }: {
           </>
         )}
       </span>
+      {proximo !== null && (
+        <span className="mt-0.5 block text-xs text-slate-700" data-proximo-mantenimiento>
+          Próximo mantenimiento: horómetro {new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(proximo)}
+        </span>
+      )}
     </span>
   )
 }

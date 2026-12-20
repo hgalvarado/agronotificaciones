@@ -23,13 +23,11 @@ export type ModoMantenimiento = 'programado' | 'falla'
 const TEXTOS = {
   programado: {
     titulo: 'Mantenimiento programado',
-    aviso: 'Cambio de aceite, filtros… Al guardarlo el contador de horas del motor vuelve a 0.',
     nota: 'Qué se cambió (aceite, filtros…)',
     notaRequerida: false,
   },
   falla: {
     titulo: 'Falla o arreglo',
-    aviso: 'Una banda, una fuga, un ruido… Queda anotado en el historial del motor. NO reinicia el contador de mantenimiento.',
     nota: 'Qué pasó y qué se hizo (cambié la banda, había una fuga…)',
     notaRequerida: true,
   },
@@ -72,7 +70,6 @@ export function FormMantenimiento({
       onGuardado={onGuardado}
       borrador={borrador}
       sinCustodia
-      avisoPie={<p className={`rounded-xl px-3 py-2 text-sm font-medium ring-1 ring-inset ${modo === 'programado' ? 'bg-amber-50 text-amber-900 ring-amber-300' : 'bg-sky-50 text-sky-900 ring-sky-200'}`} data-aviso-mantenimiento={modo}>{t.aviso}</p>}
       construir={({ ubicacion, enNombreDe }) => {
         const fh = deEntradaLocal(fechaHora)
         if (!fh) return 'Falta la fecha y hora.'

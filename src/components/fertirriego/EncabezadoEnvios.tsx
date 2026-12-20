@@ -58,7 +58,7 @@ export function EncabezadoEnvios({
               onActualizar?.()
             }}
             disabled={ocupado}
-            className="min-h-11 px-1 font-bold text-slate-700 underline disabled:no-underline disabled:opacity-60"
+            className={`px-1 font-bold text-slate-700 underline disabled:no-underline disabled:opacity-60 ${sinVolver && !extra ? 'min-h-9 text-sm' : 'min-h-11'}`}
             data-actualizar
           >
             {ocupado ? 'Actualizando…' : 'Actualizar'}

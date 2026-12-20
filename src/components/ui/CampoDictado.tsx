@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { AreaTexto } from '@/components/ui/Primitivos'
-import { mensajeErrorDictado, unirDictado } from '@/lib/voz/dictado'
+import { extraerDictado, mensajeErrorDictado, unirDictado } from '@/lib/voz/dictado'
 
 type Reconocimiento = {
   lang: string
@@ -61,19 +61,18 @@ export function CampoDictado({
     let idioma = 'es-HN'
     const iniciar = () => {
       const r = new Voz()
+      const vistos = new Set<number>()
       r.lang = idioma
       r.continuous = true
       r.interimResults = true
       r.onresult = (e) => {
-        let medio = ''
-        for (let i = e.resultIndex; i < e.results.length; i++) {
-          const res = e.results[i]
-          if (res.isFinal) {
-            const nuevo = unirDictado(ultimo.current, res[0].transcript)
-            ultimo.current = nuevo
-            onChange(nuevo.slice(0, maxLength))
-            setHablo(true)
-          } else medio += res[0].transcript
+        // cada frase final se escribe UNA vez (Chrome en Android a veces entrega la lista completa otra vez)
+        const { nuevas, parcial: medio } = extraerDictado(e.results, vistos)
+        for (const f of nuevas) {
+          const nuevo = unirDictado(ultimo.current, f)
+          ultimo.current = nuevo
+          onChange(nuevo.slice(0, maxLength))
+          setHablo(true)
         }
         setParcial(medio)
       }

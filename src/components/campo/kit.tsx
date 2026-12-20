@@ -6,7 +6,7 @@
  * el paso actual y el estado con fondo suave (excepción aprobada: usabilidad antes que elegancia).
  */
 
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { IconChevronLeft, IconChevronRight, IconGota } from '@/components/ui/Icons'
 
 /* ---------- iconos propios del kit (trazo grueso, se leen al sol) ---------- */
@@ -336,6 +336,13 @@ export type OpcionCarpeta = { clave: string; nombre: string; marca?: ReactNode }
  * (que lleva el mismo borde). Las demás quedan atrás, planas, sobre la línea. Con muchas pestañas la fila se desliza de lado.
  * `etiqueta` es el nombre accesible del grupo; el contenido va como `children` dentro del cuadro.
  */
+function PestanaCarpetaBoton({ es, children, ...p }: { es: boolean; children: React.ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  // La pestaña elegida siempre queda a la vista (con 5 pestañas la última se salía de la pantalla)
+  const ref = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (es) ref.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' }) }, [es])
+  return <button ref={ref} {...p}>{children}</button>
+}
+
 export function PestanasCarpeta({ opciones, activa, onElegir, etiqueta, datos, children }: { opciones: OpcionCarpeta[]; activa: string; onElegir: (clave: string) => void; etiqueta: string; datos?: string; children: ReactNode }) {
   return (
     <div data-carpeta={datos}>
@@ -343,22 +350,23 @@ export function PestanasCarpeta({ opciones, activa, onElegir, etiqueta, datos, c
         {opciones.map((o) => {
           const es = o.clave === activa
           return (
-            <button
+            <PestanaCarpetaBoton
+              es={es}
               key={o.clave}
               type="button"
               role="tab"
               aria-selected={es}
               data-pestana={o.clave}
               onClick={() => onElegir(o.clave)}
-              className={`shrink-0 rounded-t-2xl border-x-2 border-t-2 border-b-2 px-4 text-base leading-tight transition-colors ${
+              className={`shrink-0 rounded-t-2xl border-x-2 border-t-2 border-b-2 ${opciones.length > 4 ? 'px-1.5 text-sm' : 'px-4 text-base'} leading-tight transition-colors ${
                 es
-                  ? 'min-h-14 border-brand-700 bg-brand-700 text-lg font-extrabold text-white'
+                  ? 'min-h-14 border-brand-700 bg-brand-700 font-extrabold text-white'
                   : 'min-h-11 border-x-transparent border-t-transparent border-b-brand-700 bg-slate-100/70 font-semibold text-slate-600 active:bg-slate-200'
               }`}
             >
               {o.nombre}
               {o.marca}
-            </button>
+            </PestanaCarpetaBoton>
           )
         })}
         <span aria-hidden="true" className="min-h-11 min-w-4 flex-1 self-stretch border-b-2 border-brand-700" />

@@ -40,3 +40,18 @@ test('mensajeErrorDictado: todos los errores salen en castellano de campo', () =
   for (const c of ['not-allowed', 'no-speech', 'audio-capture', 'network', 'language-not-supported', 'otro']) assert.ok(mensajeErrorDictado(c).length > 20)
   assert.match(mensajeErrorDictado('network'), /señal/)
 })
+
+test('extraerDictado: cada frase final se escribe UNA sola vez aunque el navegador repita la lista completa', async () => {
+  const { extraerDictado } = await import(pathToFileURL(resolve('src/lib/voz/dictado.ts')).href)
+  const r = (t, f) => ({ isFinal: f, 0: { transcript: t } })
+  const vistos = new Set()
+  let o = extraerDictado([r('hola', false)], vistos)
+  assert.deepEqual(o, { nuevas: [], parcial: 'hola' })
+  o = extraerDictado([r('hola probando', true)], vistos)
+  assert.deepEqual(o.nuevas, ['hola probando'])
+  // Chrome en Android vuelve a entregar desde la primera: no debe duplicarse lo ya escrito
+  o = extraerDictado([r('hola probando', true), r('cambié la banda', true)], vistos)
+  assert.deepEqual(o.nuevas, ['cambié la banda'])
+  o = extraerDictado([r('hola probando', true), r('cambié la banda', true), r('y revisé', false)], vistos)
+  assert.deepEqual(o, { nuevas: [], parcial: 'y revisé' })
+})

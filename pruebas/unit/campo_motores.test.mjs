@@ -245,3 +245,11 @@ test('ficha «Motores y combustible»: ruta /motores, entre Inyección y AgroMé
   const todas = fichasCampo((p, a) => a === 'ver' && ['fertirriego', 'inyeccion', 'motores', 'agrometricas'].includes(p))
   assert.deepEqual(todas.map((x) => x.ruta), ['/fertirriego', '/inyeccion', '/motores', '/agrometricas/parametros'])
 })
+
+test('proximoMantenimientoHoro: el horómetro al que toca el próximo mantenimiento', async () => {
+  const { proximoMantenimientoHoro } = await cargar('src/lib/motores/mantenimiento.ts')
+  assert.equal(proximoMantenimientoHoro(2193, 500, 293), 2400)
+  assert.equal(proximoMantenimientoHoro(2193, 500, 510), 2183)   // vencido: ya pasó
+  assert.equal(proximoMantenimientoHoro(null, 500, 10), null)
+  assert.equal(proximoMantenimientoHoro(2193, null, 10), null)
+})

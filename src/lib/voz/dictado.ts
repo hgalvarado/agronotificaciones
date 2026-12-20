@@ -53,3 +53,24 @@ export function mensajeErrorDictado(codigo: string): string {
       return 'No pude escucharte. Intenta de nuevo o escribe con el teclado.'
   }
 }
+
+type ResultadoVoz = { isFinal: boolean; 0: { transcript: string } }
+
+/**
+ * De lo que entrega el reconocimiento, las frases FINALES que todavía no se habían escrito (cada una una sola vez, aunque el navegador vuelva a
+ * entregar la lista completa: Chrome en Android lo hace) y lo que se está diciendo ahora (parcial). `vistos` guarda los lugares ya escritos.
+ */
+export function extraerDictado(resultados: ArrayLike<ResultadoVoz>, vistos: Set<number>): { nuevas: string[]; parcial: string } {
+  const nuevas: string[] = []
+  let parcial = ''
+  for (let i = 0; i < resultados.length; i++) {
+    const r = resultados[i]
+    if (r.isFinal) {
+      if (!vistos.has(i)) {
+        vistos.add(i)
+        nuevas.push(r[0].transcript)
+      }
+    } else parcial += r[0].transcript
+  }
+  return { nuevas, parcial }
+}

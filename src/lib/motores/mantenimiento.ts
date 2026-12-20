@@ -49,3 +49,12 @@ export function horasDesdeMantLocal(
   }
   return Math.round(horas * 100) / 100
 }
+
+/**
+ * Horómetro al que toca el próximo mantenimiento programado: el horómetro de hoy más lo que falta para el intervalo
+ * (horas desde el último, ESTIMADAS incluidas). null si no hay intervalo o horómetro. Vencido: devuelve el que ya pasó.
+ */
+export function proximoMantenimientoHoro(horoUltimo: number | null | undefined, intervaloHoras: number | null | undefined, horasDesdeMant: number): number | null {
+  if (horoUltimo === null || horoUltimo === undefined || !intervaloHoras || !(intervaloHoras > 0)) return null
+  return Math.round((horoUltimo + (intervaloHoras - horasDesdeMant)) * 10) / 10
+}

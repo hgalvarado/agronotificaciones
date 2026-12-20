@@ -141,6 +141,8 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
       {orden === 'normal' && grupos.map((g) => {
         const abierto = todosAbiertos || abiertos.includes(g.clave)
         const nivel = peorNivel(g.motores.map((m) => m.ayuda?.nivel ?? 'gris').filter((n): n is 'rojo' | 'amarillo' | 'verde' => n === 'rojo' || n === 'amarillo' || n === 'verde'))
+        const tanques = new Map(g.motores.filter((m) => m.tanque_id && m.capacidad_gal).map((m) => [m.tanque_id as string, Math.max((m.capacidad_gal ?? 0) - (m.saldo_gal ?? 0), 0)]))
+        const falta = [...tanques.values()].reduce((a, b) => a + b, 0)
         return (
           <section key={g.clave} data-grupo-estacion={g.titulo} className="flex flex-col gap-2">
             <button
@@ -151,9 +153,10 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
               data-alternar-grupo
             >
               <IconChevronRight className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${abierto ? 'rotate-90' : ''}`} />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
+              <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-tight text-slate-900">
                 {g.titulo}
                 {g.zona ? <span className="ml-1 font-normal text-slate-600">· {g.zona}</span> : null}
+                {falta > 0 ? <span className="mt-0.5 block text-xs font-normal text-slate-700">Para llenar: {cantidad(falta)} gal</span> : null}
               </span>
               {nivel === 'rojo' || nivel === 'amarillo' ? <InsigniaNivel nivel={nivel} /> : null}
               <span className="shrink-0 text-xs tabular-nums text-slate-600">{g.motores.length} motor{g.motores.length === 1 ? '' : 'es'}</span>
@@ -188,6 +191,11 @@ function FilaMotorGeneral({ m, p, resaltar, onToque }: { m: ResumenMotorAuditor;
           <span className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2" data-pronostico>
             <span className="block min-w-0">
               <MedidorTanque saldo={m.tanque_id ? (m.saldo_gal ?? 0) : null} capacidad={m.capacidad_gal ?? null} />
+              {m.tanque_id && m.capacidad_gal ? (
+                <span className="mt-1 block text-sm text-slate-700" data-falta-llenar>
+                  Para llenar: <strong className="font-bold text-slate-900">{cantidad(Math.max(m.capacidad_gal - (m.saldo_gal ?? 0), 0))} gal</strong>
+                </span>
+              ) : null}
               {m.tanque_id && (
                 <LineaPronostico
                   texto={p.diasCombustible === null ? textoDias(null) : p.diasCombustible <= 0 ? 'Sin diésel' : `Alcanza para ${textoDias(p.diasCombustible)}`}
