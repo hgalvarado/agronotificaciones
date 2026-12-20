@@ -41,6 +41,8 @@ export type Estacion = {
   custodia_desde: string | null
   /** sql/235: estacioneros de apoyo del titular (cubren cuando se ausenta; hacen todo menos entregar o recibir la estación). */
   apoyos?: Persona[]
+  /** sql/235: a quién se puede sumar al equipo (asignados que pueden registrar). Solo baja a quien arma el equipo. */
+  apoyables?: Persona[]
   /** sql/191: estación de práctica (columna prueba_de, la misma fuente que la base). Ausente en datos viejos guardados en el teléfono. */
   es_prueba?: boolean
   permisos: PermisosEstacion

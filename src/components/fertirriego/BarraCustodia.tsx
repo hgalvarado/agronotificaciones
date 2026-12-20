@@ -6,6 +6,7 @@
  * (Entregar / Mi código / Recibir / Asignar). Los avisos solo salen cuando hay algo que explicar.
  */
 
+import { useEffect, useState } from 'react'
 import { useBorradoresEstacion } from '@/lib/fertirriego/borrador'
 import type { Estacion, Persona } from '@/lib/fertirriego/tipos'
 import type { Accion } from './PanelEstacion'
@@ -31,6 +32,13 @@ export function BarraCustodia({
   onContactar?: () => void
 }) {
   const borradores = useBorradoresEstacion(yo.id, estacion.id)
+  // «Salir del equipo» pide un segundo toque (una salida sin querer deja a la persona sin poder registrar)
+  const [confirmaSalida, setConfirmaSalida] = useState(false)
+  useEffect(() => {
+    if (!confirmaSalida) return
+    const t = setTimeout(() => setConfirmaSalida(false), 4000)
+    return () => clearTimeout(t)
+  }, [confirmaSalida])
   const mia = estacion.custodio_id === yo.id
   const entregando = mia && estacion.custodia_estado === 'EN_ENTREGA'
   const apoyo = !mia && (estacion.apoyos ?? []).some((a) => a.id === yo.id)
@@ -72,8 +80,8 @@ export function BarraCustodia({
             </button>
           )}
           {apoyo && (
-            <button type="button" disabled={!enLinea} onClick={() => onAccion('salir_equipo')} data-salir-equipo className={`${BTN} bg-white text-slate-900 ring-slate-400`} title={enLinea ? undefined : 'Necesita señal'}>
-              Salir del equipo
+            <button type="button" disabled={!enLinea} onClick={() => { if (confirmaSalida) { setConfirmaSalida(false); onAccion('salir_equipo') } else setConfirmaSalida(true) }} data-salir-equipo className={`${BTN} ${confirmaSalida ? 'bg-red-600 text-white ring-red-600' : 'bg-white text-slate-900 ring-slate-400'}`} title={enLinea ? undefined : 'Necesita señal'}>
+              {confirmaSalida ? 'Toca otra vez para salir' : 'Salir del equipo'}
             </button>
           )}
           {puedeEquipo && (

@@ -17,7 +17,8 @@ export function FormEquipo({ supabase, estacion, onCerrar, onHecho }: { supabase
   const [activos, setActivos] = useState<Set<string>>(() => new Set((estacion.apoyos ?? []).map((a) => a.id)))
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const candidatos = estacion.personas.filter((p) => p.id !== estacion.custodio_id)
+  // solo a quienes pueden registrar (la base lo valida igual); con datos viejos del teléfono, todos los asignados menos el titular
+  const candidatos = estacion.apoyables ?? estacion.personas.filter((p) => p.id !== estacion.custodio_id)
 
   async function cambiar(id: string, sumar: boolean) {
     setOcupado(id)
@@ -52,7 +53,7 @@ export function FormEquipo({ supabase, estacion, onCerrar, onHecho }: { supabase
           Titular: <strong>{estacion.custodio ?? 'nadie'}</strong>. Quienes sumes pueden registrar en la estación cuando el titular se ausente, pero no pueden entregar la estación.
         </p>
         {candidatos.length === 0 ? (
-          <Alerta tono="ambar">No hay más personas asignadas a esta estación. Pídele al jefe que las asigne en Usuarios.</Alerta>
+          <Alerta tono="ambar">Nadie más puede sumarse: las personas asignadas a esta estación deben tener un rol que pueda registrar (Fertirriego «Aplicar» o Motores «Registrar»). Pídele al jefe que asigne a alguien en Usuarios.</Alerta>
         ) : (
           <ul className="flex flex-col gap-2">
             {candidatos.map((p) => {

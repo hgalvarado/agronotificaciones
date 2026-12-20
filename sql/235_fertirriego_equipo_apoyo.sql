@@ -107,6 +107,21 @@ $p$    if public._fert_custodio_en(p_estacion, p_momento) is distinct from (sele
 $p$235:apoyo$p$);
 
 -- ---------------------------------------------------------------- 4 · sumar y quitar apoyo
+/** ¿La persona (cualquiera, no solo quien llama) puede REGISTRAR en la estación? Por sus roles: acceso total, «Aplicar» de Fertirriego o «Registrar» de Motores. */
+create or replace function public._fert_perfil_puede(p_perfil uuid, p_accion text default 'aplicar')
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+    select exists (
+        select 1
+          from (select pf.rol_id from public.perfiles pf where pf.id = p_perfil
+                union select pr.rol_id from seguridad.perfiles_roles pr where pr.perfil_id = p_perfil) x
+          join public.roles r on r.id = x.rol_id
+         where r.acceso_total
+            or exists (select 1 from public.permisos pe
+                        where pe.rol_id = r.id and pe.permitido
+                          and ((pe.recurso = 'fertirriego' and pe.accion = p_accion) or (pe.recurso = 'motores' and pe.accion = 'registrar'))))
+$$;
+revoke execute on function public._fert_perfil_puede(uuid, text) from public, anon, authenticated;
+
 create or replace function public._fert_puede_armar_equipo(p_estacion uuid)
 returns boolean language sql stable security definer set search_path = public, pg_temp as $$
     select exists (select 1 from public.fert_custodia c
@@ -141,6 +156,9 @@ begin
                     where pe.estacion_id = p_estacion and pe.perfil_id = p_perfil and p.activo) then
         raise exception 'Esa persona no está asignada a la estación. Pídele al jefe que la asigne en Usuarios.';
     end if;
+    if not public._fert_perfil_puede(p_perfil, 'aplicar') then
+        raise exception 'El rol de esa persona no puede registrar (necesita «Aplicar» en Fertirriego o «Registrar» en Motores). Pídele al administrador que se lo dé.';
+    end if;
     select a.id into v_id from public.fert_apoyos a where a.estacion_id = p_estacion and a.perfil_id = p_perfil and a.hasta is null;
     if v_id is null then
         insert into public.fert_apoyos (estacion_id, perfil_id, agregado_por) values (p_estacion, p_perfil, (select auth.uid()))
@@ -173,6 +191,7 @@ revoke execute on function public.fn_fert_apoyo_quitar(uuid, uuid) from public, 
 grant  execute on function public.fn_fert_apoyo_quitar(uuid, uuid) to authenticated;
 
 -- ---------------------------------------------------------------- 5 · el estado de campo baja el equipo
+-- (`apoyables` = a quién se puede sumar: asignados a la estación, activos, que pueden registrar en Fertirriego; solo se baja a quien arma el equipo)
 select pg_temp.parchar('public._fert_estado_campo_base(date)',
 $p$                'custodio', (select p.nombre from public.perfiles p where p.id = c.custodio_id),$p$,
 $p$                'custodio', (select p.nombre from public.perfiles p where p.id = c.custodio_id),
@@ -185,6 +204,16 @@ $p$                    'capacidad', public.fn_fert_puede(e.id, 'capacidad')),$p$
 $p$                    'capacidad', public.fn_fert_puede(e.id, 'capacidad'),
                     'equipo', public._fert_puede_armar_equipo(e.id) /* 235:equipo */),$p$,
 $p$235:equipo$p$);
+
+select pg_temp.parchar('public._fert_estado_campo_base(date)',
+$p$                                     where a.estacion_id = e.id and a.hasta is null), '[]'::jsonb) /* 235:apoyos */,$p$,
+$p$                                     where a.estacion_id = e.id and a.hasta is null), '[]'::jsonb) /* 235:apoyos */,
+                'apoyables', case when public._fert_puede_armar_equipo(e.id) then coalesce((
+                        select jsonb_agg(jsonb_build_object('id', pf.id, 'nombre', pf.nombre) order by pf.nombre)
+                          from public.perfiles_estaciones pe join public.perfiles pf on pf.id = pe.perfil_id
+                         where pe.estacion_id = e.id and pf.activo and pf.id is distinct from c.custodio_id
+                           and public._fert_perfil_puede(pf.id, 'aplicar')), '[]'::jsonb) else '[]'::jsonb end /* 235:apoyables */,$p$,
+$p$235:apoyables$p$);
 
 select pg_temp.parchar('public.fn_fert_estado_campo_liviano(text)',
 $p$                'custodio', (select p.nombre from public.perfiles p where p.id = c.custodio_id),$p$,
