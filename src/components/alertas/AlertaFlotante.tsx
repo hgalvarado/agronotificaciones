@@ -56,7 +56,7 @@ export function AlertaFlotante({ yoId, puedeVer, puedeAlinear }: { yoId?: string
 
   const cargar = useCallback(async () => {
     ultima.current = Date.now()
-    const { data, error: e } = await supabase.rpc('fn_alertas_listar', { p: { tipo: [TIPO], estado: ['nueva', 'leida'], limite: 10 } })
+    const { data, error: e } = await supabase.rpc('fn_alertas_listar', { p: { tipo: [TIPO], estado: ['nueva'], limite: 10 } })
     if (e) {
       // sin permiso: se apaga para esta sesión (no se insiste); otros errores (señal): se ignoran, volverá a intentar con el próximo aviso
       if (e.code === '42501') setActivo(false)
