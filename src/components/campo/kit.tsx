@@ -115,13 +115,15 @@ export function Mosaico({ icono, texto, principal = false, onClick, ayuda, disab
       data-bloqueado={bloqueado || undefined}
       data-mosaico={texto}
       data-accion={accion}
-      className={`flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl px-3 py-3 text-center ring-1 ring-inset transition-colors active:scale-[0.98] disabled:opacity-50 ${bloqueado ? 'opacity-50' : ''} ${
+      className={`flex items-center justify-center rounded-2xl ring-1 ring-inset transition-colors active:scale-[0.98] disabled:opacity-50 ${principal ? 'min-h-28 flex-col gap-2 px-3 py-3 text-center' : 'min-h-16 flex-row gap-3 px-3 py-2 text-left'} ${bloqueado ? 'opacity-50' : ''} ${
         principal ? 'bg-brand-700 text-white ring-brand-700 hover:bg-brand-800' : 'bg-white text-brand-800 ring-brand-300 hover:bg-brand-50'
       }`}
     >
       {icono}
-      <span className="text-lg font-semibold leading-tight">{texto}</span>
-      {ayuda ? <span className={`text-xs ${principal ? 'text-white/85' : 'text-slate-500'}`}>{ayuda}</span> : null}
+      <span className={principal ? 'contents' : 'flex min-w-0 flex-col'}>
+        <span className="text-lg font-semibold leading-tight">{texto}</span>
+        {ayuda ? <span className={`text-xs ${principal ? 'text-white/85' : 'text-slate-500'}`}>{ayuda}</span> : null}
+      </span>
       {marca}
     </button>
   )
@@ -324,4 +326,46 @@ export function Segmentos<T extends string>({ opciones, valor, onCambiar, etique
 export function fechaLegible(valor: string | null | undefined): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}:\d{2}))?/.exec(valor ?? '')
   return m ? `${m[3]}/${m[2]}/${m[1]}${m[4] ? ` ${m[4]}` : ''}` : (valor ?? '—')
+}
+
+/* ---------- Pestañas tipo CARPETA: la elegida se ve grande y se une con el contenido de abajo ---------- */
+export type OpcionCarpeta = { clave: string; nombre: string; marca?: ReactNode }
+
+/**
+ * La pestaña elegida es una «viñeta» de carpeta: más grande, con el color de la marca y SIN línea abajo, así que se funde con el cuadro de contenido
+ * (que lleva el mismo borde). Las demás quedan atrás, planas, sobre la línea. Con muchas pestañas la fila se desliza de lado.
+ * `etiqueta` es el nombre accesible del grupo; el contenido va como `children` dentro del cuadro.
+ */
+export function PestanasCarpeta({ opciones, activa, onElegir, etiqueta, datos, children }: { opciones: OpcionCarpeta[]; activa: string; onElegir: (clave: string) => void; etiqueta: string; datos?: string; children: ReactNode }) {
+  return (
+    <div data-carpeta={datos}>
+      <div role="tablist" aria-label={etiqueta} className="flex items-end overflow-x-auto [scrollbar-width:none]" data-pestanas={datos}>
+        {opciones.map((o) => {
+          const es = o.clave === activa
+          return (
+            <button
+              key={o.clave}
+              type="button"
+              role="tab"
+              aria-selected={es}
+              data-pestana={o.clave}
+              onClick={() => onElegir(o.clave)}
+              className={`shrink-0 rounded-t-2xl border-x-2 border-t-2 border-b-2 px-4 text-base leading-tight transition-colors ${
+                es
+                  ? 'min-h-14 border-brand-700 bg-brand-700 text-lg font-extrabold text-white'
+                  : 'min-h-11 border-x-transparent border-t-transparent border-b-brand-700 bg-slate-100/70 font-semibold text-slate-600 active:bg-slate-200'
+              }`}
+            >
+              {o.nombre}
+              {o.marca}
+            </button>
+          )
+        })}
+        <span aria-hidden="true" className="min-h-11 min-w-4 flex-1 self-stretch border-b-2 border-brand-700" />
+      </div>
+      <div role="tabpanel" className="flex flex-col gap-3 rounded-b-2xl border-2 border-t-0 border-brand-700 bg-white p-2.5">
+        {children}
+      </div>
+    </div>
+  )
 }

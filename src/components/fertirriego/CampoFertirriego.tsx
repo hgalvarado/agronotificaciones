@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
 import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
 import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
+import { PestanasCarpeta } from '@/components/campo/kit'
 import type { ModuloCampo } from '@/lib/campo/fichas'
 import { FiltroEstaciones } from '@/components/campo/FiltroEstaciones'
 import { useEstacionElegida } from '@/lib/campo/estacionElegida'
@@ -471,23 +472,13 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
                 }
               />
             )}
-            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="tablist" data-pestanas>
-              {visibles.map((p) => (
-                <button
-                  key={p.clave}
-                  type="button"
-                  role="tab"
-                  aria-selected={pestana === p.clave}
-                  data-pestana={p.clave}
-                  onClick={() => setPestana(p.clave)}
-                  className={`min-h-12 shrink-0 rounded-xl px-4 py-2 text-base font-bold leading-tight ring-2 ring-inset transition-colors ${
-                    pestana === p.clave ? 'bg-brand-700 text-white ring-brand-700 shadow-sm' : 'bg-white text-slate-800 ring-slate-300 hover:ring-brand-500'
-                  }`}
-                >
-                  {p.nombre}
-                </button>
-              ))}
-            </div>
+            <PestanasCarpeta
+              etiqueta="Secciones de Fertirriego"
+              datos="fertirriego"
+              opciones={visibles.map((p) => ({ clave: p.clave, nombre: p.nombre }))}
+              activa={pestana}
+              onElegir={(c) => setPestana(c as Pestana)}
+            >
             <AvisoModoPruebas estacion={estacion} />
             <span hidden data-estacion={estacion.nombre} />
 
@@ -593,6 +584,8 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
                 onAccion={(traslado, accion) => setVentana({ tipo: 'resolver_traslado', traslado, accion })}
               />
             )}
+
+            </PestanasCarpeta>
 
             {/* ---- Ventanas ---- */}
             {ventana?.tipo === 'recibir' && (

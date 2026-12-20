@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
 import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
 import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
+import { PestanasCarpeta } from '@/components/campo/kit'
 import type { ModuloCampo } from '@/lib/campo/fichas'
 import { useEstacionElegida } from '@/lib/campo/estacionElegida'
 import { RegistroServiceWorker } from '@/components/fertirriego/RegistroServiceWorker'
@@ -272,23 +273,14 @@ export function CampoInyeccion({ usuarioId, acceso, modulos }: { usuarioId: stri
             <Alerta tono="ambar">Tu rol puede ver Inyección pero no registrar. Pídelo a tu supervisor.</Alerta>
           )}
 
-          <div role="tablist" aria-label="Inyección" className={`grid gap-1 rounded-xl bg-slate-100 p-1 ${['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4'][visibles.length] ?? 'grid-cols-4'}`} data-pestanas-inyeccion>
-            {visibles.length === 0 && <span className="p-2 text-sm text-slate-600">Tu rol no tiene pestañas en Inyección. Pídelo a tu supervisor.</span>}
-            {visibles.map(([id, texto]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={pestana === id}
-                onClick={() => setPestana(id)}
-                data-pestana-iny={id}
-                className={`min-h-11 rounded-lg px-2 text-sm font-bold transition-colors ${pestana === id ? 'bg-white text-brand-700 shadow-[var(--shadow-card)]' : 'text-slate-600'}`}
-              >
-                {texto}
-              </button>
-            ))}
-          </div>
-
+          {visibles.length === 0 && <Alerta tono="ambar">Tu rol no tiene pestañas en Inyección. Pídelo a tu supervisor.</Alerta>}
+          <PestanasCarpeta
+            etiqueta="Secciones de Inyección"
+            datos="inyeccion"
+            opciones={visibles.map(([id, texto]) => ({ clave: id, nombre: texto }))}
+            activa={pestana}
+            onElegir={(id) => setPestana(id as typeof pestana)}
+          >
           {pestana === 'historial' && (
             <VistaHistorialInyeccion
               estado={iny.estado}
@@ -387,6 +379,8 @@ export function CampoInyeccion({ usuarioId, acceso, modulos }: { usuarioId: stri
               onGuardado={guardado}
             />
           )}
+
+          </PestanasCarpeta>
 
           {ventana && (
             <FormAplicacionLote

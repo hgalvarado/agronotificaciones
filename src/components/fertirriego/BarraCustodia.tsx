@@ -37,7 +37,7 @@ export function BarraCustodia({
   const aviso = entregando
     ? 'Entregaste la estación: no puedes registrar hasta recibirla de nuevo.'
     : !regla.si && regla.motivo
-      ? regla.motivo
+      ? (estacion.custodio_id ? regla.motivo : 'Recíbela para poder registrar.')
       : regla.porOtro
         ? 'Puedes registrar a nombre de un estacionero.'
         : null
