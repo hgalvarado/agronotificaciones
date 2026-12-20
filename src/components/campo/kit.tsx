@@ -104,15 +104,18 @@ export function BarraEstado({ items }: { items: ItemEstado[] }) {
 }
 
 /* ---------- K3 · mosaico de acción ---------- */
-export function Mosaico({ icono, texto, principal = false, onClick, ayuda, disabled = false, accion, marca }: { icono: ReactNode; texto: string; principal?: boolean; onClick: () => void; ayuda?: string; disabled?: boolean; accion?: string; marca?: ReactNode }) {
+/** `bloqueado`: se ve apagado pero SÍ recibe el toque (la pantalla explica por qué no se puede y qué hacer); `disabled` lo apaga del todo. */
+export function Mosaico({ icono, texto, principal = false, onClick, ayuda, disabled = false, bloqueado = false, accion, marca }: { icono: ReactNode; texto: string; principal?: boolean; onClick: () => void; ayuda?: string; disabled?: boolean; bloqueado?: boolean; accion?: string; marca?: ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
+      aria-disabled={bloqueado || undefined}
+      data-bloqueado={bloqueado || undefined}
       data-mosaico={texto}
       data-accion={accion}
-      className={`flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl px-3 py-3 text-center ring-1 ring-inset transition-colors active:scale-[0.98] disabled:opacity-50 ${
+      className={`flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl px-3 py-3 text-center ring-1 ring-inset transition-colors active:scale-[0.98] disabled:opacity-50 ${bloqueado ? 'opacity-50' : ''} ${
         principal ? 'bg-brand-700 text-white ring-brand-700 hover:bg-brand-800' : 'bg-white text-brand-800 ring-brand-300 hover:bg-brand-50'
       }`}
     >
