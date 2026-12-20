@@ -72,6 +72,8 @@ export function puedeRegistrar(
       : { si: false, porOtro: false, motivo: 'Tu rol no tiene permiso para registrar aquí. Pídelo a tu supervisor.' }
   }
   if (estacion.custodio_id === yo.id && estacion.custodia_estado !== 'EN_ENTREGA') return { si: true, porOtro: false, motivo: null }
+  // sql/235: el titular lo sumó a su equipo de apoyo: puede registrar mientras la estación no esté en entrega
+  if (estacion.custodia_estado !== 'EN_ENTREGA' && (estacion.apoyos ?? []).some((a) => a.id === yo.id)) return { si: true, porOtro: false, motivo: null }
   if (estacion.permisos.en_nombre_de) return { si: true, porOtro: true, motivo: null }
   if (!estacion.custodio_id) {
     return { si: false, porOtro: false, motivo: 'La estación todavía no está a cargo de nadie. Pide a tu jefe que te la asigne.' }
@@ -79,7 +81,7 @@ export function puedeRegistrar(
   return {
     si: false,
     porOtro: false,
-    motivo: `La estación está a cargo de ${estacion.custodio ?? 'otra persona'}. Recíbela en el relevo o pide a tu jefe que te la asigne.`,
+    motivo: `La estación está a cargo de ${estacion.custodio ?? 'otra persona'}. Pídele que te sume a su equipo, o recíbela en el relevo.`,
   }
 }
 

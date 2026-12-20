@@ -59,6 +59,7 @@ import { ResolverTraslado, type AccionTraslado } from './ResolverTraslado'
 import { FormRecepcion } from './FormRecepcion'
 import { PanelEstacion } from './PanelEstacion'
 import { BarraCustodia } from './BarraCustodia'
+import { FormEquipo } from './FormEquipo'
 import { enlaceWhatsapp } from '@/lib/whatsapp'
 import { olvidarCodigoEntrega } from './PantallaCodigo'
 import { RegistroServiceWorker } from './RegistroServiceWorker'
@@ -85,6 +86,7 @@ type Ventana =
   | { tipo: 'documento'; documentoTipo: string; documentoId: string }
   | { tipo: 'corregir'; documentoTipo: string; documentoId: string }
   | { tipo: 'custodia' }
+  | { tipo: 'equipo' }
   | { tipo: 'prestamo'; estacionId: string }
   | { tipo: 'capacidad'; estacionId: string }
   | { tipo: 'entregar' }
@@ -324,6 +326,15 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
     window.location.assign(enlaceWhatsapp(c.whatsapp, `Hola ${c.nombre.split(' ')[0]}, te escribo por la estación ${c.estacion ?? estacion.nombre}.`))
   }
 
+  /** «Salir del equipo» (el apoyo termina su cobertura): necesita señal. */
+  async function salirDelEquipo() {
+    if (!estacion) return
+    const { error } = await campo.supabase.rpc('fn_fert_apoyo_quitar', { p_estacion: estacion.id, p_perfil: estado?.yo.id })
+    if (error) return guardado(error.message || 'No se pudo salir del equipo.')
+    guardado('Saliste del equipo de la estación.')
+    void campo.sincronizarAhora()
+  }
+
   /** «Corregir y reenviar» (Envíos): abre el formulario de ese tipo, en su estación, para registrarlo bien. */
   function corregirEnvio(o: Operacion) {
     const est = typeof o.datos.estacion_id === 'string' ? o.datos.estacion_id : ''
@@ -459,7 +470,8 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
                 enLinea={enLinea}
                 tieneEntregaPendiente={Boolean(entregaPendiente)}
                 onContactar={() => void contactarCustodio()}
-                onAccion={(a) =>
+                onAccion={(a) => {
+                  if (a === 'salir_equipo') return void salirDelEquipo()
                   setVentana(
                     a === 'entregar'
                       ? { tipo: 'entregar' }
@@ -467,9 +479,11 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
                         ? { tipo: 'recibir_relevo', pendiente: entregaPendiente }
                         : a === 'codigo'
                           ? { tipo: 'codigo' }
-                          : { tipo: 'custodia' }
+                          : a === 'equipo'
+                            ? { tipo: 'equipo' }
+                            : { tipo: 'custodia' }
                   )
-                }
+                }}
               />
             )}
             <PestanasCarpeta
@@ -808,6 +822,17 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
                 />
               ) : null
             })()}
+            {ventana?.tipo === 'equipo' && (
+              <FormEquipo
+                supabase={campo.supabase}
+                estacion={estacion}
+                onCerrar={() => {
+                  setVentana(null)
+                  void campo.sincronizarAhora()
+                }}
+                onHecho={guardado}
+              />
+            )}
             {ventana?.tipo === 'custodia' && (
               <AsignarCustodia
                 supabase={campo.supabase}
