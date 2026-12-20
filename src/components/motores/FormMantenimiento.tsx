@@ -1,9 +1,10 @@
 'use client'
 
 /**
- * Registrar el mantenimiento hecho a un motor (solo con «configurar»): fecha y hora, horómetro, tipo y nota. Al guardar
- * el contador de horas vuelve a 0 (operación `motor_mantenimiento`, sql/130; en el teléfono se ve al instante con
- * horasDesdeMantLocal).
+ * Trabajo hecho en un motor, con DOS entradas claras (sql/236):
+ *  · «Mantenimiento programado» (cambio de aceite, filtros…): REINICIA el contador de horas. Pide el permiso «Registrar mantenimiento».
+ *  · «Falla o arreglo» (una banda, una fuga, un ruido…): queda anotado en el historial del motor y NO reinicia nada; lo reporta quien registra.
+ * El tipo no se elige dentro del formulario: lo decide el botón con el que se entró, así nadie reinicia el contador por error.
  */
 
 import { useState } from 'react'
@@ -15,12 +16,29 @@ import type { Estacion, Operacion, Persona } from '@/lib/fertirriego/tipos'
 import type { MotorEstacion } from '@/lib/motores/estado'
 import { MarcoRegistro } from '@/components/fertirriego/MarcoRegistro'
 
-type Datos = { fechaHora: string; horometro: string; tipo: 'PREVENTIVO' | 'CORRECTIVO'; nota: string }
+type Datos = { fechaHora: string; horometro: string; nota: string }
+export type ModoMantenimiento = 'programado' | 'falla'
+
+const TEXTOS = {
+  programado: {
+    titulo: 'Mantenimiento programado',
+    aviso: 'Cambio de aceite, filtros… Al guardarlo el contador de horas del motor vuelve a 0.',
+    nota: 'Qué se cambió (aceite, filtros…)',
+    notaRequerida: false,
+  },
+  falla: {
+    titulo: 'Falla o arreglo',
+    aviso: 'Una banda, una fuga, un ruido… Queda anotado en el historial del motor. NO reinicia el contador de mantenimiento.',
+    nota: 'Qué pasó y qué se hizo (cambié la banda, había una fuga…)',
+    notaRequerida: true,
+  },
+} as const
 
 export function FormMantenimiento({
   motor,
   estacion,
   yo,
+  modo = 'programado',
   registrar,
   onCerrar,
   onGuardado,
@@ -28,21 +46,23 @@ export function FormMantenimiento({
   motor: MotorEstacion
   estacion: Estacion
   yo: Persona
+  modo?: ModoMantenimiento
   registrar: (...ops: Operacion[]) => Promise<void>
   onCerrar: () => void
   onGuardado: (m: string) => void
 }) {
-  const borrador = useBorrador<Datos>(claveBorrador('motor_mantenimiento', yo.id, estacion.id, motor.equipo_id))
+  const t = TEXTOS[modo]
+  const borrador = useBorrador<Datos>(claveBorrador('motor_mantenimiento', yo.id, estacion.id, `${motor.equipo_id}:${modo}`))
   const b = borrador.inicial
   const [fechaHora, setFechaHora] = useState(b?.fechaHora ?? aEntradaLocal(ahoraIso()))
   const [horometro, setHorometro] = useState(b?.horometro ?? (motor.horo_ultimo !== null ? String(motor.horo_ultimo) : ''))
-  const [tipo, setTipo] = useState<'PREVENTIVO' | 'CORRECTIVO'>(b?.tipo ?? 'PREVENTIVO')
   const [nota, setNota] = useState(b?.nota ?? '')
-  useAutoguardado(borrador, { fechaHora, horometro, tipo, nota })
+  useAutoguardado(borrador, { fechaHora, horometro, nota })
+  const tipo = modo === 'programado' ? 'PREVENTIVO' : 'CORRECTIVO'
 
   return (
     <MarcoRegistro
-      titulo={`Mantenimiento · ${motor.codigo}`}
+      titulo={`${t.titulo} · ${motor.codigo}`}
       estacion={estacion}
       yo={yo}
       registrar={registrar}
@@ -50,37 +70,23 @@ export function FormMantenimiento({
       onGuardado={onGuardado}
       borrador={borrador}
       sinCustodia
+      avisoPie={<p className={`rounded-xl px-3 py-2 text-sm font-medium ring-1 ring-inset ${modo === 'programado' ? 'bg-amber-50 text-amber-900 ring-amber-300' : 'bg-sky-50 text-sky-900 ring-sky-200'}`} data-aviso-mantenimiento={modo}>{t.aviso}</p>}
       construir={({ ubicacion, enNombreDe }) => {
         const fh = deEntradaLocal(fechaHora)
         if (!fh) return 'Falta la fecha y hora.'
         if (Date.parse(fh) > Date.now() + 5 * 60_000) return 'La fecha no puede ser futura.'
         const h = horometro.trim() ? Number(horometro.replace(',', '.')) : null
         if (h !== null && (!Number.isFinite(h) || h < 0)) return 'Horómetro: escribe un número.'
+        if (t.notaRequerida && nota.trim().length < 5) return 'Cuenta qué pasó y qué se hizo (mínimo unas palabras).'
         return [
           crearOperacion(
             'motor_mantenimiento',
             { equipo_id: motor.equipo_id, estacion_id: motor.estacion_id ?? undefined, fecha_hora: fh, horometro: h, tipo, nota: nota.trim() || null },
-            { ubicacion, enNombreDe, resumen: `Mantenimiento ${tipo === 'PREVENTIVO' ? 'preventivo' : 'correctivo'} · ${motor.codigo}` }
+            { ubicacion, enNombreDe, resumen: `${t.titulo} · ${motor.codigo}` }
           ),
         ]
       }}
     >
-      <Campo etiqueta="Tipo" requerido>
-        <div className="flex gap-2" role="group" aria-label="Tipo de mantenimiento">
-          {([['PREVENTIVO', 'Preventivo'], ['CORRECTIVO', 'Correctivo']] as const).map(([id, nombre]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={tipo === id}
-              onClick={() => setTipo(id)}
-              data-tipo-mantenimiento={id}
-              className={`min-h-11 flex-1 rounded-xl px-4 text-sm font-semibold ring-1 ring-inset ${tipo === id ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'}`}
-            >
-              {nombre}
-            </button>
-          ))}
-        </div>
-      </Campo>
       <Campo etiqueta="Fecha y hora" requerido>
         <input
           type="datetime-local"
@@ -99,8 +105,8 @@ export function FormMantenimiento({
           className="min-h-11 w-40 rounded-lg border border-slate-200 bg-white px-3 py-2 text-right text-base tabular-nums focus:border-brand-600 focus:outline-none"
         />
       </Campo>
-      <Campo etiqueta="Nota">
-        <AreaTexto value={nota} onChange={(e) => setNota(e.target.value)} rows={2} placeholder="Qué se hizo (aceite, filtros…)" data-nota />
+      <Campo etiqueta={t.notaRequerida ? 'Qué pasó y qué se hizo' : 'Nota'} requerido={t.notaRequerida}>
+        <AreaTexto value={nota} onChange={(e) => setNota(e.target.value)} rows={3} placeholder={t.nota} data-nota />
       </Campo>
     </MarcoRegistro>
   )

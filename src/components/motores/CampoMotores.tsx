@@ -60,7 +60,7 @@ const RUTAS_SW = ['/motores']
 type Pestana = 'hoy' | 'motores' | 'historial' | 'tanques' | 'general'
 
 type Ventana = {
-  tipo: 'registro' | 'corregir' | 'corregir_recepcion' | 'recibir' | 'devolver' | 'mover' | 'retirar' | 'reemplazo' | 'reactivar' | 'mantenimiento' | 'detalle_motor' | 'detalle_tanque' | 'elegir_motor' | 'recibir_motor' | 'administrar_tanques' | 'cambiar_tanque'
+  tipo: 'registro' | 'corregir' | 'corregir_recepcion' | 'recibir' | 'devolver' | 'mover' | 'retirar' | 'reemplazo' | 'reactivar' | 'mantenimiento' | 'falla' | 'detalle_motor' | 'detalle_tanque' | 'elegir_motor' | 'recibir_motor' | 'administrar_tanques' | 'cambiar_tanque'
   equipoId: string
   tanqueId?: string
   /** Día del registro que pidió recibir combustible (la recepción viene con esa fecha). */
@@ -220,7 +220,7 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
       : o.tipo === 'diesel_recibir' ? 'recibir'
       : o.tipo === 'diesel_devolver' ? 'devolver'
       : o.tipo === 'motor_asignar' || o.tipo === 'motor_retiro' ? 'mover'
-      : o.tipo === 'motor_mantenimiento' ? 'mantenimiento'
+      : o.tipo === 'motor_mantenimiento' ? (o.datos.tipo === 'CORRECTIVO' ? 'falla' : 'mantenimiento')
       : null
     if (tipo === 'recibir' || tipo === 'devolver') setVentana({ tipo, equipoId: '', tanqueId })
     else if (tipo && equipoId) setVentana({ tipo, equipoId })
@@ -370,6 +370,7 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
               puedeRetirar={puedeRetirar}
               puedeReemplazar={puedeReemplazar}
               puedeMantenimiento={puedeMantenimiento}
+              puedeReportarFalla={puedeRegistrar}
               onAccion={(a) => alAccionMotor(a, vistaVentana.motor.equipo_id)}
               onCerrar={() => setVentana(null)}
             />
@@ -590,8 +591,8 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
             />
             )
           })()}
-          {motorVentana && ventana?.tipo === 'mantenimiento' && (
-            <FormMantenimiento motor={motorVentana} estacion={estacion} yo={estado.yo} registrar={campo.registrar} onCerrar={() => setVentana(null)} onGuardado={guardado} />
+          {motorVentana && (ventana?.tipo === 'mantenimiento' || ventana?.tipo === 'falla') && (
+            <FormMantenimiento modo={ventana.tipo === 'falla' ? 'falla' : 'programado'} motor={motorVentana} estacion={estacion} yo={estado.yo} registrar={campo.registrar} onCerrar={() => setVentana(null)} onGuardado={guardado} />
           )}
         </>
       )}

@@ -278,7 +278,7 @@ export function PestanaHistorial({
       // sql/204: mantenimiento hecho en campo (preventivo o correctivo) del motor
       const x = ev.ref
       const clave = ev.clave
-      const tipoTxt = x.tipo === 'PREVENTIVO' ? 'Preventivo' : 'Correctivo'
+      const tipoTxt = x.tipo === 'PREVENTIVO' ? 'Mantenimiento programado' : 'Falla o arreglo'
       lista.push({
         ...base(ev),
         conAlerta: false,
@@ -287,7 +287,7 @@ export function PestanaHistorial({
             key={clave}
             atributos={{ 'data-mantenimiento-motor': x.id }}
             nivel={x.anulado_at ? 'gris' : 'info'}
-            titulo={<span className={x.anulado_at ? 'line-through opacity-60' : ''}>Mantenimiento {tipoTxt.toLowerCase()} · {codigoDe.get(x.equipo_id) ?? 'Motor'}</span>}
+            titulo={<span className={x.anulado_at ? 'line-through opacity-60' : ''}>{tipoTxt} · {codigoDe.get(x.equipo_id) ?? 'Motor'}</span>}
             linea2={[x.horometro === null ? null : `Horómetro ${cantidad(x.horometro)}`, x.nota].filter(Boolean).join(' · ') || undefined}
             onToque={() => alternar(clave)}
             abierta={abierta === clave}
@@ -304,7 +304,7 @@ export function PestanaHistorial({
               </dl>
               {x.anulado_at && <p className="mt-2 text-xs font-semibold text-red-700">Anulado{x.motivo_anulacion ? `: ${x.motivo_anulacion}` : ''}</p>}
               {(puede || puedeEliminar) && (
-                <div className="mt-3 flex flex-wrap gap-2">{acciones('motor_mantenimiento', 'mot_mantenimiento', x.id, `Mantenimiento ${tipoTxt.toLowerCase()} del ${fechaCorta(ev.dia)}`, Boolean(x.anulado_at))}</div>
+                <div className="mt-3 flex flex-wrap gap-2">{acciones('motor_mantenimiento', 'mot_mantenimiento', x.id, `${tipoTxt} del ${fechaCorta(ev.dia)}`, Boolean(x.anulado_at))}</div>
               )}
             </div>
           </FilaToque>

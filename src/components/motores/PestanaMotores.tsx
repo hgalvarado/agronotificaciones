@@ -23,7 +23,7 @@ import { BarraMantenimiento } from './BarraMantenimiento'
 import { MedidorTanque } from './MedidorTanque'
 
 
-export type AccionMotor = 'registro' | 'recibir' | 'mover' | 'retirar' | 'reemplazo' | 'mantenimiento' | 'historial'
+export type AccionMotor = 'registro' | 'recibir' | 'mover' | 'retirar' | 'reemplazo' | 'mantenimiento' | 'falla' | 'historial'
 
 function TarjetaMotor({ v, puedeRegistrar, onAbrir, onRegistrar, onRecibir }: { v: VistaMotor; puedeRegistrar: boolean; onAbrir: () => void; onRegistrar: () => void; onRecibir: () => void }) {
   const m = v.motor
@@ -173,6 +173,7 @@ export function DetalleMotor({
   puedeRetirar,
   puedeReemplazar = false,
   puedeMantenimiento,
+  puedeReportarFalla = false,
   onAccion,
   onCerrar,
 }: {
@@ -183,6 +184,8 @@ export function DetalleMotor({
   /** sql/160: reemplazo temporal (retirar + recibir o mover). */
   puedeReemplazar?: boolean
   puedeMantenimiento: boolean
+  /** sql/236: quien registra puede reportar una falla o arreglo (no reinicia el contador). */
+  puedeReportarFalla?: boolean
   onAccion: (a: AccionMotor) => void
   onCerrar: () => void
 }) {
@@ -244,9 +247,14 @@ export function DetalleMotor({
               Dañado · poner otro
             </Boton>
           )}
+          {puedeReportarFalla && (
+            <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onAccion('falla')} data-reportar-falla>
+              Falla o arreglo
+            </Boton>
+          )}
           {puedeMantenimiento && (
             <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onAccion('mantenimiento')} data-registrar-mantenimiento>
-              Mantenimiento
+              Mantenimiento programado
             </Boton>
           )}
         </div>
