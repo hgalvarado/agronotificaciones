@@ -168,15 +168,20 @@ export function PestanaHistorial({
             titulo={
               <span className={r.anulado_at ? 'line-through opacity-60' : ''}>
                 {codigoDe.get(r.equipo_id) ?? 'Motor'}
-                <span className="mt-1.5 grid grid-cols-4 gap-1" data-cifras-registro>
+              </span>
+            }
+            linea2={
+              <>
+                <span className="mt-1 grid grid-cols-4 divide-x divide-slate-200 rounded-xl bg-slate-50 ring-1 ring-inset ring-slate-200" data-cifras-registro>
                   <CifraRegistro etiqueta="Horas" valor={cantidad(r.horas)} />
                   <CifraRegistro etiqueta="Galones" valor={cantidad(r.gastado_gal)} />
                   <CifraRegistro etiqueta="RPM" valor={r.rpm === null ? '—' : cantidad(r.rpm)} />
                   <CifraRegistro etiqueta="Gal/h" valor={r.rendimiento_gal_h === null ? '—' : cantidad(r.rendimiento_gal_h)} />
                 </span>
-              </span>
+                <span className="mt-1.5 block text-[13px] text-slate-700">{`Horómetro ${cantidad(r.horo_ini)} → ${cantidad(r.horo_fin)}`}</span>
+                <span className="block text-[13px] text-slate-700">{`Visor ${cantidad(r.visor_ini)} → ${cantidad(r.visor_fin)}`}</span>
+              </>
             }
-            linea2={`Horómetro ${cantidad(r.horo_ini)} → ${cantidad(r.horo_fin)} · Visor ${cantidad(r.visor_ini)} → ${cantidad(r.visor_fin)} `}
             linea3={
               <span className="flex flex-wrap items-center gap-1">
                 {!r.anulado_at && (r.observaciones ?? []).includes('CORREGIDO') && <span data-insignia-corregido><Insignia tono="violeta">Corregido</Insignia></span>}
@@ -553,9 +558,9 @@ export function PestanaHistorial({
 /** Cifra del registro a la vista (sin tocar): etiqueta chica arriba, número grande. */
 function CifraRegistro({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
-    <span className="block min-w-0 rounded-lg bg-slate-50 px-1 py-1 text-center ring-1 ring-inset ring-slate-200">
-      <span className="block whitespace-nowrap text-[11px] font-semibold text-slate-600">{etiqueta}</span>
-      <span className="block whitespace-nowrap text-[15px] font-extrabold tabular-nums text-slate-900">{valor}</span>
+    <span className="block min-w-0 px-1 py-1.5 text-center">
+      <span className="block whitespace-nowrap text-[12px] font-semibold text-slate-600">{etiqueta}</span>
+      <span className="block whitespace-nowrap text-[17px] font-extrabold leading-tight tabular-nums text-slate-900">{valor}</span>
     </span>
   )
 }
