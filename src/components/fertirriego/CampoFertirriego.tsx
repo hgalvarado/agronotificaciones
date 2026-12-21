@@ -8,6 +8,7 @@
  * Relevos (cambio de jornada con código) · Traslados (entre estaciones) · Envíos (pendientes, rechazados, observaciones).
  */
 
+import { RevisionSaldos } from './RevisionSaldos'
 import { AvisoRechazos } from '@/components/campo/AvisoRechazos'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
@@ -74,7 +75,7 @@ import { AvisoModoPruebas } from '@/components/campo/AvisoModoPruebas'
 import { ProveedorModoAcceso } from '@/lib/campo/modoAcceso'
 import { pestanaPermitida, pestanaValida, type AccesoCampo } from '@/lib/campo/pestanas'
 
-type Pestana = 'estacion' | 'general' | 'turnos' | 'bitacora' | 'relevos' | 'traslados'
+type Pestana = 'estacion' | 'general' | 'turnos' | 'bitacora' | 'relevos' | 'traslados' | 'revisar'
 type Ventana =
   | { tipo: 'recibir' }
   | { tipo: 'envases' }
@@ -158,7 +159,8 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
   }, [estadoServidor, cola])
   const { estacionId, elegirEstacion: setEstacionId, zona, elegirZona } = useEstacionElegida(usuarioId)
   const [pestanaElegida, setPestana] = useState<Pestana>('estacion')
-  const pestana = pestanaValida(pestanaElegida, clavesVisibles)
+  // 'revisar' (sql/238) no sale de la tabla de pestañas: depende del permiso «Revisar saldos» de la estación elegida
+  const pestana = pestanaElegida === 'revisar' ? ('revisar' as Pestana) : pestanaValida(pestanaElegida, clavesVisibles)
   const [ventana, setVentana] = useState<Ventana>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   // 115: tras anular la diferencia de un relevo se ofrece registrar la aplicación olvidada
@@ -489,7 +491,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
             <PestanasCarpeta
               etiqueta="Secciones de Fertirriego"
               datos="fertirriego"
-              opciones={visibles.map((p) => ({ clave: p.clave, nombre: p.nombre }))}
+              opciones={[...visibles.map((p) => ({ clave: p.clave, nombre: p.nombre })), ...(estacion?.permisos?.revisar_saldos ? [{ clave: 'revisar', nombre: 'Revisar' }] : [])]}
               activa={pestana}
               onElegir={(c) => setPestana(c as Pestana)}
             >
@@ -498,6 +500,8 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
 
             <AvisoDestinoPerdido alerta={alerta} />
             {visibles.length === 0 && <Alerta tono="ambar">Tu rol no tiene pestañas en Fertirriego. Pídelo a tu supervisor.</Alerta>}
+
+            {pestana === 'revisar' && estacion && (estacion.permisos.revisar_saldos ? <RevisionSaldos estacion={estacion} /> : <Alerta tono="ambar">Tu rol no puede revisar saldos en esta estación.</Alerta>)}
 
             {pestana === 'general' && (
               <VistaGeneralCapacidad

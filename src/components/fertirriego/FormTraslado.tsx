@@ -122,7 +122,7 @@ export function FormTraslado({
       {pasoN === 2 && (
         <>
       <Campo etiqueta="Productos" requerido como="div">
-        <EditorLineas materiales={conSaldo} lineas={lineas} onCambiar={setLineas} saldos={saldos} etiquetaCantidad="Enviar" estilo="asistente" />
+        <EditorLineas materiales={conSaldo} lineas={lineas} onCambiar={setLineas} saldos={saldos} marcarExceso etiquetaCantidad="Enviar" estilo="asistente" />
       </Campo>
         </>
       )}

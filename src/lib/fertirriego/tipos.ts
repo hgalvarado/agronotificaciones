@@ -26,6 +26,10 @@ export type PermisosEstacion = {
   corregir?: boolean
   /** sql/235: arma el equipo de la estación (el titular siempre puede). */
   equipo?: boolean
+  /** sql/238: puede registrar una operación que deje negativo en una estación «sin negativos» (con causa). */
+  autorizar_saldo?: boolean
+  /** sql/238: ve la pestaña «Revisar» (línea de tiempo de cada producto). */
+  revisar_saldos?: boolean
 }
 
 export type Persona = { id: string; nombre: string }
@@ -41,6 +45,8 @@ export type Estacion = {
   custodia_desde: string | null
   /** sql/235: estacioneros de apoyo del titular (cubren cuando se ausenta; hacen todo menos entregar o recibir la estación). */
   apoyos?: Persona[]
+  /** sql/238: el administrador la marcó revisada: la base ya NO acepta que un producto quede en negativo. */
+  sin_negativos?: boolean
   /** sql/235: a quién se puede sumar al equipo (asignados que pueden registrar). Solo baja a quien arma el equipo. */
   apoyables?: Persona[]
   /** sql/191: estación de práctica (columna prueba_de, la misma fuente que la base). Ausente en datos viejos guardados en el teléfono. */

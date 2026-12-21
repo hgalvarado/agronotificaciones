@@ -60,6 +60,7 @@ export function EditorLineas({
   plan,
   etiquetaPlan = 'Plan',
   etiquetasGrandes = false,
+  marcarExceso = false,
   etiquetaCantidad = 'Cantidad',
   crearProducto,
   pie,
@@ -81,6 +82,8 @@ export function EditorLineas({
   etiquetaPlan?: string
   /** Plan y bodega como etiquetas grandes de color debajo de la cantidad (en vez de texto chico a un lado). */
   etiquetasGrandes?: boolean
+  /** Estación «sin negativos»: la cantidad que pasa de lo que hay en bodega se marca en rojo con el motivo. */
+  marcarExceso?: boolean
   materiales: Material[]
   lineas: LineaEditable[]
   onCambiar: (lineas: LineaEditable[]) => void
@@ -111,6 +114,7 @@ export function EditorLineas({
         if (estilo === 'asistente' && !l.material_id) return null
         const saldo = saldos?.get(l.material_id)
         const planificado = plan?.get(l.material_id)
+        const pasa = marcarExceso && saldo !== undefined && Number(l.cantidad.replace(',', '.')) > saldo
         return (
           <div
             key={l.clave}
@@ -167,7 +171,7 @@ export function EditorLineas({
                   onChange={(e) => cambiar(l.clave, { cantidad: e.target.value.replace(/[^\d.,]/g, '') })}
                   placeholder="0"
                   data-cantidad={i}
-                  className="w-28 min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-right text-base font-semibold tabular-nums focus:border-brand-600 focus:outline-none"
+                  className={`w-28 min-w-0 max-w-full rounded-lg border bg-white px-3 py-2 text-right text-base font-semibold tabular-nums focus:outline-none ${pasa ? 'border-red-600 text-red-700 ring-2 ring-red-300 focus:border-red-700' : 'border-slate-200 focus:border-brand-600'}`}
                 />
                 <span className="text-xs text-slate-500">{unidad(l.material_id)}</span>
               </label>
@@ -200,6 +204,11 @@ export function EditorLineas({
                   </span>
                 )}
               </div>
+            )}
+            {pasa && saldo !== undefined && (
+              <p className="mt-1.5 text-sm font-bold text-red-700" role="alert" data-pasa-bodega>
+                Solo hay {cantidad(saldo)} {unidad(l.material_id)} en bodega.
+              </p>
             )}
             {pie?.(l)}
           </div>
