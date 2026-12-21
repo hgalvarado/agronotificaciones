@@ -39,7 +39,7 @@ export function opcionesPorClase(materiales: Material[]): OpcionBuscable[] {
 export function creacionDeProducto(crear: CrearProducto | undefined) {
   if (!crear) return undefined
   return {
-    etiqueta: 'Agregar producto que no está en la lista',
+    etiqueta: '¿No encuentras el producto? Agrégalo aquí',
     campos: [
       { key: 'descripcion', label: 'Nombre del producto', requerido: true },
       { key: 'unidad', label: 'Unidad (L, kg, unidad…)', requerido: true, opciones: crear.unidades },
@@ -188,7 +188,7 @@ export function EditorLineas({
       })}
       {estilo === 'asistente' ? (
         <div data-agregar-linea className="flex flex-col gap-1.5">
-          <span className="text-sm font-bold text-slate-700">+ Agregar otro producto</span>
+          <span className="text-sm font-bold text-slate-700">¿Falta un producto? Búscalo aquí</span>
           <SelectorBuscable
             valor=""
             opciones={todas.filter((o) => !usados.has(o.id))}

@@ -1,46 +1,49 @@
 /**
- * Guías paso a paso (ayuda corta por PASO, no por campo). Texto puro: pesa unos KB, viaja con la app, funciona sin señal y se edita
- * junto a la pantalla que explica. `objetivo` = selector CSS del botón o zona que se resalta mientras la ayuda está abierta.
- * Una prueba unitaria revisa que cada paso tenga texto. Frases cortas y en lenguaje de campo.
+ * Guías por PASO con globitos flotantes que señalan un botón o campo (nada de párrafos: pensado para quien lee poco).
+ * Cada globito: un icono y UNA frase corta (máx. ~45 letras). `objetivo` = selector CSS de lo que se señala; si ese elemento no está
+ * en pantalla (por ejemplo por permisos) el globito se salta solo. Texto puro: pesa unos KB, viaja con la app y funciona sin señal.
  */
 
-export type PasoGuia = {
-  texto: string
-  /** «Si pasa tal cosa, haz tal otra». */
-  si?: { cuando: string; haz: string }[]
-  objetivo?: string
-}
+export type Burbuja = { objetivo: string; texto: string }
 
+const SIGUIENTE = '[data-siguiente]'
+const GUARDAR = '[data-guardar-registro]'
 const AGREGAR = '[data-agregar-linea]'
 
-export const GUIAS: Record<string, Record<string, PasoGuia>> = {
+export const GUIAS: Record<string, Record<string, Burbuja[]>> = {
   recibir: {
-    quien: { texto: 'Aquí anotas quién entregó el producto (el chofer) y en qué vehículo. Si no aparece en la lista, búscalo o agrégalo ahí mismo.' },
-    que: {
-      texto: 'Aquí se anotan todos los productos que estás recibiendo. Escribe cuánto llegó de cada uno; los que no llegaron, déjalos vacíos.',
-      si: [{ cuando: 'Un producto no está en la lista', haz: 'Toca «Agregar producto», búscalo y escribe cuánto llegó.' }],
-      objetivo: AGREGAR,
-    },
-    envases: { texto: 'Aquí dices qué pasó con los envases vacíos. Si no hubo envases, deja «Sin envases».' },
-    revisa: { texto: 'Mira que todo esté bien y toca Guardar. Si algo está mal, regresa con «Atrás». Ya guardado, solo se cambia corrigiendo o anulando el registro.' },
+    quien: [
+      { objetivo: '[data-selector-chofer]', texto: '👤 Elige quién trajo el producto' },
+      { objetivo: '[data-selector-vehiculo]', texto: '🚚 Y en qué vehículo vino' },
+    ],
+    que: [
+      { objetivo: '[data-cantidad]', texto: '🔢 Escribe cuánto llegó de cada uno' },
+      { objetivo: AGREGAR, texto: '➕ ¿Llegó otro? Búscalo aquí' },
+    ],
+    envases: [{ objetivo: '[data-sin-envases]', texto: '📦 ¿No hubo envases? Déjalo así' }],
+    revisa: [{ objetivo: GUARDAR, texto: '✅ Si todo está bien, toca Guardar' }],
   },
   aplicar: {
-    ddt: { texto: 'Elige el turno que vas a regar y el día del plan (DDT). El plan dice qué productos tocan ese día.' },
-    productos: {
-      texto: 'Aquí van los productos que echaste al tanque. Ya vienen los del plan; escribe lo que realmente usaste.',
-      si: [{ cuando: 'Echaste un producto que no está en el plan', haz: 'Toca «Agregar producto» y escríbelo; queda como fuera del plan.' }],
-      objetivo: AGREGAR,
-    },
-    horas: { texto: 'Anota las horas que duró el riego de este turno.' },
-    revisa: { texto: 'Revisa todo y toca Guardar. Si algo está mal, regresa con «Atrás».' },
+    ddt: [
+      { objetivo: '[data-selector-turno]', texto: '🌱 Elige el turno que vas a regar' },
+      { objetivo: '[data-ddts]', texto: '📅 Y el día del plan' },
+    ],
+    productos: [
+      { objetivo: '[data-aplicado]', texto: '🔢 Escribe lo que echaste al tanque' },
+      { objetivo: AGREGAR, texto: '➕ ¿Echaste otro? Agrégalo aquí' },
+    ],
+    horas: [{ objetivo: '[data-k="paso"]', texto: '⏱ Anota las horas de riego' }],
+    revisa: [{ objetivo: GUARDAR, texto: '✅ Si todo está bien, toca Guardar' }],
   },
   contar: {
-    productos: { texto: 'Cuenta lo que hay en la bodega y escríbelo. Lo que no cuentes, déjalo vacío. Si no coincide con el sistema, se hace un ajuste y queda anotado.' },
-    envases: { texto: 'Cuenta los envases que hay y escríbelos.' },
-    revisa: { texto: 'Mira las diferencias y toca Guardar. Si algo está mal, regresa con «Atrás».' },
+    productos: [{ objetivo: '[data-conteo-material]', texto: '🔢 Escribe lo que hay en la bodega' }],
+    envases: [{ objetivo: '[data-conteo-envases]', texto: '📦 Cuenta los envases' }],
+    revisa: [{ objetivo: GUARDAR, texto: '✅ Si todo está bien, toca Guardar' }],
   },
 }
 
-export function pasoGuia(id: string, paso: string): PasoGuia | null {
-  return GUIAS[id]?.[paso] ?? null
+export { SIGUIENTE }
+
+export function burbujasDe(id: string, paso: string): Burbuja[] {
+  return GUIAS[id]?.[paso] ?? []
 }

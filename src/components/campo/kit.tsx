@@ -130,7 +130,7 @@ export function Mosaico({ icono, texto, principal = false, onClick, ayuda, disab
 }
 
 /* ---------- K4 · encabezado de paso y pie del asistente ---------- */
-export function EncabezadoPaso({ actual, total, pregunta, nota }: { actual: number; total: number; pregunta: string; nota?: string }) {
+export function EncabezadoPaso({ actual, total, pregunta, nota, derecha }: { actual: number; total: number; pregunta: string; nota?: string; /** Algo pequeño a la derecha del título (el botón «?» de ayuda). */ derecha?: ReactNode }) {
   return (
     <div className="rounded-2xl bg-brand-50 px-4 py-3 ring-1 ring-inset ring-brand-600/20" data-k="paso" data-paso={actual}>
       <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-brand-800">
@@ -143,7 +143,10 @@ export function EncabezadoPaso({ actual, total, pregunta, nota }: { actual: numb
           ))}
         </span>
       </div>
-      <h2 className="mt-1.5 text-xl font-semibold leading-snug text-slate-900">{pregunta}</h2>
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        <h2 className="text-xl font-semibold leading-snug text-slate-900">{pregunta}</h2>
+        {derecha}
+      </div>
       {nota ? <p className="mt-0.5 text-sm text-slate-600">{nota}</p> : null}
     </div>
   )

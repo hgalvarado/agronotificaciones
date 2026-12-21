@@ -394,8 +394,7 @@ export function MarcoRegistro({
             <Alerta>{error}</Alerta>
           </div>
         )}
-        {asistente && <EncabezadoPaso actual={asistente.actual} total={asistente.total} pregunta={asistente.pregunta} nota={asistente.nota} />}
-        {asistente?.guia && <GuiaPaso key={`${asistente.guia.id}.${asistente.guia.paso}`} id={asistente.guia.id} paso={asistente.guia.paso} />}
+        {asistente && <EncabezadoPaso actual={asistente.actual} total={asistente.total} pregunta={asistente.pregunta} nota={asistente.nota} derecha={asistente.guia ? <GuiaPaso key={`${asistente.guia.id}.${asistente.guia.paso}`} id={asistente.guia.id} paso={asistente.guia.paso} /> : undefined} />}
         {children}
       </div>
     </Modal>

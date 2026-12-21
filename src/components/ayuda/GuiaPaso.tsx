@@ -1,12 +1,13 @@
 'use client'
 
 /**
- * Ayuda corta del paso en que está la persona: una tarjeta con lo que se hace ahí (y qué hacer si pasa algo común). Sale sola las
- * primeras 2 veces que se ve cada paso y después queda el botón «Ayuda» SIEMPRE disponible para volver a verla. Si el paso señala
- * un botón (`objetivo`), ese botón titila mientras la ayuda está abierta. Todo se recuerda en el teléfono (cero base de datos).
+ * Ayuda por GLOBITOS: señalan un botón o campo con una frase corta y un icono, uno a la vez (nada de tarjetas grandes que tapen el
+ * formulario). Salen solos las primeras 2 veces que se ve cada paso; el botón redondo «?» (en el encabezado del paso) los vuelve a
+ * mostrar SIEMPRE. Tocar el globito pasa al siguiente. Se recuerda en el teléfono (cero base de datos).
  */
-import { useEffect, useState } from 'react'
-import { pasoGuia } from '@/lib/ayuda/guias'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { burbujasDe } from '@/lib/ayuda/guias'
 
 const CLAVE = 'guias-vistas'
 const VECES = 2
@@ -19,59 +20,132 @@ function leer(): Record<string, number> {
   }
 }
 
-export function GuiaPaso({ id, paso }: { id: string; paso: string }) {
-  const g = pasoGuia(id, paso)
-  const llave = `${id}.${paso}`
-  const [abierta, setAbierta] = useState(false)
+type Pos = { top: number; left: number; flecha: number; abajo: boolean }
 
-  // Primera(s) vez(veces): se abre sola y se cuenta. Después queda cerrada hasta que la persona la pida.
+/** Globito flotante pegado al elemento señalado: debajo si cabe (si no, arriba) y con la flechita apuntando a él. */
+function Globito({ el, texto, ultimo, onSiguiente }: { el: HTMLElement; texto: string; ultimo: boolean; onSiguiente: () => void }) {
+  const caja = useRef<HTMLButtonElement>(null)
+  const [pos, setPos] = useState<Pos | null>(null)
+  const medir = useCallback(() => {
+    const b = caja.current
+    if (!b) return
+    const r = el.getBoundingClientRect()
+    const w = b.offsetWidth
+    const h = b.offsetHeight
+    const vv = window.visualViewport
+    const alto = vv?.height ?? window.innerHeight
+    const ancho = window.innerWidth
+    const abajo = r.bottom + 12 + h <= alto - 110 // deja libre el pie con «Siguiente / Guardar»
+    const top = abajo ? r.bottom + 12 : Math.max(8, r.top - 12 - h)
+    const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), ancho - w - 8)
+    const flecha = Math.min(Math.max(18, r.left + r.width / 2 - left), w - 18)
+    setPos((p) => (p && p.top === top && p.left === left && p.abajo === abajo && p.flecha === flecha ? p : { top, left, flecha, abajo }))
+  }, [el])
+  useLayoutEffect(() => {
+    // sigue al elemento mientras la pantalla se desplaza o cambia (barato: una lectura por cuadro mientras el globito está a la vista)
+    let raf = 0
+    const ciclo = () => {
+      medir()
+      raf = requestAnimationFrame(ciclo)
+    }
+    raf = requestAnimationFrame(ciclo)
+    return () => cancelAnimationFrame(raf)
+  }, [medir])
+  return createPortal(
+    <button
+      ref={caja}
+      type="button"
+      onClick={onSiguiente}
+      data-globito
+      style={{ top: pos?.top ?? -999, left: pos?.left ?? -999, visibility: pos ? 'visible' : 'hidden' }}
+      className="fixed z-[70] flex w-[min(17rem,calc(100vw-16px))] flex-col items-stretch rounded-2xl bg-amber-300 px-4 py-3 text-left text-[17px] font-bold leading-snug text-slate-900 shadow-[0_6px_20px_rgba(0,0,0,0.35)] ring-2 ring-amber-500"
+    >
+      {pos && (
+        <span
+          aria-hidden="true"
+          className="absolute h-4 w-4 rotate-45 bg-amber-300 ring-amber-500"
+          style={{ left: pos.flecha - 8, [pos.abajo ? 'top' : 'bottom']: -7, boxShadow: pos.abajo ? '-2px -2px 0 0 #f59e0b' : '2px 2px 0 0 #f59e0b' }}
+        />
+      )}
+      <span>{texto}</span>
+      <span className="mt-1 self-end text-sm font-extrabold underline">{ultimo ? 'Entendido 👍' : 'Siguiente ›'}</span>
+    </button>,
+    document.body
+  )
+}
+
+export function GuiaPaso({ id, paso }: { id: string; paso: string }) {
+  const llave = `${id}.${paso}`
+  const [i, setI] = useState<number | null>(null) // globito que se está mostrando (null = ninguno)
+  const [el, setEl] = useState<HTMLElement | null>(null)
+
+  /** Busca desde el globito `desde` el primero cuyo elemento esté en pantalla (los demás se saltan). */
+  const buscar = useCallback(
+    (desde: number): { n: number; el: HTMLElement } | null => {
+      const lista = burbujasDe(id, paso)
+      for (let n = desde; n < lista.length; n++) {
+        const e = document.querySelector<HTMLElement>(lista[n].objetivo)
+        if (e && e.offsetParent !== null) return { n, el: e }
+      }
+      return null
+    },
+    [id, paso]
+  )
+  const mostrar = useCallback(
+    (desde: number) => {
+      const hallado = buscar(desde)
+      if (!hallado) {
+        setI(null)
+        setEl(null)
+        return
+      }
+      hallado.el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      setI(hallado.n)
+      setEl(hallado.el)
+    },
+    [buscar]
+  )
+
+  // Las 2 primeras veces que se ve el paso, los globitos salen solos (con un respiro para que el paso termine de pintarse)
   useEffect(() => {
-    if (!g) return
+    if (burbujasDe(id, paso).length === 0) return
     const v = leer()
     const n = v[llave] ?? 0
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- depende de lo guardado en el teléfono, que no existe al renderizar en el servidor
-    setAbierta(n < VECES)
-    if (n < VECES) {
-      try { localStorage.setItem(CLAVE, JSON.stringify({ ...v, [llave]: n + 1 })) } catch { /* sin almacenamiento: la ayuda sigue disponible con el botón */ }
-    }
-  }, [g, llave])
+    if (n >= VECES) return
+    try { localStorage.setItem(CLAVE, JSON.stringify({ ...v, [llave]: n + 1 })) } catch { /* sin almacenamiento: queda el botón «?» */ }
+    const t = setTimeout(() => mostrar(0), 500)
+    return () => clearTimeout(t)
+  }, [id, paso, llave, mostrar])
 
-  // El botón señalado titila mientras la ayuda está abierta
-  const objetivo = g?.objetivo
+  // El elemento señalado titila mientras su globito está a la vista
   useEffect(() => {
-    if (!abierta || !objetivo) return
-    const el = document.querySelector<HTMLElement>(objetivo)
     el?.classList.add('guia-pulso')
     return () => el?.classList.remove('guia-pulso')
-  }, [abierta, objetivo, paso])
+  }, [el])
+  // Al cambiar de paso (o cerrar el formulario) no queda ningún globito
+  useEffect(() => () => { setI(null); setEl(null) }, [paso])
 
-  if (!g) return null
-  if (!abierta) {
-    return (
-      <button type="button" onClick={() => setAbierta(true)} data-guia-abrir className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl border-2 border-amber-400 bg-amber-50 px-3.5 text-sm font-bold text-amber-950 active:bg-amber-100">
-        <span aria-hidden="true">💡</span> Ayuda de este paso
-      </button>
-    )
+  if (burbujasDe(id, paso).length === 0) return null
+  const lista = burbujasDe(id, paso)
+  const siguiente = () => {
+    if (i === null) return
+    const h = buscar(i + 1)
+    if (h) mostrar(i + 1)
+    else { setI(null); setEl(null) }
   }
+  const hayMas = i !== null && buscar(i + 1) !== null
   return (
-    <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-amber-950" role="note" data-guia={`${id}.${paso}`}>
-      <p className="text-[15px] font-semibold leading-snug">
-        <span aria-hidden="true">💡 </span>
-        {g.texto}
-      </p>
-      {g.si?.map((x) => (
-        <p key={x.cuando} className="mt-2 text-sm leading-snug">
-          <strong className="font-bold">{x.cuando}:</strong> {x.haz}
-        </p>
-      ))}
-      {g.objetivo && (
-        <button type="button" onClick={() => document.querySelector(g.objetivo!)?.scrollIntoView({ behavior: 'smooth', block: 'center' })} data-guia-mostrar className="mt-1 mr-4 min-h-11 text-sm font-bold underline">
-          Mostrarme dónde
-        </button>
-      )}
-      <button type="button" onClick={() => setAbierta(false)} data-guia-cerrar className="-mb-1 mt-0.5 min-h-11 text-sm font-bold underline">
-        Entendido
+    <>
+      <button
+        type="button"
+        onClick={() => mostrar(0)}
+        aria-label="Ayuda de este paso"
+        data-guia-abrir
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-300 text-xl font-extrabold text-slate-900 ring-2 ring-amber-500 active:bg-amber-400"
+      >
+        ?
       </button>
-    </div>
+      {i !== null && el && <Globito el={el} texto={lista[i].texto} ultimo={!hayMas} onSiguiente={siguiente} />}
+    </>
   )
 }
