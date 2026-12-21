@@ -6,6 +6,7 @@
  * La ve quien tiene «Vista general» o «Auditar» (y el administrador); no puede registrar ni modificar nada.
  */
 
+import { Segmentos } from '@/components/campo/kit'
 import { VentanaFiltros } from '@/components/ui/VentanaFiltros'
 import { BotonFiltros } from '@/components/ui/BotonFiltros'
 import { useMemo, useState } from 'react'
@@ -58,7 +59,7 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
   const [filtros, setFiltros] = useState(false)
   const [ficha, setFicha] = useState<string | null>(null)
   // Orden: normal (por estación) o los de menos días de combustible / mantenimiento más cerca primero (lista plana)
-  const [orden, fijarOrden] = useMemoria<OrdenGeneral>('motores-general-orden', 'normal')
+  const [orden, fijarOrden] = useMemoria<OrdenGeneral>('motores-general-orden-v2', 'combustible')
   // Los motores van agrupados por estación (contraídos al abrir; cada persona recuerda cuáles dejó abiertas en su equipo)
   const [abiertos, fijarAbiertos] = useMemoria<string[]>('motores-general-abiertos', [])
 
@@ -117,27 +118,11 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
           )}
         </div>
       </VentanaFiltros>
-      <div role="group" aria-label="Ordenar" className="flex flex-wrap gap-2" data-orden-general>
-        {([
-          ['normal', 'Por estación'],
-          ['combustible', '⛽ Menos días de diésel'],
-          ['mantenimiento', '🔧 Mantenimiento más cerca'],
-        ] as const).map(([valor, etiqueta]) => (
-          <button
-            key={valor}
-            type="button"
-            aria-pressed={orden === valor}
-            onClick={() => fijarOrden(valor)}
-            data-orden={valor}
-            className={`min-h-11 rounded-xl px-3 text-sm font-bold ring-2 ring-inset ${orden === valor ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-800 ring-slate-300'}`}
-          >
-            {orden === valor ? '✓ ' : ''}
-            {etiqueta}
-          </button>
-        ))}
-      </div>
+      <ResumenGeneral motores={visibles} pron={pronosticos} />
+      <p className="text-xs font-semibold text-slate-700">Ordenar la lista por:</p>
+      <Segmentos etiqueta="Ordenar la lista" valor={orden} onCambiar={fijarOrden} data="orden-general" opciones={[['combustible', '⛽ Diésel'], ['normal', 'Estación'], ['mantenimiento', '🔧 Mantenim.']]} />
       <EstadoConsulta cargando={cargando} error={error} vacio={visibles.length === 0} textoVacio={lista.length === 0 ? 'No hay motores.' : 'No hay motores con esos filtros.'} />
-      {orden !== 'normal' && ordenados.map((m) => <FilaMotorGeneral key={m.equipo_id} m={m} p={pronosticos.get(m.equipo_id)!} resaltar={orden} onToque={() => setFicha(m.equipo_id)} />)}
+      {orden !== 'normal' && ordenados.map((m) => <FilaCompacta key={m.equipo_id} m={m} p={pronosticos.get(m.equipo_id)!} orden={orden} onToque={() => setFicha(m.equipo_id)} />)}
       {orden === 'normal' && grupos.map((g) => {
         const abierto = todosAbiertos || abiertos.includes(g.clave)
         const nivel = peorNivel(g.motores.map((m) => m.ayuda?.nivel ?? 'gris').filter((n): n is 'rojo' | 'amarillo' | 'verde' => n === 'rojo' || n === 'amarillo' || n === 'verde'))
@@ -161,7 +146,7 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
               {nivel === 'rojo' || nivel === 'amarillo' ? <InsigniaNivel nivel={nivel} /> : null}
               <span className="shrink-0 text-xs tabular-nums text-slate-600">{g.motores.length} motor{g.motores.length === 1 ? '' : 'es'}</span>
             </button>
-            {abierto && g.motores.map((m) => <FilaMotorGeneral key={m.equipo_id} m={m} p={pronosticos.get(m.equipo_id)!} onToque={() => setFicha(m.equipo_id)} />)}
+            {abierto && g.motores.map((m) => <FilaCompacta key={m.equipo_id} m={m} p={pronosticos.get(m.equipo_id)!} orden={orden} onToque={() => setFicha(m.equipo_id)} />)}
           </section>
         )
       })}
@@ -169,6 +154,60 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
     </div>
   )
 }
+
+const paraLlenar = (m: ResumenMotorAuditor) => (m.tanque_id && m.capacidad_gal ? Math.max(m.capacidad_gal - (m.saldo_gal ?? 0), 0) : null)
+
+/** Arriba de la lista: cuántos motores, cuántos urgen y cuánto diésel hace falta en total (cada tanque se cuenta una vez). */
+function ResumenGeneral({ motores, pron }: { motores: ResumenMotorAuditor[]; pron: Map<string, Pronostico> }) {
+  const tanques = new Map<string, number>()
+  let urgentes = 0
+  for (const m of motores) {
+    const falta = paraLlenar(m)
+    if (m.tanque_id && falta !== null) tanques.set(m.tanque_id, falta)
+    const d = pron.get(m.equipo_id)?.diasCombustible
+    if (d !== null && d !== undefined && d < 3) urgentes++
+  }
+  const total = [...tanques.values()].reduce((a, b) => a + b, 0)
+  return (
+    <p className="rounded-xl bg-brand-50 px-3 py-2 text-sm text-slate-800 ring-1 ring-inset ring-brand-600/20" data-resumen-general>
+      <strong className="font-bold text-slate-900">{motores.length}</strong> motores · <strong className={`font-bold ${urgentes ? 'text-amber-800' : 'text-slate-900'}`}>{urgentes}</strong> con diésel para menos de 3 días · faltan <strong className="font-bold text-slate-900">{cantidad(total)} gal</strong> para llenar los tanques
+    </p>
+  )
+}
+
+/** UNA fila corta por motor (con 36 motores la pantalla se lee de un vistazo): quién es, dónde está y cuánto diésel le queda. Al tocarla se abre la ficha completa. */
+function FilaCompacta({ m, p, orden, onToque }: { m: ResumenMotorAuditor; p: Pronostico; orden: OrdenGeneral; onToque: () => void }) {
+  const nivel = m.ayuda?.nivel ?? 'gris'
+  const dias = p.diasCombustible
+  const poco = dias !== null && dias < 3
+  const falta = paraLlenar(m)
+  const textoDias = !m.tanque_id ? 'Sin tanque' : dias === null ? 'Sin dato' : dias <= 0 ? 'Sin diésel' : `Diésel: ${textoDiasCorto(dias)}`
+  const mant = Boolean(m.intervalo_horas) && p.diasMantenimiento !== null ? (p.diasMantenimiento <= 0 ? 'Mantenimiento ya' : `Mantenimiento: ${textoDiasCorto(p.diasMantenimiento)}`) : null
+  const poMant = p.diasMantenimiento !== null && p.diasMantenimiento < 7
+  return (
+    <button type="button" onClick={onToque} data-motor-auditor={m.codigo} className="flex min-h-14 w-full items-center gap-2.5 rounded-xl bg-white py-2 pl-2.5 pr-3 text-left ring-1 ring-inset ring-slate-200 active:bg-slate-50">
+      <BandaNivel nivel={nivel} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="min-w-0 break-words text-[15px] font-semibold leading-tight text-slate-900">{etiquetaMotor(m.codigo, m.nombre)}</span>
+          <span className={`shrink-0 text-sm font-bold ${poco ? 'text-amber-800' : 'text-slate-900'}`}>{poco ? '⚠ ' : ''}{textoDias}</span>
+        </span>
+        <span className="flex items-baseline justify-between gap-2 text-[13px] leading-snug text-slate-700">
+          <span className="min-w-0 break-words">{m.estado === 'EN_ESTACION' ? (m.estacion ?? 'Sin estación') : (NOMBRE_ESTADO[m.estado] ?? m.estado)}{m.zona ? ` · ${m.zona}` : ''}</span>
+          {orden === 'mantenimiento' && mant ? (
+            <span className={`shrink-0 font-semibold ${poMant ? 'text-amber-800' : ''}`}>{mant}</span>
+          ) : falta !== null && falta > 0 ? (
+            <span className="shrink-0 font-semibold text-slate-900">Llenar {cantidad(falta)} gal</span>
+          ) : null}
+        </span>
+        {orden !== 'mantenimiento' && poMant && mant ? <span className="block text-[13px] font-semibold text-amber-800">⚠ {mant}</span> : null}
+      </span>
+      <IconChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+    </button>
+  )
+}
+
+const textoDiasCorto = (d: number) => (d < 1 ? 'menos de 1 día' : d < 2 ? '1 día' : `${Math.floor(d)} días`)
 
 /** Una fila por motor: dónde está, medidor del tanque y barra de mantenimiento a la vista (sin abrir nada). */
 function FilaMotorGeneral({ m, p, resaltar, onToque }: { m: ResumenMotorAuditor; p: Pronostico; resaltar?: OrdenGeneral; onToque: () => void }) {
