@@ -16,6 +16,7 @@ import { AlmacenLocal } from '@/lib/fertirriego/almacenLocal'
 import { normalizarEstado, type EstadoMotores } from './estado'
 import { fusionarNucleo, fusionarTramo, siguienteTramo, type TramoHistorial } from './historial'
 import { hastaDondeRefrescar } from '@/lib/campo/refrescoViejo'
+import { pedirCondicional } from '@/lib/campo/condicional'
 
 const CLAVE = 'mot_estado'
 
@@ -45,10 +46,11 @@ export function useMotores(usuarioId: string) {
   const cargarHistorialRef = useRef<(fecha?: string) => Promise<void>>(async () => undefined)
 
   /** Cambia lo que se ve y lo que se guarda para trabajar sin señal. */
-  const poner = useCallback((nuevo: EstadoMotores) => {
+  const poner = useCallback((nuevo: EstadoMotores): Promise<boolean> => {
     estadoRef.current = nuevo
     setEstado(nuevo)
-    void almacen.current?.guardarPreferencia(CLAVE, nuevo).catch(() => undefined) // sin espacio: se sigue con lo que hay en pantalla
+    // sin espacio: se sigue con lo que hay en pantalla (y NO se guarda la huella: la próxima vez se baja completo)
+    return almacen.current ? almacen.current.guardarPreferencia(CLAVE, nuevo).then(() => true, () => false) : Promise.resolve(false)
   }, [])
 
   /** `manual` = el botón o el fin de un envío: no se frena, solo se anota para el disyuntor. */
@@ -69,16 +71,27 @@ export function useMotores(usuarioId: string) {
       const pedido = pedidoViejo.current
       pedidoViejo.current = null
       try {
-        const { data, error: e } = await supabase.rpc('fn_mot_estado_campo')
-        if (e) throw new Error(e.message)
+        // 239: si nada local dejó viejo lo guardado, se manda la huella y la base responde «sin cambios» (≈ 100 bytes en vez de ~70 KB)
+        const c = await pedirCondicional<EstadoMotores>(supabase, almacen.current, 'motores', {
+          usarHuella: Boolean(estadoRef.current) && !(pedido && (pedido.fechas.length > 0 || pedido.sinFecha)),
+          original: () => supabase.rpc('fn_mot_estado_campo'),
+        })
+        if (c.tipo === 'error') throw new Error(c.error.message ?? 'No se pudo actualizar Motores y combustible.')
+        if (c.tipo === 'sin_cambios') {
+          setError(null)
+          fallos.current = 0
+          proximo.current = 0
+          return
+        }
         // 231: el núcleo (últimos 21 días) manda en su ventana; lo más viejo ya bajado se conserva
-        const nucleo = normalizarEstado(data as EstadoMotores)
+        const nucleo = normalizarEstado(c.datos)
         const previo = estadoRef.current
         // B1 (QA 2026-12-18): un registro con fecha anterior a la ventana no viene en el núcleo ni estaba en lo viejo: se olvida lo viejo y se vuelve a pedir
         const ventana = nucleo.desde ?? null
         const hasta = pedido && ventana ? hastaDondeRefrescar({ ventana, cubierto: previo?.cubierto_desde ?? null, fechas: pedido.fechas, sinFecha: pedido.sinFecha }) : null
         const nuevo = fusionarNucleo(hasta ? null : previo, nucleo)
-        poner(nuevo)
+        const guardado = await poner(nuevo)
+        if (guardado && !hasta) await c.guardarHuella() // la huella va DESPUÉS del estado guardado
         if (hasta) setTimeout(() => void cargarHistorialRef.current(hasta), 0)
         setError(null)
         fallos.current = 0

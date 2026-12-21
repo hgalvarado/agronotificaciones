@@ -15,6 +15,7 @@ import { crearFreno } from '@/lib/datos/frenos'
 import { esperaMs } from '@/lib/errores/cola'
 import { AlmacenLocal } from '@/lib/fertirriego/almacenLocal'
 import type { EstadoInyeccion } from './estado'
+import { pedirCondicional } from '@/lib/campo/condicional'
 
 const CLAVE = 'iny_estado'
 
@@ -22,6 +23,8 @@ export function useInyeccion(usuarioId: string) {
   const supabase = useMemo(() => createClient(), [])
   const almacen = useRef<AlmacenLocal | null>(null)
   const [estado, setEstado] = useState<EstadoInyeccion | null>(null)
+  /** Lo último que se ve y se guardó (para saber si hay algo contra qué comparar la huella). */
+  const estadoRef = useRef<EstadoInyeccion | null>(null)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const freno = useRef(crearFreno())
@@ -47,17 +50,24 @@ export function useInyeccion(usuarioId: string) {
       enCurso.current = true
       setCargando(true)
       try {
-        const { data, error: e } = await supabase.rpc('fn_iny_estado_campo')
-        if (e) throw new Error(e.message)
-        const nuevo = data as EstadoInyeccion
-        setEstado(nuevo)
+        // 239: si ya hay un estado guardado se manda su huella y la base responde «sin cambios» (≈ 100 bytes) en vez de bajar todo
+        const c = await pedirCondicional<EstadoInyeccion>(supabase, almacen.current, 'inyeccion', {
+          usarHuella: estadoRef.current !== null,
+          original: () => supabase.rpc('fn_iny_estado_campo'),
+        })
+        if (c.tipo === 'error') throw new Error(c.error.message ?? 'No se pudo actualizar Inyección.')
         setError(null)
         fallos.current = 0
         proximo.current = 0
+        if (c.tipo === 'sin_cambios') return
+        const nuevo = c.datos
+        estadoRef.current = nuevo
+        setEstado(nuevo)
         try {
           await almacen.current?.guardarPreferencia(CLAVE, nuevo)
+          await c.guardarHuella() // la huella va DESPUÉS del estado guardado
         } catch {
-          // sin espacio: se sigue con lo que hay en pantalla
+          // sin espacio: se sigue con lo que hay en pantalla (y sin huella: la próxima vez se baja completo)
         }
       } catch (e) {
         fallos.current++
@@ -90,7 +100,10 @@ export function useInyeccion(usuarioId: string) {
         if (!vivo) return
         almacen.current = a
         const guardado = await a.leerPreferencia<EstadoInyeccion>(CLAVE)
-        if (vivo && guardado) setEstado(guardado)
+        if (vivo && guardado) {
+          estadoRef.current = guardado
+          setEstado(guardado)
+        }
       } catch {
         // sin almacén: funciona con señal
       }
