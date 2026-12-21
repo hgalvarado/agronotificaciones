@@ -57,6 +57,14 @@ select pg_temp.fx_ok(pg_temp.resta(99999999, 'Entrega sin registrar según la bi
 -- 9) el administrador queda exento
 select pg_temp.fx_como('adm');
 select pg_temp.fx_ok(pg_temp.resta(10) = 'SALDO_NEGATIVO', '9: el administrador queda exento');
+-- 9b) Inyección consume de la misma bodega (mismo tipo de movimiento y documento que `_iny_op_aplicacion_lote`): también se rechaza
+select pg_temp.fx_como('noex');
+create or replace function pg_temp.resta_iny(p_cant numeric) returns text language plpgsql as $$
+begin
+    return (select array_to_string(public._fert_mover(pg_temp.op(), (select est from fx), (select mat from fx), 'APLICACION_LOTE',
+            -p_cant, now(), null, 'aplicacion_lote', gen_random_uuid(), false, null), ','));
+exception when others then return 'ERR: ' || sqlerrm; end $$;
+select pg_temp.fx_ok(pg_temp.resta_iny(99999999) like 'ERR: No alcanza el saldo%', '9b: Inyección también se rechaza en una estación marcada (aunque el teléfono diga «no inmediato»)');
 -- 10) lo que SUMA nunca se bloquea (aunque siga en negativo)
 select pg_temp.fx_como('noex');
 select pg_temp.fx_ok((select pg_temp.intenta('select pg_temp.suma(5)')) = 'ok', '10: sumar no se bloquea');

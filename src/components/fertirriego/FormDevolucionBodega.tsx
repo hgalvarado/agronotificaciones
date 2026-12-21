@@ -213,7 +213,7 @@ export function FormDevolucionBodega({
       {pasoN === 2 && (
         <>
       <Campo etiqueta="Productos a devolver" requerido como="div">
-        <EditorLineas materiales={conSaldo} lineas={lineas} onCambiar={setLineas} saldos={saldos} etiquetaCantidad="Devolver" estilo="asistente" />
+        <EditorLineas materiales={conSaldo} lineas={lineas} onCambiar={setLineas} saldos={saldos} marcarExceso etiquetaCantidad="Devolver" estilo="asistente" />
       </Campo>
         </>
       )}

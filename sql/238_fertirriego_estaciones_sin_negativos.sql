@@ -17,7 +17,7 @@
 --      movimiento del producto con el saldo corriendo y dónde pasó a negativo) + `fn_fert_revision_nota`.
 --   6) El estado de campo baja `sin_negativos` por estación y los permisos `autorizar_saldo` / `revisar_saldos`.
 -- Ninguna estación queda marcada al aplicar esta migración: nada cambia en el campo hasta que el administrador marque una.
--- Idempotente (marca «238:»). Si se re-corren 91/130/143/165/194/228/230/235 (redefinen estas funciones) → re-correr la 238.
+-- Idempotente (marca «238:»). Si se re-corren 91/130/143/165/166/194/228/230/235 (redefinen estas funciones) → re-correr la 238.
 -- =====================================================================
 \set ON_ERROR_STOP 1
 set client_min_messages = warning;
@@ -262,3 +262,11 @@ $p$                                     where a.estacion_id = e.id and a.hasta i
 $p$                                     where a.estacion_id = e.id and a.hasta is null), '[]'::jsonb) /* 235:apoyos */,
                 'sin_negativos', public._fert_sin_negativos(e.id) /* 238:sin_neg */,$p$,
 $p$238:sin_neg$p$);
+
+-- ---------------------------------------------------------------- 7 · Inyección: sus estaciones (bodegas) traen la marca y el permiso
+-- (Inyección consume de la MISMA bodega: en una estación marcada tampoco acepta negativos; su pantalla deja de ofrecer la casilla.)
+select pg_temp.parchar('public._iny_estaciones_campo()',
+$p$'id', est.id, 'nombre', est.nombre, 'zona_id', est.zona_id, 'zona', z.nombre, 'prueba', est.prueba,$p$,
+$p$'id', est.id, 'nombre', est.nombre, 'zona_id', est.zona_id, 'zona', z.nombre, 'prueba', est.prueba,
+               'sin_negativos', public._fert_sin_negativos(est.id), 'autorizar_saldo', public.fn_fert_puede(est.id, 'autorizar_saldo') /* 238:iny */,$p$,
+$p$238:iny$p$);
