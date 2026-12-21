@@ -68,3 +68,23 @@ test('base sin la 165: se reconoce para caer a la función completa', () => {
   assert.equal(faltaFuncion({ code: '42883' }), true)
   assert.equal(faltaFuncion({ code: '42501', message: 'Tu rol no tiene «Ver» en Fertirriego.' }), false)
 })
+
+test('lo liviano NO borra los permisos ni la lista de apoyables que la estación completa ya traía (el administrador no pierde «Corregir» ni «Revisar»)', () => {
+  const ant = {
+    ...completo,
+    estaciones: [{ id: 'e1', nombre: 'Vieja', permisos: { aplicar: true, corregir: true, equipo: true, revisar_saldos: true }, apoyables: [{ id: 'p1' }] }],
+  }
+  const r = fusionarLiviano(ant, { liviano: 'motores', servidor_en: 'x', yo: { id: 'u1', nombre: 'Ana' }, estaciones: [{ id: 'e1', nombre: 'Nueva', permisos: { aplicar: true, recibir: true } }] })
+  assert.equal(r.estaciones[0].nombre, 'Nueva')
+  assert.equal(r.estaciones[0].permisos.recibir, true)
+  assert.equal(r.estaciones[0].permisos.corregir, true)
+  assert.equal(r.estaciones[0].permisos.revisar_saldos, true)
+  assert.equal(r.estaciones[0].permisos.equipo, true)
+  assert.deepEqual(r.estaciones[0].apoyables, [{ id: 'p1' }])
+})
+
+test('si el liviano trae un permiso en falso, manda el liviano (se quitó el acceso)', () => {
+  const ant = { ...completo, estaciones: [{ id: 'e1', permisos: { aplicar: true } }] }
+  const r = fusionarLiviano(ant, { liviano: 'motores', servidor_en: 'x', yo: { id: 'u', nombre: 'n' }, estaciones: [{ id: 'e1', permisos: { aplicar: false } }] })
+  assert.equal(r.estaciones[0].permisos.aplicar, false)
+})
