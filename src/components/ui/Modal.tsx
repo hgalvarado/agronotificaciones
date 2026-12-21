@@ -135,6 +135,12 @@ export function Modal({
           aria-modal="true"
           aria-label={titulo}
           tabIndex={-1}
+          // Al escribir, el campo se centra en el alto que deja el teclado (antes quedaba a medias bajo el pie de la ventana)
+          onFocusCapture={(e) => {
+            const el = e.target as HTMLElement
+            if (!/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return
+            setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350)
+          }}
           className={`relative flex outline-none max-h-[92dvh] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-[var(--shadow-float)] sm:max-h-[85svh] ${anchos[ancho]}`}
         >
           <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">

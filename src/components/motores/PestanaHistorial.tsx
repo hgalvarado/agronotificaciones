@@ -7,6 +7,7 @@
  * filas y «Ver más». Las señales se calculan aquí con las reglas de la base, así que funcionan sin señal.
  */
 
+import { VentanaFiltros } from '@/components/ui/VentanaFiltros'
 import { BotonFiltros } from '@/components/ui/BotonFiltros'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Boton, Insignia } from '@/components/ui/Primitivos'
@@ -41,9 +42,9 @@ const nombreMovimiento = (a: { tipo: string; motivo_codigo: string | null }) =>
   : (NOMBRE_MOV[a.tipo] ?? a.tipo)
 const TIPOS_PENDIENTES = ['motor_registro_diario', 'diesel_recibir', 'diesel_devolver', 'motor_mantenimiento', 'motor_asignar', 'motor_retiro']
 
-type Evento = { clave: string; tipo: TipoEvento; dia: string; ts: string; motorId: string | null; tanqueId: string | null; conAlerta: boolean; fila: React.ReactNode }
+type Evento = { clave: string; tipo: TipoEvento; dia: string; ts: string; motorId: string | null; tanqueId: string | null; conAlerta: boolean; anulado: boolean; fila: React.ReactNode }
 
-const base = (ev: EventoBase) => ({ clave: ev.clave, dia: ev.dia, ts: ev.ts, motorId: ev.motorId, tanqueId: ev.tanqueId, tipo: ev.tipo })
+const base = (ev: EventoBase) => ({ clave: ev.clave, dia: ev.dia, ts: ev.ts, motorId: ev.motorId, tanqueId: ev.tanqueId, tipo: ev.tipo, anulado: ev.anulado })
 
 export function PestanaHistorial({
   estado,
@@ -97,6 +98,8 @@ export function PestanaHistorial({
     [eleccion, motores]
   )
   const [soloAlertas, setSoloAlertas] = useState(false)
+  // Lo anulado y las versiones anteriores de lo corregido SIGUEN GUARDADOS (constancia) pero no estorban: se ocultan hasta que se pidan
+  const [verAnulados, setVerAnulados] = useState(false)
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
   const [limite, setLimite] = useState(40)
   const [vista, setVista] = useState<VistaHistorial>('lista')
@@ -117,7 +120,7 @@ export function PestanaHistorial({
     () => senalesPorRegistro(estado.registros, estado.recepciones, estado.devoluciones ?? [], (id) => estado.motores.find((m) => m.equipo_id === id)?.codigo ?? null, (r) => visorIniEsperado(libroVisor, r as RegistroMotor)),
     [estado.registros, estado.recepciones, estado.devoluciones, estado.motores, libroVisor]
   )
-  const motorTxt = useCallback((id: string | null) => (id ? (codigoDe.get(id) ?? 'Motor') : 'Solo tanque'), [codigoDe])
+  const motorTxt = useCallback((id: string | null) => (id ? (codigoDe.get(id) ?? 'Motor') : 'Tanque sin motor (se suma al próximo que se asigne)'), [codigoDe])
 
   const acciones = (tipo: AnulableMotor['tipo'], elim: TipoEliminable, id: string, texto: string, anulado: boolean, reg?: RegistroMotor, rec?: RecepcionMotor) => (
     <>
@@ -354,10 +357,12 @@ export function PestanaHistorial({
     // sql/198: con un motor elegido solo lo de ESE motor (la recepción va al motor que estaba en el tanque cuando se hizo)
     return filtrarEventos(eventos, { motores: motoresSel }).filter((e) => {
       if (soloAlertas && !e.conAlerta) return false
+      if (!verAnulados && e.anulado) return false
       if ((desde && e.dia < desde) || (hasta && e.dia > hasta)) return false
       return true
     })
-  }, [eventos, motoresSel, soloAlertas, desde, hasta])
+  }, [eventos, motoresSel, soloAlertas, verAnulados, desde, hasta])
+  const anuladosOcultos = useMemo(() => (verAnulados ? 0 : filtrarEventos(eventos, { motores: motoresSel }).filter((e) => e.anulado && (!desde || e.dia >= desde) && (!hasta || e.dia <= hasta)).length), [eventos, motoresSel, verAnulados, desde, hasta])
 
   // 231: una fecha de filtro más vieja que lo bajado pide lo que falta (una vez por fecha; si falla espera al botón «Reintentar»)
   const cubierto = estado.cubierto_desde ?? estado.desde
@@ -462,7 +467,7 @@ export function PestanaHistorial({
         <span className="text-xs text-slate-500">{vista === 'tabla' ? `${secciones.reduce((n, x) => n + x.filas.length, 0)} días` : `${visibles.length} movimiento${visibles.length === 1 ? '' : 's'}`}</span>
       </div>
       <BarraVistaHistorial vista={vista} onVista={setVista} onExportar={exportar} puedeExportar={secciones.some((x) => x.filas.length > 0)} />
-      {filtrosAbiertos && (
+      <VentanaFiltros abierto={filtrosAbiertos} onCerrar={() => setFiltrosAbiertos(false)} resultados={String(visibles.length)}>
         <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200">
           <div className="grid grid-cols-2 gap-2">
             <label className="text-xs text-slate-600">
@@ -489,7 +494,7 @@ export function PestanaHistorial({
             </button>
           )}
         </div>
-      )}
+      </VentanaFiltros>
 
       {pendientes.map((o) => (
         <FilaToque
@@ -507,6 +512,12 @@ export function PestanaHistorial({
         </p>
       )}
       {vista === 'tabla' && secciones.map((x) => <HojaMotor key={x.motor.equipo_id} titulo={x.titulo} filas={x.filas} />)}
+      {vista === 'lista' && (anuladosOcultos > 0 || verAnulados) && (
+        <button type="button" onClick={() => setVerAnulados((v) => !v)} aria-pressed={verAnulados} data-ver-anulados className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-slate-100 px-3 text-left text-sm text-slate-800 ring-1 ring-inset ring-slate-300">
+          <span>{verAnulados ? 'Mostrando también lo anulado y lo corregido.' : `${anuladosOcultos} registro${anuladosOcultos === 1 ? '' : 's'} anulado${anuladosOcultos === 1 ? '' : 's'} o corregido${anuladosOcultos === 1 ? '' : 's'} guardado${anuladosOcultos === 1 ? '' : 's'} (ocultos).`}</span>
+          <span className="shrink-0 font-bold text-brand-800 underline">{verAnulados ? 'Ocultar' : 'Mostrar'}</span>
+        </button>
+      )}
       {vista === 'lista' && porDia.map(([dia, lista]) => (
         <section key={dia} className="flex flex-col gap-1.5" data-dia-motores={dia} data-destino={dia}>
           <EncabezadoDia>{fechaDia(dia)} · {fechaCorta(dia)}</EncabezadoDia>

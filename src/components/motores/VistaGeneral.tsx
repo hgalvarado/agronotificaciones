@@ -6,6 +6,7 @@
  * La ve quien tiene «Vista general» o «Auditar» (y el administrador); no puede registrar ni modificar nada.
  */
 
+import { VentanaFiltros } from '@/components/ui/VentanaFiltros'
 import { BotonFiltros } from '@/components/ui/BotonFiltros'
 import { useMemo, useState } from 'react'
 import { IconChevronRight } from '@/components/ui/Icons'
@@ -96,7 +97,7 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
           Actualizar
         </Boton>
       </div>
-      {filtros && (
+      <VentanaFiltros abierto={filtros} onCerrar={() => setFiltros(false)} resultados={`${visibles.length} de ${lista.length}`}>
         <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200">
           <input
             value={texto}
@@ -115,7 +116,7 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
             </button>
           )}
         </div>
-      )}
+      </VentanaFiltros>
       <div role="group" aria-label="Ordenar" className="flex flex-wrap gap-2" data-orden-general>
         {([
           ['normal', 'Por estación'],
@@ -358,7 +359,7 @@ function FichaMotorAuditor({ equipoId, generadoPor, temporadas, temporadasListas
               <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">Días registrados ({registros.length})</h3>
               <BotonFiltros abierto={filtros} activos={activos} onAlternar={() => setFiltros((v) => !v)} />
             </div>
-            {filtros && (
+            <VentanaFiltros abierto={filtros} onCerrar={() => setFiltros(false)} resultados={String(registros.length)}>
               <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200">
                 <div className="grid grid-cols-2 gap-2">
                   <label className="text-xs text-slate-600">
@@ -378,7 +379,7 @@ function FichaMotorAuditor({ equipoId, generadoPor, temporadas, temporadasListas
                   </button>
                 )}
               </div>
-            )}
+            </VentanaFiltros>
             <BarraVistaHistorial vista={vista} onVista={setVista} onExportar={exportar} puedeExportar={registros.length > 0} />
             {registros.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500 ring-1 ring-inset ring-slate-200">Nada con esos filtros.</p>}
             {vista === 'tabla' && registros.length > 0 && <HojaMotor titulo={etiquetaMotor(m.codigo, m.nombre)} filas={filasTabla} />}

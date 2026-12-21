@@ -5,6 +5,7 @@
  * «Registros de la temporada» de AgroMétricas). Selectores con búsqueda y «Única / Varios». Solo presentación.
  */
 
+import { VentanaFiltros } from '@/components/ui/VentanaFiltros'
 import { BotonFiltros } from '@/components/ui/BotonFiltros'
 import { useState } from 'react'
 import { Campo, Entrada } from '@/components/ui/Primitivos'
@@ -33,7 +34,8 @@ export function FiltrosHistorialInyeccion({
       <div className="py-2">
         <BotonFiltros abierto={abierto} activos={activos} onAlternar={() => setAbierto((a) => !a)} data-filtros-iny-alternar="" />
       </div>
-      <div hidden={!abierto} className="flex flex-col gap-3 pb-3 pt-1" data-filtros-iny>
+      <VentanaFiltros abierto={abierto} onCerrar={() => setAbierto(false)}>
+      <div className="flex flex-col gap-3" data-filtros-iny>
         <div className="grid grid-cols-2 gap-3">
           <Campo etiqueta="Aplicado desde">
             <Entrada type="date" value={filtros.desde} max={filtros.hasta || undefined} onChange={(e) => poner({ desde: e.target.value })} data-filtro-iny-desde />
@@ -68,6 +70,7 @@ export function FiltrosHistorialInyeccion({
           </button>
         )}
       </div>
+      </VentanaFiltros>
     </div>
   )
 }

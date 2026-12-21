@@ -9,6 +9,7 @@
  * una barra que se abre y cierra; los movimientos de envases (también los de «solo envases») salen en la lista.
  */
 
+import { VentanaFiltros } from '@/components/ui/VentanaFiltros'
 import { BotonFiltros } from '@/components/ui/BotonFiltros'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FinHistorial, useCargaAlFinal, type HistorialPorPartes } from '@/components/campo/FinHistorial'
@@ -323,7 +324,7 @@ export function VistaBitacora({
             </button>
           )}
         </div>
-        {abiertos && (
+        <VentanaFiltros abierto={abiertos} onCerrar={() => setAbiertos(false)} resultados={String(filas.length)}>
           <div className="grid grid-cols-1 gap-3 border-t border-slate-100 p-3 sm:grid-cols-2" data-panel-filtros>
             {turnosEstacion.length > 0 && (
               <div data-filtro-turno>
@@ -417,7 +418,7 @@ export function VistaBitacora({
               )}
             </div>
           </div>
-        )}
+        </VentanaFiltros>
       </div>
 
       <p className="rounded-xl bg-white px-3.5 py-2 text-base font-semibold text-slate-900 ring-1 ring-inset ring-slate-300" data-alcance-bitacora>
