@@ -67,6 +67,7 @@ export function FormCapacidadEstacion({
       abierto
       onCerrar={onCerrar}
       titulo={`Capacidad · ${estacion.nombre}`}
+      acciones={<GuiaPaso id="capacidad" paso="1" />}
       pie={
         <div className="flex gap-2">
           <Boton variante="secundario" className="flex-1" onClick={onCerrar} disabled={guardando}>
@@ -78,7 +79,6 @@ export function FormCapacidadEstacion({
         </div>
       }
     >
-      <div className="mb-2 flex justify-end"><GuiaPaso id="capacidad" paso="1" /></div>
       <div className="flex flex-col gap-4" data-form-capacidad>
         <p className="text-sm text-slate-700">Cuánto cabe en el tanque. Vacío = estándar.</p>
         {filas.map((c) => ( // ui-ok: a lo sumo 3 soluciones (Calcio, Vegetativa, Generativa)

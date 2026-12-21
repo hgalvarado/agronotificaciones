@@ -43,13 +43,13 @@ export function FormEquipo({ supabase, estacion, onCerrar, onHecho }: { supabase
       abierto
       onCerrar={onCerrar}
       titulo={`Equipo · ${estacion.nombre}`}
+      acciones={<GuiaPaso id="equipo" paso="1" />}
       pie={
         <Boton className="min-h-14 w-full text-lg" onClick={onCerrar} data-equipo-listo>
           Listo
         </Boton>
       }
     >
-      <div className="mb-2 flex justify-end"><GuiaPaso id="equipo" paso="1" /></div>
       <div className="flex flex-col gap-3" data-form-equipo>
         <p className="text-sm text-slate-700">
           Titular: <strong>{estacion.custodio ?? 'nadie'}</strong>. Quienes sumes pueden registrar en la estación cuando el titular se ausente, pero no pueden entregar la estación.

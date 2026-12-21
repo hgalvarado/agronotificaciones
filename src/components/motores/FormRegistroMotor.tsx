@@ -377,37 +377,6 @@ export function FormRegistroMotor({
         </div>
       </Campo>
 
-      <div className="flex flex-col gap-2" data-medidores>
-        <button
-          type="button"
-          onClick={() => setMedidores((v) => !v)}
-          aria-expanded={medidoresAbierto}
-          className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 text-left text-[15px] font-bold ${algunProblema ? 'border-amber-500 bg-amber-50 text-amber-950' : 'border-slate-300 bg-white text-slate-800'}`}
-          data-medidores-abrir
-        >
-          <span>⚠ ¿Se dañó o se cambió el horómetro o el visor?</span>
-          <span className="text-sm font-extrabold underline">{medidoresAbierto ? (algunProblema ? '' : 'Cerrar') : 'Abrir'}</span>
-        </button>
-        {medidoresAbierto && (
-          <div className="flex flex-col gap-2">
-            {([
-              ['horo-malo', horoMalo, setHoroMalo, 'Horómetro dañado', 'No marca nada. Las horas de hoy quedan en 0.'],
-              ['horo-cambiado', horoCambiado, setHoroCambiado, 'Puse un horómetro nuevo', 'El nuevo empieza en otro número. Escribe las lecturas del nuevo.'],
-              ['visor-cambiado', visorCambiado, setVisorCambiado, 'Puse un visor nuevo', 'El nuevo visor empieza en otro número. Escribe las lecturas del nuevo.'],
-            ] as const).map(([clave, on, poner, titulo, texto]) => (
-              <label key={clave} className={`flex min-h-14 items-start gap-3 rounded-xl border-2 px-3 py-2.5 ${on ? 'border-amber-500 bg-amber-50' : 'border-slate-300 bg-white'}`}>
-                <input type="checkbox" checked={on} onChange={(e) => poner(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0" {...{ [`data-${clave}`]: '' }} />
-                <span>
-                  <span className="block text-base font-bold text-slate-900">{titulo}</span>
-                  <span className="block text-sm leading-snug text-slate-700">{texto}</span>
-                </span>
-              </label>
-            ))}
-            {algunProblema && <p className="text-sm font-semibold text-amber-900">Cuenta qué pasó en «Observaciones» (abajo).</p>}
-          </div>
-        )}
-      </div>
-
       <Seccion>Control de horas del motor</Seccion>
       <div className="grid grid-cols-2 gap-3">
         <Campo etiqueta="Horómetro al empezar" requerido>
@@ -452,6 +421,37 @@ export function FormRegistroMotor({
           Recibido ese día: {recibidoHoy} gal.
         </p>
       )}
+
+      <div className="flex flex-col gap-2" data-medidores>
+        <button
+          type="button"
+          onClick={() => setMedidores((v) => !v)}
+          aria-expanded={medidoresAbierto}
+          className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 text-left text-[15px] font-bold ${algunProblema ? 'border-amber-500 bg-amber-50 text-amber-950' : 'border-slate-300 bg-white text-slate-800'}`}
+          data-medidores-abrir
+        >
+          <span>⚠ ¿Se dañó o se cambió el horómetro o el visor?</span>
+          <span className="text-sm font-extrabold underline">{medidoresAbierto ? (algunProblema ? '' : 'Cerrar') : 'Abrir'}</span>
+        </button>
+        {medidoresAbierto && (
+          <div className="flex flex-col gap-2">
+            {([
+              ['horo-malo', horoMalo, setHoroMalo, 'Horómetro dañado', 'No marca nada. Las horas de hoy quedan en 0.'],
+              ['horo-cambiado', horoCambiado, setHoroCambiado, 'Puse un horómetro nuevo', 'El nuevo empieza en otro número. Escribe las lecturas del nuevo.'],
+              ['visor-cambiado', visorCambiado, setVisorCambiado, 'Puse un visor nuevo', 'El nuevo visor empieza en otro número. Escribe las lecturas del nuevo.'],
+            ] as const).map(([clave, on, poner, titulo, texto]) => (
+              <label key={clave} className={`flex min-h-14 items-start gap-3 rounded-xl border-2 px-3 py-2.5 ${on ? 'border-amber-500 bg-amber-50' : 'border-slate-300 bg-white'}`}>
+                <input type="checkbox" checked={on} onChange={(e) => poner(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0" {...{ [`data-${clave}`]: '' }} />
+                <span>
+                  <span className="block text-base font-bold text-slate-900">{titulo}</span>
+                  <span className="block text-sm leading-snug text-slate-700">{texto}</span>
+                </span>
+              </label>
+            ))}
+            {algunProblema && <p className="text-sm font-semibold text-amber-900">Cuenta qué pasó en «Observaciones» (abajo).</p>}
+          </div>
+        )}
+      </div>
 
       {corregir && (
         <Campo etiqueta="Motivo de la corrección" requerido={!motivoOpcional}>

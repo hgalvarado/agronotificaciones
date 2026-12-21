@@ -300,6 +300,7 @@ export function MarcoRegistro({
     <Modal
       abierto
       fondoSuave={Boolean(asistente) || fondoSuave}
+      acciones={!asistente && guia ? <GuiaPaso key={`${guia.id}.${guia.paso}`} id={guia.id} paso={guia.paso} /> : undefined}
       ancho={asistente || fondoSuave ? 'medio' : 'normal'}
       onCerrar={onCerrar}
       titulo={`${correccion ? 'Corregir · ' : ''}${titulo}${titulo.includes(estacion.nombre) ? '' : ` · ${estacion.nombre}`}`}
@@ -398,11 +399,6 @@ export function MarcoRegistro({
           </div>
         )}
         {asistente && <EncabezadoPaso actual={asistente.actual} total={asistente.total} pregunta={asistente.pregunta} nota={asistente.nota} derecha={asistente.guia ? <GuiaPaso key={`${asistente.guia.id}.${asistente.guia.paso}`} id={asistente.guia.id} paso={asistente.guia.paso} /> : undefined} />}
-        {!asistente && guia && (
-          <div className="flex justify-end">
-            <GuiaPaso key={`${guia.id}.${guia.paso}`} id={guia.id} paso={guia.paso} />
-          </div>
-        )}
         {children}
       </div>
     </Modal>

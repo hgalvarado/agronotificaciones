@@ -31,6 +31,7 @@ export function Modal({
   pie,
   ancho = 'normal',
   fondoSuave = false,
+  acciones,
 }: {
   abierto: boolean
   onCerrar: () => void
@@ -40,6 +41,8 @@ export function Modal({
   ancho?: keyof typeof anchos
   /** Fondo gris suave (las tarjetas blancas resaltan; descansa la vista). */
   fondoSuave?: boolean
+  /** Botones pequeños en el encabezado, junto a la X (p. ej. el «?» de ayuda): no gastan una fila. */
+  acciones?: React.ReactNode
 }) {
   // La ventana se apila UNA vez al abrirse (no en cada repintado: un cambio en vivo re-creaba `onCerrar` y la ventana de abajo
   // volvía a quedar arriba, así Esc cerraba la equivocada). `onCerrar` se lee de una referencia.
@@ -145,6 +148,8 @@ export function Modal({
         >
           <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-5 sm:py-4">
             <h2 className="min-w-0 text-base font-semibold text-slate-900">{titulo}</h2>
+            <div className="flex shrink-0 items-center gap-1">
+            {acciones}
             <button
               type="button"
               onClick={() => cerrarRef.current()}
@@ -153,6 +158,7 @@ export function Modal({
             >
               <IconX />
             </button>
+            </div>
           </div>
 
           <div className={`scroll-suave min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-5 sm:py-4 ${fondoSuave ? 'bg-slate-100' : ''}`}>{children}</div>

@@ -47,6 +47,7 @@ export function AsignarCustodia({
       abierto
       onCerrar={onCerrar}
       titulo={`Asignar ${estacion.nombre}`}
+      acciones={<GuiaPaso id="custodia" paso="1" />}
       pie={
         <div className="flex gap-2">
           <Boton variante="secundario" className="flex-1" onClick={onCerrar} disabled={guardando}>
@@ -58,7 +59,6 @@ export function AsignarCustodia({
         </div>
       }
     >
-      <div className="mb-2 flex justify-end"><GuiaPaso id="custodia" paso="1" /></div>
       <div className="flex flex-col gap-4">
         {estacion.personas.length === 0 ? (
           <Alerta tono="ambar">Nadie está asignado a esta estación. Asígnalo primero en Usuarios (estaciones de riego).</Alerta>
