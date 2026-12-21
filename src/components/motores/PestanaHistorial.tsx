@@ -23,7 +23,8 @@ import { resumirRegistros } from '@/lib/motores/resumenTemporada'
 import { descargarHoja } from '@/lib/motores/hojaArchivo'
 import { peorNivel, senalesPorRegistro } from '@/lib/motores/senales'
 import { libroConCola, visorIniEsperado } from '@/lib/motores/cuadre'
-import { eventosEstacion, filtrarEventos, type EventoBase, type TipoEvento } from '@/lib/motores/movimientos'
+import { CATEGORIAS_EVENTO, categoriaDe, eventosEstacion, filtrarEventos, type CategoriaEvento, type EventoBase, type TipoEvento } from '@/lib/motores/movimientos'
+import { SelectorMultiple } from '@/components/ui/SelectorMultiple'
 import { DatoHoja, etiquetaMotor, FilaToque, ChipsSenales } from './ElementosMotor'
 import { useModoAcceso } from '@/lib/campo/modoAcceso'
 import { isoDe } from '@/lib/fechas/zona'
@@ -42,9 +43,9 @@ const nombreMovimiento = (a: { tipo: string; motivo_codigo: string | null }) =>
   : (NOMBRE_MOV[a.tipo] ?? a.tipo)
 const TIPOS_PENDIENTES = ['motor_registro_diario', 'diesel_recibir', 'diesel_devolver', 'motor_mantenimiento', 'motor_asignar', 'motor_retiro']
 
-type Evento = { clave: string; tipo: TipoEvento; dia: string; ts: string; motorId: string | null; tanqueId: string | null; conAlerta: boolean; anulado: boolean; fila: React.ReactNode }
+type Evento = { clave: string; tipo: TipoEvento; categoria: CategoriaEvento; dia: string; ts: string; motorId: string | null; tanqueId: string | null; conAlerta: boolean; anulado: boolean; fila: React.ReactNode }
 
-const base = (ev: EventoBase) => ({ clave: ev.clave, dia: ev.dia, ts: ev.ts, motorId: ev.motorId, tanqueId: ev.tanqueId, tipo: ev.tipo, anulado: ev.anulado })
+const base = (ev: EventoBase) => ({ clave: ev.clave, dia: ev.dia, ts: ev.ts, motorId: ev.motorId, tanqueId: ev.tanqueId, tipo: ev.tipo, categoria: categoriaDe(ev), anulado: ev.anulado })
 
 export function PestanaHistorial({
   estado,
@@ -98,6 +99,8 @@ export function PestanaHistorial({
     [eleccion, motores]
   )
   const [soloAlertas, setSoloAlertas] = useState(false)
+  // Tipos de acción a mostrar (registros diarios, mantenimientos, recepciones…); vacío = todos
+  const [categorias, setCategorias] = useState<string[]>([])
   // Lo anulado y las versiones anteriores de lo corregido SIGUEN GUARDADOS (constancia) pero no estorban: se ocultan hasta que se pidan
   const [verAnulados, setVerAnulados] = useState(false)
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false)
@@ -322,6 +325,8 @@ export function PestanaHistorial({
       } else {
       const a = ev.ref
       const clave = ev.clave
+      // quién hizo el movimiento (mover, retirar, instalar…): siempre se muestra (el nombre viene con el movimiento o de la lista de personas)
+      const quienMov = a.registrado_por_nombre ?? nombreQuien(estado, a.registrado_por)
       lista.push({
         ...base(ev),
         conAlerta: false,
@@ -331,7 +336,7 @@ export function PestanaHistorial({
             atributos={{ 'data-movimiento-motor': a.id }}
             nivel={a.anulado_at ? 'gris' : 'info'}
             titulo={<span className={a.anulado_at ? 'line-through opacity-60' : ''}>{nombreMovimiento(a)} · {codigoDe.get(a.equipo_id) ?? 'Motor'}</span>}
-            linea2={a.motivo}
+            linea2={[a.motivo, quienMov ? `Lo hizo: ${quienMov}` : null].filter(Boolean).join(' · ') || null}
             onToque={() => alternar(clave)}
             abierta={abierta === clave}
           >
@@ -343,6 +348,7 @@ export function PestanaHistorial({
                 <DatoHoja etiqueta="A la estación" valor={nombreEstacion(a.estacion_destino)} />
                 <DatoHoja etiqueta="Tanque" valor={a.tanque_id ? (tanqueNombre.get(a.tanque_id) ?? '—') : null} />
                 {a.tipo !== 'CAMBIO_TANQUE' && <DatoHoja etiqueta="Diésel en el tanque (gal)" valor={a.saldo_gal === null ? null : cantidad(a.saldo_gal)} />}
+                <DatoHoja etiqueta="Lo hizo" valor={quienMov} />
                 <DatoHoja etiqueta="Motivo" valor={a.motivo} ancho />
               </dl>
               {(puede || puedeEliminar) && (
@@ -362,11 +368,12 @@ export function PestanaHistorial({
     // sql/198: con un motor elegido solo lo de ESE motor (la recepción va al motor que estaba en el tanque cuando se hizo)
     return filtrarEventos(eventos, { motores: motoresSel }).filter((e) => {
       if (soloAlertas && !e.conAlerta) return false
+      if (categorias.length > 0 && !categorias.includes(e.categoria)) return false
       if (!verAnulados && e.anulado) return false
       if ((desde && e.dia < desde) || (hasta && e.dia > hasta)) return false
       return true
     })
-  }, [eventos, motoresSel, soloAlertas, verAnulados, desde, hasta])
+  }, [eventos, motoresSel, soloAlertas, categorias, verAnulados, desde, hasta])
   const anuladosOcultos = useMemo(() => (verAnulados ? 0 : filtrarEventos(eventos, { motores: motoresSel }).filter((e) => e.anulado && (!desde || e.dia >= desde) && (!hasta || e.dia <= hasta)).length), [eventos, motoresSel, verAnulados, desde, hasta])
 
   // 231: una fecha de filtro más vieja que lo bajado pide lo que falta (una vez por fecha; si falla espera al botón «Reintentar»)
@@ -392,7 +399,7 @@ export function PestanaHistorial({
   }, [mostradas])
   const fechaDia = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('es-HN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
   // El motor se elige con los botones de arriba: no cuenta como filtro
-  const activos = (soloAlertas ? 1 : 0) + (desde ? 1 : 0) + (hasta ? 1 : 0)
+  const activos = (soloAlertas ? 1 : 0) + (desde ? 1 : 0) + (hasta ? 1 : 0) + (categorias.length > 0 ? 1 : 0)
 
   // Formato de campo: una tabla por motor (los elegidos, o todos los de la estación)
   const secciones = useMemo(() => {
@@ -474,6 +481,7 @@ export function PestanaHistorial({
       <BarraVistaHistorial vista={vista} onVista={setVista} onExportar={exportar} puedeExportar={secciones.some((x) => x.filas.length > 0)} />
       <VentanaFiltros abierto={filtrosAbiertos} onCerrar={() => setFiltrosAbiertos(false)} resultados={String(visibles.length)}>
         <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200">
+          <SelectorMultiple etiqueta="Tipo de acción" opciones={CATEGORIAS_EVENTO.map((c) => ({ valor: c.valor, etiqueta: c.etiqueta }))} valores={categorias} onCambiar={setCategorias} />
           <div className="grid grid-cols-2 gap-2">
             <label className="text-xs text-slate-600">
               Desde
@@ -494,7 +502,7 @@ export function PestanaHistorial({
             Solo con señales
           </button>
           {activos > 0 && (
-            <button type="button" className="min-h-11 text-sm font-semibold text-brand-700 underline" onClick={() => { setSoloAlertas(false); setDesde(''); setHasta('') }}>
+            <button type="button" className="min-h-11 text-sm font-semibold text-brand-700 underline" onClick={() => { setSoloAlertas(false); setCategorias([]); setDesde(''); setHasta('') }}>
               Quitar filtros
             </button>
           )}

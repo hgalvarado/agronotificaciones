@@ -18,6 +18,24 @@ function diaLocal(iso: string): string {
 
 export type TipoEvento = 'registro' | 'recepcion' | 'devolucion' | 'movimiento' | 'mantenimiento'
 
+/**
+ * «Tipos de acción» del historial de Motores (filtro): registros diarios, mantenimiento programado, fallas o arreglos, recepciones de
+ * combustible, devoluciones de diésel y movimientos de motor (instalar, mover, retirar, al taller, de vuelta, cambio de tanque).
+ */
+export type CategoriaEvento = 'registro' | 'mant_programado' | 'falla' | 'recepcion' | 'devolucion' | 'movimiento'
+export const CATEGORIAS_EVENTO: { valor: CategoriaEvento; etiqueta: string }[] = [
+  { valor: 'registro', etiqueta: 'Registros diarios' },
+  { valor: 'mant_programado', etiqueta: 'Mantenimiento programado' },
+  { valor: 'falla', etiqueta: 'Fallas o arreglos' },
+  { valor: 'recepcion', etiqueta: 'Recepción de combustible' },
+  { valor: 'devolucion', etiqueta: 'Devolución de diésel' },
+  { valor: 'movimiento', etiqueta: 'Mover o retirar motores' },
+]
+export function categoriaDe(ev: { tipo: TipoEvento; ref?: unknown }): CategoriaEvento {
+  if (ev.tipo === 'mantenimiento') return (ev.ref as { tipo?: string } | undefined)?.tipo === 'PREVENTIVO' ? 'mant_programado' : 'falla'
+  return ev.tipo
+}
+
 export type EventoBase =
   | { tipo: 'registro'; clave: string; dia: string; ts: string; motorId: string | null; tanqueId: string | null; anulado: boolean; galones: number; ref: RegistroMotor }
   | { tipo: 'recepcion'; clave: string; dia: string; ts: string; motorId: string | null; tanqueId: string | null; anulado: boolean; galones: number; ref: RecepcionMotor }
