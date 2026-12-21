@@ -204,14 +204,12 @@ export function DetalleMotor({
         <h3 className="mt-1 text-lg font-semibold text-slate-900">Lo que puedes hacer con este motor</h3>
         <ul className="flex flex-col gap-2" data-acciones-motor>
           {[
-            { id: 'registro', ver: instalado && puedeRegistrar, titulo: 'Registrar el día de trabajo', texto: 'Horómetro, visor y combustible usado hoy.', dato: 'data-registro-diario' },
-            { id: 'recibir', ver: instalado && puedeRegistrar && Boolean(motor.tanque), titulo: 'Registrar combustible que llegó', texto: 'Cuando entra diésel al tanque de este motor.', dato: 'data-recibir-combustible-detalle' },
+            { id: 'historial', ver: true, titulo: 'Ver lo registrado de este motor', texto: 'Días, combustible, fallas y mantenimientos.', dato: 'data-historial-motor' },
             { id: 'falla', ver: puedeReportarFalla, titulo: 'Registrar una falla o reparación', texto: 'Banda, fuga, ruido… queda anotado. No reinicia el mantenimiento.', dato: 'data-reportar-falla' },
             { id: 'mantenimiento', ver: puedeMantenimiento, titulo: 'Registrar mantenimiento programado', texto: 'Preventivo: cambio de filtros y aceite. El contador vuelve a 0.', dato: 'data-registrar-mantenimiento' },
             { id: 'reemplazo', ver: instalado && puedeReemplazar, titulo: 'Motor dañado: poner otro en su lugar', texto: 'Este queda en reparación y otro trabaja con el mismo tanque.', dato: 'data-reemplazo-motor' },
             { id: 'mover', ver: instalado && puedeMover, titulo: 'Pasar el motor a otra estación', texto: 'Se lo lleva otra estación; el tanque se queda aquí.', dato: 'data-mover-motor' },
             { id: 'retirar', ver: instalado && puedeRetirar, titulo: 'Sacar el motor de la estación', texto: 'Ya no trabaja aquí (taller, retiro…).', dato: 'data-retirar-motor' },
-            { id: 'historial', ver: true, titulo: 'Ver lo registrado de este motor', texto: 'Días, combustible, fallas y mantenimientos.', dato: 'data-historial-motor' },
           ]
             .filter((x) => x.ver)
             .map((x, i) => (
