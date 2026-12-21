@@ -159,8 +159,6 @@ export type EntradaAplicacionLote = {
   objetivos?: ObjetivoElegido[]
   comentario: string
   sinInventario: boolean
-  /** sql/238: causa elegida por quien autoriza un negativo en una estación «sin negativos». */
-  causaNegativo?: string
   /**
    * `de_bodega` (143): true = descuenta de la bodega de la estación (siempre, salvo registro histórico → false).
    * `objetivos` (sql/141): el objetivo de ESTE producto.
@@ -224,6 +222,5 @@ export function armarAplicacionLote(a: EntradaAplicacionLote): { datos: Record<s
   }
   // Todo se descuenta de la bodega (143). La base no rechaza por saldo cuando la persona confirmó la casilla (el sincronizador manda inmediato = false)
   if (a.sinInventario) datos.acepta_negativo = true
-  if (a.causaNegativo) datos.causa_negativo = a.causaNegativo
   return { datos, avisos }
 }

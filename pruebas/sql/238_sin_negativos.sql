@@ -53,10 +53,10 @@ select pg_temp.fx_ok(pg_temp.resta(1) = '', '6: lo que sí alcanza pasa normal')
 -- 7) quien tiene «Autorizar saldo» necesita CAUSA
 select pg_temp.fx_como('sup');
 select pg_temp.fx_ok(pg_temp.resta(99999999) like 'ERR: No alcanza%', '7: con permiso pero sin causa se rechaza');
-select pg_temp.fx_ok(pg_temp.resta(99999999, 'Entrega sin registrar según la bitácora') = 'SALDO_NEGATIVO_AUTORIZADO', '8: con permiso y causa se acepta y queda SALDO_NEGATIVO_AUTORIZADO');
+select pg_temp.fx_ok(pg_temp.resta(99999999, 'Entrega sin registrar según la bitácora') like 'ERR: No alcanza%', '8 (241): ni con permiso y causa se acepta: «no aceptar» es no aceptar');
 -- 9) el administrador queda exento
 select pg_temp.fx_como('adm');
-select pg_temp.fx_ok(pg_temp.resta(10) = 'SALDO_NEGATIVO', '9: el administrador queda exento');
+select pg_temp.fx_ok(pg_temp.resta(99999999) = 'SALDO_NEGATIVO', '9: el administrador queda exento');
 -- 9b) Inyección consume de la misma bodega (mismo tipo de movimiento y documento que `_iny_op_aplicacion_lote`): también se rechaza
 select pg_temp.fx_como('noex');
 create or replace function pg_temp.resta_iny(p_cant numeric) returns text language plpgsql as $$
@@ -83,7 +83,7 @@ select pg_temp.fx_como('sup');
 create temp table lt as select public.fn_fert_linea_tiempo((select est from fx), (select mat from fx)) as j;
 select pg_temp.fx_ok(jsonb_array_length((select j->'movimientos' from lt)) >= 5
                      and ((select j->'movimientos'->-1->>'saldo' from lt)::numeric = (select (j->>'saldo_actual')::numeric from lt)), '14: la línea de tiempo trae los movimientos y el último saldo coincide con el actual');
-select pg_temp.fx_ok(exists (select 1 from jsonb_array_elements((select j->'movimientos' from lt)) m where m->>'causa_negativo' like 'Entrega sin registrar%'), '15: la causa de la autorización queda a la vista');
+select pg_temp.fx_ok(exists (select 1 from jsonb_array_elements((select j->'movimientos' from lt)) m where m->>'tipo' = 'APLICACION'), '15: la línea de tiempo muestra las aplicaciones');
 -- 15b) marcar/quitar la marca es solo del administrador: la pantalla recibe `puede_marcar`
 select pg_temp.fx_ok((public.fn_fert_saldos_estacion((select est from fx))->>'puede_marcar')::boolean = false, '15b: un jefe con «Revisar saldos» NO recibe puede_marcar');
 select pg_temp.fx_como('adm');
