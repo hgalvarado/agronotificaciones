@@ -96,6 +96,7 @@ export const GUIAS: Record<string, Record<string, Burbuja[]>> = {
     '1': [
       { objetivo: '[data-horo-ini]', texto: '⏱ Horómetro con que empezó' },
       { objetivo: '[data-horo-fin]', texto: '⏱ Horómetro con que terminó' },
+      { objetivo: '[data-rpm]', texto: '🔄 Anota las revoluciones (RPM)' },
       { objetivo: '[data-visor-ini]', texto: '⛽ Galones del visor al empezar' },
       { objetivo: '[data-visor-fin]', texto: '⛽ Galones del visor al terminar' },
       { objetivo: '[data-comentario]', texto: '✍️ ¿Pasó algo? Anótalo aquí' },

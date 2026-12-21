@@ -256,6 +256,8 @@ export function FormRegistroMotor({
         if (esHistorico && fecha >= hoy) return 'Histórico: elige un día anterior a hoy.'
         if (!completo) return 'Escribe un número válido.'
         const rpmNum = rpm.trim() ? num(rpm) : null
+        // Las revoluciones se anotan SIEMPRE (pedido 2026-12-20): sin ellas no se guarda el día
+        if (!rpm.trim() && !corregir) return 'Anota las revoluciones del motor (RPM).'
         if (rpm.trim() && rpmNum === null) return 'Revoluciones entre 0 y 6000.'
         const ci = caudalIni.trim() ? num(caudalIni) : null
         const cf = caudalFin.trim() ? num(caudalFin) : null
@@ -386,7 +388,7 @@ export function FormRegistroMotor({
           <CajaNumero valor={horoFinEf} onCambiar={setHoroFin} dato="data-horo-fin" etiqueta="Horómetro final" deshabilitado={horoMalo} />
         </Campo>
         <Calculado etiqueta="Horas" valor={horasVivo === null ? '—' : String(horasVivo)} dato="data-horas" />
-        <Campo etiqueta="Revoluciones por minuto (opcional)">
+        <Campo etiqueta="Revoluciones por minuto (RPM)" requerido={!corregir}>
           <CajaNumero valor={rpm} onCambiar={setRpm} dato="data-rpm" etiqueta="Revoluciones del motor" />
         </Campo>
       </div>
