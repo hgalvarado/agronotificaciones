@@ -17,8 +17,6 @@ export type EstacionInyeccion = {
   prueba?: boolean
   /** sql/238: el administrador la marcó «sin negativos»: la base no deja que un producto quede por debajo de 0. */
   sin_negativos?: boolean
-  /** sql/238: puede autorizar un saldo negativo (con causa) en esta estación. */
-  autorizar_saldo?: boolean
   /** Saldo del servidor por producto (material_id → cantidad). */
   saldos?: Record<string, number>
 }

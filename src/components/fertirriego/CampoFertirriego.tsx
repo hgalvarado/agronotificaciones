@@ -9,6 +9,7 @@
  */
 
 import { RevisionSaldos } from './RevisionSaldos'
+import { AvisoConteoPedido } from './ConteoSorpresa'
 import { AvisoRechazos } from '@/components/campo/AvisoRechazos'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
@@ -488,6 +489,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
                 }}
               />
             )}
+            {estacion && pestana !== 'general' && <AvisoConteoPedido estacion={estacion} />}
             <PestanasCarpeta
               etiqueta="Secciones de Fertirriego"
               datos="fertirriego"

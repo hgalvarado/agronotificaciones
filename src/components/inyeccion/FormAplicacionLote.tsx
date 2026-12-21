@@ -240,9 +240,7 @@ export function FormAplicacionLote({
   const faltanteLibre = faltante.filter((l) => !sinNegLinea(l))
   const firmaFaltante = faltanteLibre.map((l) => `${l.material_id}:${l.cantidad.trim()}`).join('|')
   const aceptaNegativo = faltanteLibre.length > 0 && aceptada === firmaFaltante
-  const puedeAutorizar = faltanteBloq.every((l) => Boolean(estacionPorId(estacionDeLinea(l.material_id))?.autorizar_saldo))
-  const [causaNeg, setCausaNeg] = useState('')
-  const bloqueoNeg = faltanteBloq.length > 0 && !(puedeAutorizar && causaNeg)
+  const bloqueoNeg = faltanteBloq.length > 0   // «Sin negativos» no se autoriza
   const hayMarcada = estacionesZona.some((e) => e.sin_negativos)
   const nombre = nombreDe
 
@@ -257,24 +255,7 @@ export function FormAplicacionLote({
         </span>
       </label>
     ) : null
-  const avisoBloqueo =
-    faltanteBloq.length > 0 ? (
-      <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-950 ring-1 ring-inset ring-red-300" role="alert" data-alerta-sin-negativos>
-        <p className="font-bold">{faltanteBloq.map((l) => `${nombre(l.material_id)}: hay ${cantidad(saldoLinea(l.material_id))}, pones ${l.cantidad}`).join(' · ')}</p>
-        <p className="mt-0.5 leading-snug">Esa estación no acepta saldos negativos.{puedeAutorizar ? ' Elige la causa para autorizarlo:' : ' Corrige la cantidad.'}</p>
-        {puedeAutorizar && (
-          <div className="mt-1.5 flex flex-wrap gap-1.5" data-causas-negativo>
-            {['Entrega sin registrar', 'Error en saldo inicial o conteo', 'Dosis mayor a la planificada', 'Otra causa'].map((c) => (
-              <button key={c} type="button" aria-pressed={causaNeg === c} onClick={() => setCausaNeg(causaNeg === c ? '' : c)}
-                className={`min-h-11 rounded-xl border-2 px-3 text-sm font-bold ${causaNeg === c ? 'border-red-700 bg-red-700 text-white' : 'border-red-300 bg-white text-red-900'}`}>
-                {causaNeg === c ? '✓ ' : ''}{c}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    ) : null
-  const avisoPie = avisoBloqueo || avisoLibre ? <>{avisoBloqueo}{avisoLibre}</> : null
+  const avisoPie = avisoLibre
 
   return (
     <ProveedorCorreccion valor={corregir?.contexto ?? null}>
@@ -303,7 +284,7 @@ export function FormAplicacionLote({
           if (esHistorico && !historico) return 'No tienes el permiso de registro histórico.'
           const sinEstacion = esHistorico ? [] : r.lineas.filter((l) => deBodega(l.material_id) && !estacionDeLinea(l.material_id))
           if (sinEstacion.length) return `Elige de qué estación salió: ${[...new Set(sinEstacion.map((l) => nombre(l.material_id)))].join(', ')} (o «No, llegó directo»).`
-          if (bloqueoNeg) return puedeAutorizar ? 'Elige la causa para autorizar el saldo negativo.' : 'No alcanza en bodega y esa estación no acepta negativos: corrige la cantidad.'
+          if (bloqueoNeg) return `No hay suficiente en bodega (${faltanteBloq.map((l) => nombre(l.material_id)).join(', ')}) y esa estación no acepta negativos: corrige la cantidad.`
           if (faltanteLibre.length && !aceptaNegativo) {
             return 'No hay inventario suficiente para algún producto. Marca la casilla roja de abajo (sobre el botón Guardar) para confirmar que de verdad se aplicó, o corrige la cantidad.'
           }
@@ -324,7 +305,6 @@ export function FormAplicacionLote({
             areaLote,
             comentario,
             sinInventario: faltante.length > 0,
-            causaNegativo: faltanteBloq.length > 0 && causaNeg ? causaNeg : undefined,
             lineas: r.lineas.map((l) => ({
               ...l,
               de_bodega: !esHistorico && deBodega(l.material_id),

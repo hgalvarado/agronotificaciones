@@ -27,7 +27,6 @@ export type PermisosEstacion = {
   /** sql/235: arma el equipo de la estación (el titular siempre puede). */
   equipo?: boolean
   /** sql/238: puede registrar una operación que deje negativo en una estación «sin negativos» (con causa). */
-  autorizar_saldo?: boolean
   /** sql/238: ve la pestaña «Revisar» (línea de tiempo de cada producto). */
   revisar_saldos?: boolean
 }

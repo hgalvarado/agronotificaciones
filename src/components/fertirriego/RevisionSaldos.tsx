@@ -19,6 +19,7 @@ import { formatearFechaHoraCorta } from '@/lib/estados'
 import { useLlamadaRpc } from '@/lib/motores/useLlamadaRpc'
 import type { Estacion } from '@/lib/fertirriego/tipos'
 import { BandaNivel } from '@/components/motores/ElementosMotor'
+import { ConteosPedidos } from './ConteoSorpresa'
 
 type ProductoSaldo = { material_id: string; nombre: string; codigo: string | null; unidad: string | null; saldo: number; ultimo_movimiento: string | null; notas: number }
 type SaldosEstacion = { sin_negativos: boolean; puede_marcar?: boolean; activado_en: string | null; activado_por: string | null; productos: ProductoSaldo[] }
@@ -184,6 +185,7 @@ export function RevisionSaldos({ estacion }: { estacion: Estacion }) {
         })}
         {datos && productos.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-600">Esta estación todavía no tiene movimientos.</p>}
       </div>
+      <ConteosPedidos estacion={estacion} productos={productos.map((p) => ({ material_id: p.material_id, nombre: p.nombre }))} />
     </div>
   )
 }
