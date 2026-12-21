@@ -37,7 +37,7 @@ export function horasDesdeMantLocal(
 ): number {
   const propios = pendientes.filter((o) => o.estado_local === 'PENDIENTE' && o.datos.equipo_id === motor.equipo_id)
   const mant = propios
-    .filter((o) => o.tipo === 'motor_mantenimiento')
+    .filter((o) => o.tipo === 'motor_mantenimiento' && o.datos.tipo !== 'CORRECTIVO')   // 236: la reparación no reinicia
     .map((o) => String(o.datos.fecha_hora ?? '').slice(0, 10))
     .sort()
     .pop()
@@ -48,4 +48,13 @@ export function horasDesdeMantLocal(
     horas += Math.max(num(o.datos.horo_fin) - num(o.datos.horo_ini), 0)
   }
   return Math.round(horas * 100) / 100
+}
+
+/**
+ * Horómetro al que toca el próximo mantenimiento programado: el horómetro de hoy más lo que falta para el intervalo
+ * (horas desde el último, ESTIMADAS incluidas). null si no hay intervalo o horómetro. Vencido: devuelve el que ya pasó.
+ */
+export function proximoMantenimientoHoro(horoUltimo: number | null | undefined, intervaloHoras: number | null | undefined, horasDesdeMant: number): number | null {
+  if (horoUltimo === null || horoUltimo === undefined || !intervaloHoras || !(intervaloHoras > 0)) return null
+  return Math.round((horoUltimo + (intervaloHoras - horasDesdeMant)) * 10) / 10
 }

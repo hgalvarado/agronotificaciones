@@ -87,7 +87,8 @@ export function FormRecibirDiesel({
 
   return (
     <MarcoRegistro
-      titulo={corregir ? `Corregir recepción · ${estacion.nombre}` : `Recibir combustible · ${estacion.nombre}`}
+      titulo={corregir ? `Corregir recepción · ${estacion.nombre}` : `Registrar combustible que llegó · ${estacion.nombre}`}
+      guia={{ id: 'motor_diesel', paso: '1' }}
       {...(corregir ? { permiso: 'anular' as const, sinCustodia: true, textoGuardar: 'Guardar corrección' } : {})}
       estacion={estacion}
       yo={yo}
@@ -133,7 +134,7 @@ export function FormRecibirDiesel({
         Entra al <strong>tanque</strong>, no a la bodega.
       </p>
       {dialogo}
-      <Campo etiqueta="Tanque" requerido>
+      <Campo etiqueta="¿En qué tanque se descargó?" requerido>
         <div data-selector-tanque-diesel>
           <SelectorBuscable
             valor={tanque}
@@ -200,7 +201,7 @@ export function FormRecibirDiesel({
         </label>
       )}
       <Campo etiqueta="Observaciones">
-        <AreaTexto value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} placeholder="Opcional" data-comentario />
+        <AreaTexto value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} placeholder="Ej.: llegó con la pipa del proveedor (opcional)" data-comentario />
       </Campo>
     </MarcoRegistro>
   )

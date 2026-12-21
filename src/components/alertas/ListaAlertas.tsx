@@ -1,5 +1,7 @@
 'use client'
 
+import { VentanaFiltros } from '@/components/ui/VentanaFiltros'
+import { BotonFiltros } from '@/components/ui/BotonFiltros'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
@@ -131,15 +133,13 @@ export function ListaAlertas({ yoId, puedeConfigurar = false }: { yoId?: string;
       {error && <Alerta tono="ambar">{error}</Alerta>}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Boton variante="secundario" tamano="sm" className="min-h-11" onClick={() => setFiltros((v) => !v)} aria-expanded={filtros} data-filtros-alternar>
-          Filtros{activos > 0 ? ` · ${activos}` : ''}
-        </Boton>
+        <BotonFiltros abierto={filtros} activos={activos} onAlternar={() => setFiltros((v) => !v)} data-filtros-alternar="" />
         <Boton variante="fantasma" tamano="sm" className="min-h-11" onClick={() => void cargar(true)}>
           Actualizar
         </Boton>
       </div>
 
-      {filtros && (
+      <VentanaFiltros abierto={filtros} onCerrar={() => setFiltros(false)} resultados={String(filas?.length ?? 0)}>
         <div className="grid grid-cols-1 gap-2 rounded-xl bg-white p-3 ring-1 ring-inset ring-slate-200 sm:grid-cols-2" data-filtros>
           <SelectorMultiple etiqueta="Estado" opciones={ESTADOS.map((e) => ({ valor: e.valor, etiqueta: e.etiqueta }))} valores={fEstado} onCambiar={setFEstado} />
           <SelectorMultiple etiqueta="Tipo" opciones={TIPOS_ALERTA.map((t) => ({ valor: t.id, etiqueta: t.nombre }))} valores={fTipo} onCambiar={setFTipo} />
@@ -171,7 +171,7 @@ export function ListaAlertas({ yoId, puedeConfigurar = false }: { yoId?: string;
             </Boton>
           )}
         </div>
-      )}
+      </VentanaFiltros>
 
       {ids.length > 0 && (
         <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-xl bg-white p-2 shadow-[var(--shadow-card)] ring-1 ring-inset ring-slate-200" data-barra-lote>

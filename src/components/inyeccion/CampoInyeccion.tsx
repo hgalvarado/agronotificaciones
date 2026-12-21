@@ -14,6 +14,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
 import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
 import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
+import { PestanasCarpeta } from '@/components/campo/kit'
+import type { ModuloCampo } from '@/lib/campo/fichas'
 import { useEstacionElegida } from '@/lib/campo/estacionElegida'
 import { RegistroServiceWorker } from '@/components/fertirriego/RegistroServiceWorker'
 import { CLAVE_BODEGA_GENERAL, type BodegaGeneral } from '@/lib/fertirriego/bodegaGeneral'
@@ -56,7 +58,7 @@ const PESTANAS: [Pestana, string][] = [
 const chip = (activo: boolean) =>
   `min-h-11 shrink-0 rounded-full px-4 text-sm font-bold ring-1 ring-inset transition-colors ${activo ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300'}`
 
-export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acceso?: AccesoCampo }) {
+export function CampoInyeccion({ usuarioId, acceso, modulos }: { usuarioId: string; acceso?: AccesoCampo; modulos?: ModuloCampo[] }) {
   // sql/169: pestañas con permiso
   const visibles = useMemo(() => PESTANAS.filter(([id]) => pestanaPermitida('inyeccion', id, acceso)), [acceso])
   const clavesVisibles = useMemo(() => visibles.map(([id]) => id), [visibles])
@@ -215,10 +217,10 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
 
   return (
     <div className="campo-legible flex flex-col gap-3 pb-6">
-      <EncabezadoModulo titulo="Inyección" icono="gota" subtitulo={zona ? zona.nombre : null} />
+      <EncabezadoModulo modulos={modulos} actual="inyeccion" titulo="Inyección" icono="gota" subtitulo={zona ? zona.nombre : null} />
       <RegistroServiceWorker rutas={RUTAS_SW} />
 
-      <EncabezadoEnvios campo={campo} onActualizar={iny.actualizar} actualizando={iny.cargando} onCorregir={corregirEnvio} />
+      <EncabezadoEnvios campo={campo} onActualizar={iny.actualizar} actualizando={iny.cargando} onCorregir={corregirEnvio} sinVolver={Boolean(modulos && modulos.length > 1)} />
 
       {campo.error && <Alerta>{campo.error}</Alerta>}
       {iny.error && <Alerta tono="ambar">{iny.error}</Alerta>}
@@ -271,23 +273,14 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
             <Alerta tono="ambar">Tu rol puede ver Inyección pero no registrar. Pídelo a tu supervisor.</Alerta>
           )}
 
-          <div role="tablist" aria-label="Inyección" className={`grid gap-1 rounded-xl bg-slate-100 p-1 ${['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4'][visibles.length] ?? 'grid-cols-4'}`} data-pestanas-inyeccion>
-            {visibles.length === 0 && <span className="p-2 text-sm text-slate-600">Tu rol no tiene pestañas en Inyección. Pídelo a tu supervisor.</span>}
-            {visibles.map(([id, texto]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={pestana === id}
-                onClick={() => setPestana(id)}
-                data-pestana-iny={id}
-                className={`min-h-11 rounded-lg px-2 text-sm font-bold transition-colors ${pestana === id ? 'bg-white text-brand-700 shadow-[var(--shadow-card)]' : 'text-slate-600'}`}
-              >
-                {texto}
-              </button>
-            ))}
-          </div>
-
+          {visibles.length === 0 && <Alerta tono="ambar">Tu rol no tiene pestañas en Inyección. Pídelo a tu supervisor.</Alerta>}
+          <PestanasCarpeta
+            etiqueta="Secciones de Inyección"
+            datos="inyeccion"
+            opciones={visibles.map(([id, texto]) => ({ clave: id, nombre: texto }))}
+            activa={pestana}
+            onElegir={(id) => setPestana(id as typeof pestana)}
+          >
           {pestana === 'historial' && (
             <VistaHistorialInyeccion
               estado={iny.estado}
@@ -386,6 +379,8 @@ export function CampoInyeccion({ usuarioId, acceso }: { usuarioId: string; acces
               onGuardado={guardado}
             />
           )}
+
+          </PestanasCarpeta>
 
           {ventana && (
             <FormAplicacionLote

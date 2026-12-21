@@ -199,6 +199,18 @@ test('horasDesdeMantLocal: suma lo que está en cola; un mantenimiento en cola r
   assert.equal(horasDesdeMantLocal(m, [mant, reg('2026-11-20', 10, 15), reg('2026-11-21', 15, 18)]), 3)
 })
 
+test('horasDesdeMantLocal (236): una REPARACIÓN (correctivo) en cola NO reinicia el contador; solo el mantenimiento programado', () => {
+  const m = { equipo_id: 'M', horas_desde_mant: 100 }
+  const reg = (fecha, hi, hf) => pend('motor_registro_diario', { equipo_id: 'M', fecha, horo_ini: hi, horo_fin: hf })
+  const reparacion = pend('motor_mantenimiento', { equipo_id: 'M', fecha_hora: '2026-11-20T15:00:00Z', tipo: 'CORRECTIVO' })
+  const programado = pend('motor_mantenimiento', { equipo_id: 'M', fecha_hora: '2026-11-20T15:00:00Z', tipo: 'PREVENTIVO' })
+  assert.equal(horasDesdeMantLocal(m, [reparacion, reg('2026-11-20', 10, 15), reg('2026-11-21', 15, 18)]), 108)
+  assert.equal(horasDesdeMantLocal(m, [programado, reg('2026-11-20', 10, 15), reg('2026-11-21', 15, 18)]), 3)
+  // sin tipo (datos viejos en cola) se toma como programado, como antes
+  const viejo = pend('motor_mantenimiento', { equipo_id: 'M', fecha_hora: '2026-11-20T15:00:00Z' })
+  assert.equal(horasDesdeMantLocal(m, [viejo, reg('2026-11-21', 15, 18)]), 3)
+})
+
 test('saldoTanqueLocal (194): lo pendiente se aplica con las reglas de la base; el registro diario iguala el tanque a su visor final', () => {
   const estado = estadoBase({
     motores: [{ equipo_id: 'M', tanque: { id: 'T', nombre: 'T', capacidad_gal: 300, saldo_gal: 200 } }],
@@ -232,4 +244,12 @@ test('ficha «Motores y combustible»: ruta /motores, entre Inyección y AgroMé
   assert.equal(f[0].nombre, 'Motores y combustible')
   const todas = fichasCampo((p, a) => a === 'ver' && ['fertirriego', 'inyeccion', 'motores', 'agrometricas'].includes(p))
   assert.deepEqual(todas.map((x) => x.ruta), ['/fertirriego', '/inyeccion', '/motores', '/agrometricas/parametros'])
+})
+
+test('proximoMantenimientoHoro: el horómetro al que toca el próximo mantenimiento', async () => {
+  const { proximoMantenimientoHoro } = await cargar('src/lib/motores/mantenimiento.ts')
+  assert.equal(proximoMantenimientoHoro(2193, 500, 293), 2400)
+  assert.equal(proximoMantenimientoHoro(2193, 500, 510), 2183)   // vencido: ya pasó
+  assert.equal(proximoMantenimientoHoro(null, 500, 10), null)
+  assert.equal(proximoMantenimientoHoro(2193, null, 10), null)
 })

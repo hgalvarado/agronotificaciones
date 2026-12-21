@@ -171,7 +171,7 @@ export function horasMantDetalle(
 ): { horas: number; estimadas: number } {
   const propios = pendientes.filter((o) => o.estado_local === 'PENDIENTE' && o.datos.equipo_id === motor.equipo_id)
   const mant = propios
-    .filter((o) => o.tipo === 'motor_mantenimiento')
+    .filter((o) => o.tipo === 'motor_mantenimiento' && o.datos.tipo !== 'CORRECTIVO')   // 236: la reparación no reinicia
     .map((o) => String(o.datos.fecha_hora ?? '').slice(0, 10))
     .sort()
     .pop()

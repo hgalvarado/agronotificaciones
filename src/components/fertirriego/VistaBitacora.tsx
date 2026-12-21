@@ -9,6 +9,8 @@
  * una barra que se abre y cierra; los movimientos de envases (también los de «solo envases») salen en la lista.
  */
 
+import { VentanaFiltros } from '@/components/ui/VentanaFiltros'
+import { BotonFiltros } from '@/components/ui/BotonFiltros'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FinHistorial, useCargaAlFinal, type HistorialPorPartes } from '@/components/campo/FinHistorial'
 import { Insignia } from '@/components/ui/Primitivos'
@@ -304,19 +306,10 @@ export function VistaBitacora({
       {/* ---- Barra de filtros (se abre y cierra) ---- */}
       <div className="rounded-xl bg-white ring-1 ring-inset ring-slate-200">
         <div className="flex items-center gap-2 px-2 py-1">
-          <button
-            type="button"
-            onClick={() => setAbiertos((v) => !v)}
-            aria-expanded={abiertos}
-            data-filtros-bitacora
-            className="flex min-h-11 flex-1 items-center gap-2 rounded-lg px-2 text-left text-sm font-semibold text-slate-700"
-          >
-            <span>{abiertos ? '▾' : '▸'}</span>
-            Filtros{activos > 0 ? ` (${activos})` : ''}
-            <span className="ml-auto text-xs font-normal text-slate-500" data-cuenta-bitacora={filas.length}>
-              {filas.length} movimiento{filas.length === 1 ? '' : 's'}
-            </span>
-          </button>
+          <BotonFiltros abierto={abiertos} activos={activos} onAlternar={() => setAbiertos((v) => !v)} data-filtros-bitacora="" />
+          <span className="ml-auto text-xs font-normal text-slate-500" data-cuenta-bitacora={filas.length}>
+            {filas.length} movimiento{filas.length === 1 ? '' : 's'}
+          </span>
           {activos > 0 && (
             <button
               type="button"
@@ -331,7 +324,7 @@ export function VistaBitacora({
             </button>
           )}
         </div>
-        {abiertos && (
+        <VentanaFiltros abierto={abiertos} onCerrar={() => setAbiertos(false)} resultados={String(filas.length)}>
           <div className="grid grid-cols-1 gap-3 border-t border-slate-100 p-3 sm:grid-cols-2" data-panel-filtros>
             {turnosEstacion.length > 0 && (
               <div data-filtro-turno>
@@ -425,7 +418,7 @@ export function VistaBitacora({
               )}
             </div>
           </div>
-        )}
+        </VentanaFiltros>
       </div>
 
       <p className="rounded-xl bg-white px-3.5 py-2 text-base font-semibold text-slate-900 ring-1 ring-inset ring-slate-300" data-alcance-bitacora>
@@ -438,7 +431,7 @@ export function VistaBitacora({
       )}
 
       {hoja === 'resumen' && filas.length > 0 && (
-        <article className="overflow-hidden rounded-md border-2 border-slate-500 bg-white shadow-sm" data-resumen-libro>
+        <article className="overflow-clip rounded-md border-2 border-slate-500 bg-white shadow-sm" data-resumen-libro>
           <header className="bg-brand-700 px-3.5 py-2.5 text-white">
             <p className="text-xs font-bold uppercase tracking-widest text-white/80">Resumen del periodo</p>
             <h3 className="text-xl font-extrabold">{productos.length ? 'Productos elegidos' : 'Todos los productos'}</h3>
@@ -465,7 +458,7 @@ export function VistaBitacora({
       )}
 
       {hoja === 'libro' && filas.length > 0 && (
-        <article className="overflow-hidden rounded-md border-2 border-slate-500 bg-white shadow-sm" data-libro>
+        <article className="overflow-clip rounded-md border-2 border-slate-500 bg-white shadow-sm" data-libro>
           <header className="bg-brand-700 px-3.5 py-2.5 text-white">
             <p className="text-xs font-bold uppercase tracking-widest text-white/80">Libro de bodega</p>
             <h3 className="text-xl font-extrabold leading-tight">{unico ? (material(unico)?.descripcion ?? 'Producto') : 'Todos los movimientos'}{unico ? <span className="text-base font-bold text-white/80"> ({unidadDe(unico)})</span> : null}</h3>

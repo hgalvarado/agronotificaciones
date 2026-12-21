@@ -24,7 +24,7 @@ const FICHAS: FichaConPantalla[] = [
     nombre: 'Inyección',
     descripcion: 'Inyección, drench y aseguramiento de calidad por lote.',
     ruta: '/inyeccion',
-    icono: 'gota',
+    icono: 'inyeccion',
   },
   {
     codigo: 'motores',
@@ -78,4 +78,16 @@ const FICHAS: FichaConPantalla[] = [
 /** Las fichas que la persona puede abrir: `ve(pantalla, 'ver')` verdadero. */
 export function fichasCampo(ve: (pantalla: string, accion: string) => boolean): FichaCampo[] {
   return FICHAS.filter((f) => ve(f.pantalla, f.accion ?? 'ver') || (f.tambien ?? []).some((a) => ve(f.pantalla, a))).map(({ pantalla: _p, accion: _a, tambien: _t, ...ficha }) => ficha)
+}
+
+export type ModuloCampo = { codigo: string; nombre: string; ruta: string; icono: string }
+
+/** Los tres módulos de trabajo diario del estacionero, en este orden, los que la persona puede abrir (nombres cortos para las pestañas). */
+export function modulosCampo(ve: (pantalla: string, accion: string) => boolean): ModuloCampo[] {
+  const corto: Record<string, string> = { fertirriego: 'Fertirriego', motores: 'Motores', inyeccion: 'Inyección' }
+  const abiertas = new Map(fichasCampo(ve).map((f) => [f.codigo, f]))
+  return ['fertirriego', 'motores', 'inyeccion'].flatMap((c) => {
+    const f = abiertas.get(c)
+    return f ? [{ codigo: c, nombre: corto[c], ruta: f.ruta, icono: f.icono }] : []
+  })
 }

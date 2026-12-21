@@ -10,6 +10,7 @@
  *   - Sin una de las dos, no se registra (se explica por qué).
  */
 
+import { GuiaPaso } from '@/components/ayuda/GuiaPaso'
 import { crearAccionUnica } from '@/lib/ui/accionUnica'
 import { useEffect, useRef, useState } from 'react'
 import { Modal } from '@/components/ui/Modal'
@@ -39,6 +40,8 @@ export type Asistente = {
   onSiguiente: () => void
   /** Aviso fijo solo en el último paso (además de `avisoPie`, que sale siempre). */
   avisoUltimo?: React.ReactNode
+  /** Ayuda corta de este paso (lib/ayuda/guias.ts). */
+  guia?: { id: string; paso: string }
 }
 
 /** «hoy a las 10:32» o «el 11/11 a las 18:05» (hora de Honduras). */
@@ -72,6 +75,8 @@ export function puedeRegistrar(
       : { si: false, porOtro: false, motivo: 'Tu rol no tiene permiso para registrar aquí. Pídelo a tu supervisor.' }
   }
   if (estacion.custodio_id === yo.id && estacion.custodia_estado !== 'EN_ENTREGA') return { si: true, porOtro: false, motivo: null }
+  // sql/235: el titular lo sumó a su equipo de apoyo: puede registrar mientras la estación no esté en entrega
+  if (estacion.custodia_estado !== 'EN_ENTREGA' && (estacion.apoyos ?? []).some((a) => a.id === yo.id)) return { si: true, porOtro: false, motivo: null }
   if (estacion.permisos.en_nombre_de) return { si: true, porOtro: true, motivo: null }
   if (!estacion.custodio_id) {
     return { si: false, porOtro: false, motivo: 'La estación todavía no está a cargo de nadie. Pide a tu jefe que te la asigne.' }
@@ -79,7 +84,7 @@ export function puedeRegistrar(
   return {
     si: false,
     porOtro: false,
-    motivo: `La estación está a cargo de ${estacion.custodio ?? 'otra persona'}. Recíbela en el relevo o pide a tu jefe que te la asigne.`,
+    motivo: `La estación está a cargo de ${estacion.custodio ?? 'otra persona'}. Pídele que te sume a su equipo, o recíbela en el relevo.`,
   }
 }
 
@@ -103,12 +108,15 @@ export function MarcoRegistro({
   permisoHistorico = false,
   avisoPie,
   asistente,
+  guia,
   fondoSuave = false,
 }: {
   /** Fondo gris suave aunque no sea un asistente (las tarjetas blancas resaltan). */
   fondoSuave?: boolean
   /** Un paso por pantalla (Atrás / Siguiente; Guardar solo en el último). Sin esto, el marco es el de siempre. */
   asistente?: Asistente
+  /** Ayuda con globitos en formularios de una sola pantalla (en los asistentes va dentro de `asistente.guia`). */
+  guia?: { id: string; paso: string }
   /** Aviso compacto fijo sobre los botones del pie (no tapa el formulario). */
   avisoPie?: React.ReactNode
   /**
@@ -292,6 +300,7 @@ export function MarcoRegistro({
     <Modal
       abierto
       fondoSuave={Boolean(asistente) || fondoSuave}
+      acciones={!asistente && guia ? <GuiaPaso key={`${guia.id}.${guia.paso}`} id={guia.id} paso={guia.paso} /> : undefined}
       ancho={asistente || fondoSuave ? 'medio' : 'normal'}
       onCerrar={onCerrar}
       titulo={`${correccion ? 'Corregir · ' : ''}${titulo}${titulo.includes(estacion.nombre) ? '' : ` · ${estacion.nombre}`}`}
@@ -389,7 +398,7 @@ export function MarcoRegistro({
             <Alerta>{error}</Alerta>
           </div>
         )}
-        {asistente && <EncabezadoPaso actual={asistente.actual} total={asistente.total} pregunta={asistente.pregunta} nota={asistente.nota} />}
+        {asistente && <EncabezadoPaso actual={asistente.actual} total={asistente.total} pregunta={asistente.pregunta} nota={asistente.nota} derecha={asistente.guia ? <GuiaPaso key={`${asistente.guia.id}.${asistente.guia.paso}`} id={asistente.guia.id} paso={asistente.guia.paso} /> : undefined} />}
         {children}
       </div>
     </Modal>

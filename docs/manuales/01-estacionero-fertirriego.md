@@ -54,14 +54,18 @@ Arriba siempre ves la **barra de estado**:
   mientras haya registros por enviar.**
 - **Actualizar** — pide lo último a la oficina y envía lo pendiente (úsalo cuando vuelvas a tener señal).
 
-Debajo, en una franja, ves **quién tiene la estación a cargo** (**«A CARGO: Tú»**) con los botones que te tocan:
-**Entregar**, **Recibir** o **Asignar** (este último solo para quien tiene ese permiso).
+En la franja verde de arriba están las **tres pestañas de Campo**: **Fertirriego · Motores · Inyección**. Toca una para cambiar
+de módulo sin salir (solo salen las que tu rol puede usar; la estación que elegiste se conserva). El botón **«Aa»** agranda la letra.
 
-Y las **seis pestañas**, siempre a la mano:
+Debajo, en una franja, ves **quién tiene la estación a cargo** (**«A CARGO: Tú ✓»**) con los botones que te tocan:
+**Equipo**, **Entregar**, **Recibir** o **Asignar** (según tu permiso). Si no estás a cargo, los botones grandes se ven apagados:
+**tócalos** y la pantalla te dice por qué y qué hacer (por ejemplo «Recibir la estación»).
+
+Y las **seis secciones**, en pestañas tipo **carpeta** (la que estás viendo se ve más grande y verde, unida al cuadro de abajo; las demás se deslizan de lado):
 
 | Pestaña | Para qué |
 |---|---|
-| **Bodega** | Los botones grandes **Recibir · Aplicar · Contar · Envases**, el botón **«⚠ Atrasados»** (lo del plan que ya tocaba y no se aplicó), **«Hoy toca»** y **«En bodega»** con TODOS los productos y cuánto hay. «Devolver a bodega» queda abajo (se usa una vez por temporada). |
+| **Bodega** | Los botones grandes **Recibir · Aplicar · Contar · Envases**, y **«En bodega»** con TODOS los productos y cuánto hay. «Devolver a bodega» queda abajo (se usa una vez por temporada). |
 | **Por turno** | Los turnos como **pestañas** arriba. Cada DDT es una **hoja tipo ticket**: DDT plan y real, fecha plan y real, **quién lo hizo**, la tabla Producto · Plan · Real · Var y el reporte de horas. Puedes ordenar de **nuevo a viejo** (por defecto) o al revés, y ver **«Últimas 3 · próximas 3»** o **«Todo»**. |
 | **Bitácora** | El **libro** de la bodega: TODOS los productos, con tipo de movimiento, quién, de dónde, a dónde, para qué día, si estuvo dentro o fuera del plan, y Entró · Salió · Saldo. Hoja **Resumen** con todos los productos. Filtros por periodo, turno, producto, tipo, fecha y cantidad. |
 | **Relevos** | Entregas y recepciones de la estación (cambio de jornada), en tarjetas. |
@@ -76,14 +80,40 @@ El botón **«Aa»** de arriba agranda la letra.
 
 ## 4. La estación «a tu cargo» (custodia)
 
-Una estación siempre está **a cargo de una sola persona**. Solo quien la tiene a cargo puede registrar en ella
-(recibir, aplicar, contar, trasladar).
+Una estación tiene **un titular**: la persona que la recibió (con el conteo) y que **responde por el saldo**. El titular y su
+**equipo de apoyo** pueden registrar en ella (recibir, aplicar, contar, trasladar).
 
-- Si dice **«La estación está a tu cargo»** (verde), puedes trabajar.
-- Si dice **«A cargo de Fulano»**, primero te la tienen que **entregar** (ver punto 9).
-- Si dice **«Nadie tiene la estación a cargo»**, pide a tu jefe que te la asigne.
+- Si dice **«A cargo: Tú ✓»** (verde), eres el titular y puedes trabajar.
+- Si dice **«Eres apoyo»**, el titular te sumó a su equipo: puedes registrar todo **menos entregar la estación**.
+- Si dice **«A cargo: Fulano»** y no eres de su equipo, primero te la tienen que **entregar** (ver punto 9) o Fulano te suma al equipo.
+- Si dice **«A cargo: Nadie»**, toca **«Recibir»** o pide a tu jefe que te la asigne.
 
-Así, si falta producto, se sabe en qué jornada pasó.
+Así, si falta producto, se sabe en qué jornada pasó y quién lo registró.
+
+### El equipo de apoyo (cuando hay dos o más estacioneros)
+
+Pasa que en una estación trabajan varias personas a la vez y una sale a revisar el río o los motores: el otro la cubre.
+
+**Para sumar a alguien (lo hace el titular, desde su teléfono, con señal):**
+
+1. Entra a **Fertirriego** y mira la franja **«A CARGO: Tú ✓»**.
+2. Toca **«Equipo»**.
+3. Aparece la lista de las personas **asignadas a tu estación** que pueden registrar. Toca **«Sumar»** junto al nombre.
+4. Toca **«Listo»**. Debajo de tu nombre dice **«Te cubren: …»**.
+
+**Para quitarlo:** abre **«Equipo»** y toca **«Quitar»**. La persona de apoyo también puede tocar **«Salir del equipo»** en su teléfono.
+
+**Reglas del equipo:**
+
+- El apoyo hace **todo lo del estacionero menos entregar la estación**. Quien recibe la estación en un relevo es otra persona (o un apoyo, si se la entregan).
+- **El equipo termina solo** cuando cambia el titular (relevo o asignación del jefe): el nuevo titular arma el suyo.
+- **Cada registro queda a nombre de quien lo hizo**, aunque cubra al titular. El saldo lo responde el titular.
+- Si el titular está **entregando** la estación, el equipo no registra hasta que se reciba.
+- Si en la lista no sale alguien: no está **asignado a la estación** (Usuarios › Estaciones de riego) o su rol no puede registrar.
+
+**Quién más puede armar el equipo:** el titular de esa estación, el administrador y los roles que tengan el permiso
+**«Armar el equipo de la estación»** (Permisos › Fertirriego; por ejemplo jefe de zona y supervisor, a su alcance). Ellos ven el botón
+**«Equipo»** aunque no sean titulares.
 
 ---
 
@@ -134,9 +164,8 @@ Funciona igual en Recibir, Aplicar, Contar, Horas de riego, Entregar estación y
 
 **El producto se descuenta de la bodega cuando lo preparas en el tanque para el turno.** Es un solo paso.
 
-Hay tres caminos, todos llegan al mismo asistente:
+Hay dos caminos, los dos llegan al mismo asistente:
 
-- **Bodega › «⚠ Atrasados»** (o «Hoy toca»): toca **«Aplicar este DDT»** y ya viene el turno y el DDT.
 - **Por turno**: en la hoja del DDT toca **«Aplicar»**.
 - **Bodega › Aplicar**: tú eliges todo.
 
@@ -308,7 +337,7 @@ ahí y se envía cuando haya señal.
 **Me equivoqué en una cantidad.** Anula el registro (con motivo) y vuelve a registrarlo bien. Si ya no puedes
 anularlo, avisa a tu jefe.
 
-**Mi compañero no llegó y me tengo que ir.** Llama a tu jefe: él puede asignar la estación a otra persona.
+**Mi compañero no llegó y me tengo que ir.** Si trabajas con un compañero de tu estación, **súmalo a tu equipo** («Equipo › Sumar») y él cubre. Si no, llama a tu jefe: él puede asignar la estación a otra persona.
 
 **El código no pasa.** Revisa que estés escribiendo el código **de tu compañero** (no el tuyo) y que no hayan pasado más de 24 horas. Si tu teléfono nunca se abrió con señal desde que te asignaron la estación, no tiene la llave de tu
 compañero: ábrelo una vez con señal.

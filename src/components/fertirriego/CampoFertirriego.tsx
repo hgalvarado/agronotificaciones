@@ -13,6 +13,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
 import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
 import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
+import { PestanasCarpeta } from '@/components/campo/kit'
+import type { ModuloCampo } from '@/lib/campo/fichas'
 import { FiltroEstaciones } from '@/components/campo/FiltroEstaciones'
 import { useEstacionElegida } from '@/lib/campo/estacionElegida'
 import { formatearFechaHoraCorta } from '@/lib/estados'
@@ -57,6 +59,7 @@ import { ResolverTraslado, type AccionTraslado } from './ResolverTraslado'
 import { FormRecepcion } from './FormRecepcion'
 import { PanelEstacion } from './PanelEstacion'
 import { BarraCustodia } from './BarraCustodia'
+import { FormEquipo } from './FormEquipo'
 import { enlaceWhatsapp } from '@/lib/whatsapp'
 import { olvidarCodigoEntrega } from './PantallaCodigo'
 import { RegistroServiceWorker } from './RegistroServiceWorker'
@@ -83,6 +86,7 @@ type Ventana =
   | { tipo: 'documento'; documentoTipo: string; documentoId: string }
   | { tipo: 'corregir'; documentoTipo: string; documentoId: string }
   | { tipo: 'custodia' }
+  | { tipo: 'equipo' }
   | { tipo: 'prestamo'; estacionId: string }
   | { tipo: 'capacidad'; estacionId: string }
   | { tipo: 'entregar' }
@@ -130,7 +134,7 @@ const PESTANAS: { clave: Pestana; nombre: string }[] = [
   { clave: 'general', nombre: 'Capacidades' },
 ]
 
-export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: string; manual?: string | null; acceso?: AccesoCampo }) {
+export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuarioId: string; manual?: string | null; acceso?: AccesoCampo; modulos?: ModuloCampo[] }) {
   // sql/169: pestañas con permiso y modo de acceso del módulo
   const visibles = useMemo(() => PESTANAS.filter((p) => pestanaPermitida('fertirriego', p.clave, acceso)), [acceso])
   const clavesVisibles = useMemo(() => visibles.map((p) => p.clave), [visibles])
@@ -322,6 +326,15 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
     window.location.assign(enlaceWhatsapp(c.whatsapp, `Hola ${c.nombre.split(' ')[0]}, te escribo por la estación ${c.estacion ?? estacion.nombre}.`))
   }
 
+  /** «Salir del equipo» (el apoyo termina su cobertura): necesita señal. */
+  async function salirDelEquipo() {
+    if (!estacion) return
+    const { error } = await campo.supabase.rpc('fn_fert_apoyo_quitar', { p_estacion: estacion.id, p_perfil: estado?.yo.id })
+    if (error) return guardado(error.message || 'No se pudo salir del equipo.')
+    guardado('Saliste del equipo de la estación.')
+    void campo.sincronizarAhora()
+  }
+
   /** «Corregir y reenviar» (Envíos): abre el formulario de ese tipo, en su estación, para registrarlo bien. */
   function corregirEnvio(o: Operacion) {
     const est = typeof o.datos.estacion_id === 'string' ? o.datos.estacion_id : ''
@@ -343,12 +356,11 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
     <ProveedorModoAcceso valor={modoRegistro}>
     <div className="campo-legible flex flex-col gap-3">
       <RegistroServiceWorker />
-      <EncabezadoModulo compacto titulo="Fertirriego" icono="gota" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
+      <EncabezadoModulo compacto modulos={modulos} actual="fertirriego" titulo="Fertirriego" icono="gota" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
 
       {/* ---- Regresar + estado de conexión (como WhatsApp) + panel Envíos ---- */}
-      <EncabezadoEnvios campo={campo} onCorregir={corregirEnvio} />
-
-      {manual && <AyudaFertirriego manual={manual} />}
+      <EncabezadoEnvios campo={campo} onCorregir={corregirEnvio} sinVolver={Boolean(modulos && modulos.length > 1)} extra={manual ? <AyudaFertirriego manual={manual} /> : undefined} />
+      {!(modulos && modulos.length > 1) && manual && <AyudaFertirriego manual={manual} />}
       {campo.error && <Alerta>{campo.error}</Alerta>}
       {aviso && (
         <div role="status" data-aviso className="rounded-xl bg-brand-700 px-3 py-2 text-sm font-semibold text-white">
@@ -458,7 +470,8 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 enLinea={enLinea}
                 tieneEntregaPendiente={Boolean(entregaPendiente)}
                 onContactar={() => void contactarCustodio()}
-                onAccion={(a) =>
+                onAccion={(a) => {
+                  if (a === 'salir_equipo') return void salirDelEquipo()
                   setVentana(
                     a === 'entregar'
                       ? { tipo: 'entregar' }
@@ -466,28 +479,20 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                         ? { tipo: 'recibir_relevo', pendiente: entregaPendiente }
                         : a === 'codigo'
                           ? { tipo: 'codigo' }
-                          : { tipo: 'custodia' }
+                          : a === 'equipo'
+                            ? { tipo: 'equipo' }
+                            : { tipo: 'custodia' }
                   )
-                }
+                }}
               />
             )}
-            <div className="grid grid-cols-3 gap-2 md:grid-cols-6" role="tablist" data-pestanas>
-              {visibles.map((p) => (
-                <button
-                  key={p.clave}
-                  type="button"
-                  role="tab"
-                  aria-selected={pestana === p.clave}
-                  data-pestana={p.clave}
-                  onClick={() => setPestana(p.clave)}
-                  className={`min-h-14 min-w-0 rounded-xl px-1 py-2 text-[15px] font-bold min-[360px]:px-2 min-[360px]:text-base leading-tight ring-2 ring-inset transition-colors ${
-                    pestana === p.clave ? 'bg-brand-700 text-white ring-brand-700 shadow-sm' : 'bg-white text-slate-800 ring-slate-300 hover:ring-brand-500'
-                  }`}
-                >
-                  {p.nombre}
-                </button>
-              ))}
-            </div>
+            <PestanasCarpeta
+              etiqueta="Secciones de Fertirriego"
+              datos="fertirriego"
+              opciones={visibles.map((p) => ({ clave: p.clave, nombre: p.nombre }))}
+              activa={pestana}
+              onElegir={(c) => setPestana(c as Pestana)}
+            >
             <AvisoModoPruebas estacion={estacion} />
             <span hidden data-estacion={estacion.nombre} />
 
@@ -539,9 +544,6 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                                 : { tipo: 'custodia' }
                   )
                 }
-                onAplicarTurno={(t) => setVentana({ tipo: 'aplicar', turno: t })}
-                onAplicarDdt={(t, f) => setVentana({ tipo: 'aplicar', turno: t, eleccion: `plan:${f}` })}
-                cola={cola}
                 onVerProducto={(m) => {
                   setProductosBitacora([m])
                   setPestana('bitacora')
@@ -596,6 +598,8 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 onAccion={(traslado, accion) => setVentana({ tipo: 'resolver_traslado', traslado, accion })}
               />
             )}
+
+            </PestanasCarpeta>
 
             {/* ---- Ventanas ---- */}
             {ventana?.tipo === 'recibir' && (
@@ -818,6 +822,17 @@ export function CampoFertirriego({ usuarioId, manual, acceso }: { usuarioId: str
                 />
               ) : null
             })()}
+            {ventana?.tipo === 'equipo' && (
+              <FormEquipo
+                supabase={campo.supabase}
+                estacion={estacion}
+                onCerrar={() => {
+                  setVentana(null)
+                  void campo.sincronizarAhora()
+                }}
+                onHecho={guardado}
+              />
+            )}
             {ventana?.tipo === 'custodia' && (
               <AsignarCustodia
                 supabase={campo.supabase}

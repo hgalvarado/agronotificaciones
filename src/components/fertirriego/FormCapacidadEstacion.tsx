@@ -5,6 +5,7 @@
  * los usuarios»). Vacío o «Estándar» = vuelve al valor estándar. Necesita señal (lo lee AGL). Permiso: «Capacidad de almacenaje».
  */
 
+import { GuiaPaso } from '@/components/ayuda/GuiaPaso'
 import { useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Modal } from '@/components/ui/Modal'
@@ -66,6 +67,7 @@ export function FormCapacidadEstacion({
       abierto
       onCerrar={onCerrar}
       titulo={`Capacidad · ${estacion.nombre}`}
+      acciones={<GuiaPaso id="capacidad" paso="1" />}
       pie={
         <div className="flex gap-2">
           <Boton variante="secundario" className="flex-1" onClick={onCerrar} disabled={guardando}>

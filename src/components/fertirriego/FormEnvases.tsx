@@ -101,6 +101,7 @@ export function FormEnvases({
         actual: pasoN,
         total: 3,
         pregunta: PREGUNTA[pasoN as 1 | 2 | 3],
+        guia: { id: 'envases', paso: String(pasoN) },
         nota: pasoN === 1 ? 'Para cuando el camión solo deja o se lleva envases. Si trae producto, usa Recibir.' : undefined,
         puedeSeguir: seguir[pasoN as 1 | 2 | 3].ok,
         motivo: seguir[pasoN as 1 | 2 | 3].motivo,

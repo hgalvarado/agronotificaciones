@@ -24,6 +24,8 @@ export type PermisosEstacion = {
   capacidad?: boolean
   /** sql/170: «Corregir» cualquier registro de la estación (anula el original y guarda el corregido). */
   corregir?: boolean
+  /** sql/235: arma el equipo de la estación (el titular siempre puede). */
+  equipo?: boolean
 }
 
 export type Persona = { id: string; nombre: string }
@@ -37,6 +39,10 @@ export type Estacion = {
   custodio: string | null
   custodia_estado: 'ACTIVA' | 'EN_ENTREGA' | null
   custodia_desde: string | null
+  /** sql/235: estacioneros de apoyo del titular (cubren cuando se ausenta; hacen todo menos entregar o recibir la estación). */
+  apoyos?: Persona[]
+  /** sql/235: a quién se puede sumar al equipo (asignados que pueden registrar). Solo baja a quien arma el equipo. */
+  apoyables?: Persona[]
   /** sql/191: estación de práctica (columna prueba_de, la misma fuente que la base). Ausente en datos viejos guardados en el teléfono. */
   es_prueba?: boolean
   permisos: PermisosEstacion

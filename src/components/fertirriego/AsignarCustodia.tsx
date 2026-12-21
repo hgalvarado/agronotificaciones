@@ -5,6 +5,7 @@
  * decisión que no puede quedar en un solo teléfono. Queda en la bitácora de relevos con su motivo.
  */
 
+import { GuiaPaso } from '@/components/ayuda/GuiaPaso'
 import { useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Modal } from '@/components/ui/Modal'
@@ -46,6 +47,7 @@ export function AsignarCustodia({
       abierto
       onCerrar={onCerrar}
       titulo={`Asignar ${estacion.nombre}`}
+      acciones={<GuiaPaso id="custodia" paso="1" />}
       pie={
         <div className="flex gap-2">
           <Boton variante="secundario" className="flex-1" onClick={onCerrar} disabled={guardando}>

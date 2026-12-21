@@ -20,46 +20,49 @@ const FECHA_REPARACION = new Intl.DateTimeFormat('es-HN', { timeZone: 'America/T
 const fechaCortaReparacion = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : FECHA_REPARACION.format(d) }
 import { BandaNivel, etiquetaMotor, FilaToque, InsigniaNivel } from './ElementosMotor'
 import { BarraMantenimiento } from './BarraMantenimiento'
+import { proximoMantenimientoHoro } from '@/lib/motores/mantenimiento'
 import { MedidorTanque } from './MedidorTanque'
 
 
-export type AccionMotor = 'registro' | 'recibir' | 'mover' | 'retirar' | 'reemplazo' | 'mantenimiento' | 'historial'
+export type AccionMotor = 'registro' | 'recibir' | 'mover' | 'retirar' | 'reemplazo' | 'mantenimiento' | 'falla' | 'historial'
 
 function TarjetaMotor({ v, puedeRegistrar, onAbrir, onRegistrar, onRecibir }: { v: VistaMotor; puedeRegistrar: boolean; onAbrir: () => void; onRegistrar: () => void; onRecibir: () => void }) {
   const m = v.motor
+  // Tarjeta COMPACTA (en el teléfono real una tarjeta larga ocupaba toda la pantalla): nombre, dos barras, los dos botones del día y UNA línea
+  // visible que lleva a todo lo demás.
   return (
-    <div data-motor={m.codigo} className="rounded-xl bg-white ring-1 ring-inset ring-slate-200">
-      <button type="button" onClick={onAbrir} className="flex min-h-14 w-full items-stretch gap-2.5 py-2 pl-2.5 pr-3 text-left active:bg-slate-50">
+    <div data-motor={m.codigo} className="overflow-hidden rounded-xl bg-white ring-1 ring-inset ring-slate-200">
+      <button type="button" onClick={onAbrir} className="flex w-full items-stretch gap-2 py-2 pl-2.5 pr-2 text-left active:bg-slate-50">
         <BandaNivel nivel={v.ayuda.nivel} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-start justify-between gap-2">
-            <span className="block min-w-0 break-words text-[15px] font-medium leading-tight text-slate-900">
-              {etiquetaMotor(m.codigo, m.nombre)}
-              {m.modelo ? <span className="ml-1 text-xs font-normal text-slate-600">{m.modelo}</span> : null}
-            </span>
+          <span className="flex items-center justify-between gap-2">
+            <span className="block min-w-0 truncate text-base font-semibold leading-tight text-slate-900">{etiquetaMotor(m.codigo, m.nombre)}</span>
             {v.ayuda.nivel !== 'gris' && <InsigniaNivel nivel={v.ayuda.nivel} />}
           </span>
-          <span className="mt-1.5 block">
+          <span className="mt-1 block">
             {m.tanque ? <MedidorTanque saldo={v.saldo} capacidad={m.tanque.capacidad_gal} /> : <span className="text-xs text-slate-600">Sin tanque</span>}
           </span>
           <span className="mt-1 block">
-            <BarraMantenimiento horas={v.horas} estimadas={v.estimadas} intervalo={m.intervalo_horas} aviso={m.aviso_horas} />
+            <BarraMantenimiento horas={v.horas} estimadas={v.estimadas} intervalo={m.intervalo_horas} aviso={m.aviso_horas} proximo={proximoMantenimientoHoro(m.horo_ultimo, m.intervalo_horas, v.horas)} />
           </span>
         </span>
-        <IconChevronRight className="h-4 w-4 shrink-0 self-center text-slate-400" />
       </button>
       {puedeRegistrar && (
-        <div className="flex gap-2 border-t border-slate-100 px-2.5 py-1">
-          <Boton tamano="sm" className="min-h-11 flex-1" onClick={onRegistrar} data-registrar-dia>
+        <div className="grid grid-cols-2 gap-2 px-2.5 pb-2">
+          <Boton tamano="sm" className="min-h-12 px-2" onClick={onRegistrar} data-registrar-dia>
             Registrar día
           </Boton>
           {m.tanque && (
-            <Boton tamano="sm" variante="secundario" className="min-h-11 flex-1" onClick={onRecibir} data-recibir-combustible>
-              Recibir combustible
+            <Boton tamano="sm" variante="secundario" className="min-h-12 px-2" onClick={onRecibir} data-recibir-combustible>
+              Llegó combustible
             </Boton>
           )}
         </div>
       )}
+      <button type="button" onClick={onAbrir} data-que-mas className="flex min-h-12 w-full items-center justify-between gap-2 bg-brand-50 px-3 text-left text-base font-semibold text-slate-900 active:bg-brand-100">
+        ¿Qué más puedo hacer?
+        <IconChevronRight className="h-5 w-5 shrink-0 text-brand-700" />
+      </button>
     </div>
   )
 }
@@ -104,11 +107,6 @@ export function PestanaMotores({
   }
   return (
     <div className="flex flex-col gap-2" data-pestana-motores>
-      {lista.length > 1 && (
-        <button type="button" onClick={() => setOrdenando((o) => !o)} className="min-h-11 self-end rounded-lg px-3 text-sm font-medium text-brand-700 underline" data-ordenar-motores>
-          {ordenando ? 'Listo' : 'Ordenar'}
-        </button>
-      )}
       {vistas.length === 0 && (
         <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500 ring-1 ring-inset ring-slate-200" data-sin-motores>
           {puedeAsignar ? 'Sin motores. Asigna uno.' : 'Sin motores en esta estación.'}
@@ -135,6 +133,11 @@ export function PestanaMotores({
           </div>
         ))}
       </div>
+      {lista.length > 1 && (
+        <button type="button" onClick={() => setOrdenando((o) => !o)} className="min-h-11 self-center rounded-lg px-3 text-sm font-medium text-slate-600 underline" data-ordenar-motores>
+          {ordenando ? 'Listo' : 'Cambiar el orden de los motores'}
+        </button>
+      )}
       {enReparacion.length > 0 && (
         <div className="flex flex-col gap-2" data-en-reparacion>
           {enReparacion.map((r) => (
@@ -173,6 +176,7 @@ export function DetalleMotor({
   puedeRetirar,
   puedeReemplazar = false,
   puedeMantenimiento,
+  puedeReportarFalla = false,
   onAccion,
   onCerrar,
 }: {
@@ -183,6 +187,8 @@ export function DetalleMotor({
   /** sql/160: reemplazo temporal (retirar + recibir o mover). */
   puedeReemplazar?: boolean
   puedeMantenimiento: boolean
+  /** sql/236: quien registra puede reportar una falla o arreglo (no reinicia el contador). */
+  puedeReportarFalla?: boolean
   onAccion: (a: AccionMotor) => void
   onCerrar: () => void
 }) {
@@ -195,10 +201,34 @@ export function DetalleMotor({
           {motor.nombre}
           {motor.modelo ? ` · ${motor.modelo}` : ''}
         </p>
+        <h3 className="mt-1 text-lg font-semibold text-slate-900">Lo que puedes hacer con este motor</h3>
+        <ul className="flex flex-col gap-2" data-acciones-motor>
+          {[
+            { id: 'historial', ver: true, titulo: 'Ver lo registrado de este motor', texto: 'Días, combustible, fallas y mantenimientos.', dato: 'data-historial-motor' },
+            { id: 'falla', ver: puedeReportarFalla, titulo: 'Registrar una falla o reparación', texto: 'Banda, fuga, ruido… queda anotado. No reinicia el mantenimiento.', dato: 'data-reportar-falla' },
+            { id: 'mantenimiento', ver: puedeMantenimiento, titulo: 'Registrar mantenimiento programado', texto: 'Preventivo: cambio de filtros y aceite. El contador vuelve a 0.', dato: 'data-registrar-mantenimiento' },
+            { id: 'reemplazo', ver: instalado && puedeReemplazar, titulo: 'Motor dañado: poner otro en su lugar', texto: 'Este queda en reparación y otro trabaja con el mismo tanque.', dato: 'data-reemplazo-motor' },
+            { id: 'mover', ver: instalado && puedeMover, titulo: 'Pasar el motor a otra estación', texto: 'Se lo lleva otra estación; el tanque se queda aquí.', dato: 'data-mover-motor' },
+            { id: 'retirar', ver: instalado && puedeRetirar, titulo: 'Sacar el motor de la estación', texto: 'Ya no trabaja aquí (taller, retiro…).', dato: 'data-retirar-motor' },
+          ]
+            .filter((x) => x.ver)
+            .map((x, i) => (
+              <li key={x.id}>
+                <button type="button" onClick={() => onAccion(x.id as AccionMotor)} {...{ [x.dato]: '' }} className="flex min-h-14 w-full items-center gap-3 rounded-xl bg-white px-3 py-2 text-left ring-1 ring-inset ring-slate-300 active:bg-slate-50">
+                  <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-700 text-sm font-bold text-white">{i + 1}</span>
+                  <span className="min-w-0">
+                    <span className="block text-base font-semibold leading-tight text-slate-900">{x.titulo}</span>
+                    <span className="block text-sm leading-snug text-slate-700">{x.texto}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+        </ul>
+        <h3 className="mt-2 text-base font-semibold text-slate-900">Cómo está el motor</h3>
         <FilaToque
           nivel={ayuda.mantenimiento.nivel}
           titulo="Mantenimiento"
-          linea2={<BarraMantenimiento horas={vista.horas} estimadas={vista.estimadas} intervalo={motor.intervalo_horas} aviso={motor.aviso_horas} />}
+          linea2={<BarraMantenimiento horas={vista.horas} estimadas={vista.estimadas} intervalo={motor.intervalo_horas} aviso={motor.aviso_horas} proximo={proximoMantenimientoHoro(motor.horo_ultimo, motor.intervalo_horas, vista.horas)} />}
           linea3={`${cantidad(vista.horas)} h desde el último${vista.estimadas > 0 ? ` · ${cantidad(vista.estimadas)} h estimadas` : ''}`}
         />
         {ayuda.registro && (
@@ -213,43 +243,6 @@ export function DetalleMotor({
           <FilaToque nivel={ayuda.tanque.nivel} titulo={motor.tanque ? `Tanque ${motor.tanque.nombre}` : 'Tanque'} linea2={<MedidorTanque saldo={vista.saldo} capacidad={motor.tanque?.capacidad_gal ?? null} grande />} />
         )}
 
-        {instalado && puedeRegistrar && (
-          <div className="mt-1 flex gap-2">
-            <Boton className="min-h-14 flex-1 text-base" onClick={() => onAccion('registro')} data-registro-diario>
-              Registrar día
-            </Boton>
-            {motor.tanque && (
-              <Boton variante="secundario" className="min-h-14 flex-1 text-base" onClick={() => onAccion('recibir')} data-recibir-combustible-detalle>
-                Recibir combustible
-              </Boton>
-            )}
-          </div>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onAccion('historial')} data-historial-motor>
-            Ver historial
-          </Boton>
-          {instalado && puedeMover && (
-            <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onAccion('mover')} data-mover-motor>
-              Mover
-            </Boton>
-          )}
-          {instalado && puedeRetirar && (
-            <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onAccion('retirar')} data-retirar-motor>
-              Retirar
-            </Boton>
-          )}
-          {instalado && puedeReemplazar && (
-            <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onAccion('reemplazo')} data-reemplazo-motor>
-              Dañado · poner otro
-            </Boton>
-          )}
-          {puedeMantenimiento && (
-            <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onAccion('mantenimiento')} data-registrar-mantenimiento>
-              Mantenimiento
-            </Boton>
-          )}
-        </div>
         <Boton variante="fantasma" className="min-h-11" onClick={onCerrar}>
           Regresar
         </Boton>

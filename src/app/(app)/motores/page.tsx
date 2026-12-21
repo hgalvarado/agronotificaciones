@@ -4,6 +4,7 @@ import { CampoMotores } from '@/components/motores/CampoMotores'
 import { MotoresSoloGeneral } from '@/components/motores/MotoresSoloGeneral'
 import { LimiteError } from '@/components/errores/LimiteError'
 import { getAccesoCampo } from '@/lib/campo/accesoCampo'
+import { modulosCampo } from '@/lib/campo/fichas'
 
 /**
  * Motores y combustible (Campo, bloque 3). El servidor solo comprueba el permiso y entrega quién es: los datos los baja
@@ -19,7 +20,7 @@ export default async function MotoresPage() {
   return (
     <div className="anim-aparecer mx-auto flex w-full max-w-2xl flex-col gap-3 p-4 lg:max-w-4xl lg:p-6 2xl:max-w-6xl">
       <LimiteError modulo="motores">
-        {soloGeneral ? <MotoresSoloGeneral generadoPor={perfil.nombre} /> : <CampoMotores usuarioId={perfil.id} acceso={acceso} />}
+        {soloGeneral ? <MotoresSoloGeneral generadoPor={perfil.nombre} /> : <CampoMotores usuarioId={perfil.id} acceso={acceso} modulos={modulosCampo((p, a) => puede(permisos, p, a))} />}
       </LimiteError>
     </div>
   )

@@ -6,6 +6,9 @@
  * La ve quien tiene «Vista general» o «Auditar» (y el administrador); no puede registrar ni modificar nada.
  */
 
+import { Segmentos } from '@/components/campo/kit'
+import { VentanaFiltros } from '@/components/ui/VentanaFiltros'
+import { BotonFiltros } from '@/components/ui/BotonFiltros'
 import { useMemo, useState } from 'react'
 import { IconChevronRight } from '@/components/ui/Icons'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
@@ -28,6 +31,7 @@ import { DetalleRegistroMotor, fechaCorta } from './DetalleRegistroMotor'
 import { BandaNivel, ChipsSenales, EstadoConsulta, etiquetaMotor, FilaToque, InsigniaNivel } from './ElementosMotor'
 import { BarraMantenimiento } from './BarraMantenimiento'
 import { MedidorTanque } from './MedidorTanque'
+import { barraMantenimiento, medidorTanque, type ZonaIndicador } from '@/lib/motores/indicadores'
 import { ResumenTemporada } from './ResumenTemporada'
 import { BarraVistaHistorial, HojaMotor, type VistaHistorial } from './HojaMotor'
 
@@ -56,7 +60,7 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
   const [filtros, setFiltros] = useState(false)
   const [ficha, setFicha] = useState<string | null>(null)
   // Orden: normal (por estación) o los de menos días de combustible / mantenimiento más cerca primero (lista plana)
-  const [orden, fijarOrden] = useMemoria<OrdenGeneral>('motores-general-orden', 'normal')
+  const [orden, fijarOrden] = useMemoria<OrdenGeneral>('motores-general-orden-v2', 'combustible')
   // Los motores van agrupados por estación (contraídos al abrir; cada persona recuerda cuáles dejó abiertas en su equipo)
   const [abiertos, fijarAbiertos] = useMemoria<string[]>('motores-general-abiertos', [])
 
@@ -89,15 +93,13 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
   return (
     <div className="flex flex-col gap-2" data-vista-general>
       <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={() => setFiltros((v) => !v)} aria-expanded={filtros} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-300" data-filtros-general>
-          Filtros{activos > 0 ? ` · ${activos} activo${activos === 1 ? '' : 's'}` : ''}
-        </button>
+        <BotonFiltros abierto={filtros} activos={activos} onAlternar={() => setFiltros((v) => !v)} data-filtros-general="" />
         <span className="text-xs text-slate-500">{visibles.length} de {lista.length} motores</span>
         <Boton tamano="sm" variante="fantasma" className="min-h-11" onClick={recargar} data-actualizar-general>
           Actualizar
         </Boton>
       </div>
-      {filtros && (
+      <VentanaFiltros abierto={filtros} onCerrar={() => setFiltros(false)} resultados={`${visibles.length} de ${lista.length}`}>
         <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200">
           <input
             value={texto}
@@ -116,31 +118,17 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
             </button>
           )}
         </div>
-      )}
-      <div role="group" aria-label="Ordenar" className="flex flex-wrap gap-2" data-orden-general>
-        {([
-          ['normal', 'Por estación'],
-          ['combustible', '⛽ Menos días de diésel'],
-          ['mantenimiento', '🔧 Mantenimiento más cerca'],
-        ] as const).map(([valor, etiqueta]) => (
-          <button
-            key={valor}
-            type="button"
-            aria-pressed={orden === valor}
-            onClick={() => fijarOrden(valor)}
-            data-orden={valor}
-            className={`min-h-11 rounded-xl px-3 text-sm font-bold ring-2 ring-inset ${orden === valor ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-800 ring-slate-300'}`}
-          >
-            {orden === valor ? '✓ ' : ''}
-            {etiqueta}
-          </button>
-        ))}
-      </div>
+      </VentanaFiltros>
+      <ResumenGeneral motores={visibles} pron={pronosticos} />
+      <p className="text-xs font-semibold text-slate-700">Ordenar la lista por:</p>
+      <Segmentos etiqueta="Ordenar la lista" valor={orden} onCambiar={fijarOrden} data="orden-general" opciones={[['combustible', '⛽ Diésel'], ['mantenimiento', '🔧 Mantenim.'], ['normal', 'Por estación']]} />
       <EstadoConsulta cargando={cargando} error={error} vacio={visibles.length === 0} textoVacio={lista.length === 0 ? 'No hay motores.' : 'No hay motores con esos filtros.'} />
-      {orden !== 'normal' && ordenados.map((m) => <FilaMotorGeneral key={m.equipo_id} m={m} p={pronosticos.get(m.equipo_id)!} resaltar={orden} onToque={() => setFicha(m.equipo_id)} />)}
+      {orden !== 'normal' && ordenados.map((m) => <FilaCompacta key={m.equipo_id} m={m} p={pronosticos.get(m.equipo_id)!} orden={orden} onToque={() => setFicha(m.equipo_id)} />)}
       {orden === 'normal' && grupos.map((g) => {
         const abierto = todosAbiertos || abiertos.includes(g.clave)
         const nivel = peorNivel(g.motores.map((m) => m.ayuda?.nivel ?? 'gris').filter((n): n is 'rojo' | 'amarillo' | 'verde' => n === 'rojo' || n === 'amarillo' || n === 'verde'))
+        const tanques = new Map(g.motores.filter((m) => m.tanque_id && m.capacidad_gal).map((m) => [m.tanque_id as string, Math.max((m.capacidad_gal ?? 0) - (m.saldo_gal ?? 0), 0)]))
+        const falta = [...tanques.values()].reduce((a, b) => a + b, 0)
         return (
           <section key={g.clave} data-grupo-estacion={g.titulo} className="flex flex-col gap-2">
             <button
@@ -151,14 +139,15 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
               data-alternar-grupo
             >
               <IconChevronRight className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${abierto ? 'rotate-90' : ''}`} />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">
+              <span className="min-w-0 flex-1 break-words text-sm font-semibold leading-tight text-slate-900">
                 {g.titulo}
                 {g.zona ? <span className="ml-1 font-normal text-slate-600">· {g.zona}</span> : null}
+                {falta > 0 ? <span className="mt-0.5 block text-xs font-normal text-slate-700">Para llenar: {cantidad(falta)} gal</span> : null}
               </span>
               {nivel === 'rojo' || nivel === 'amarillo' ? <InsigniaNivel nivel={nivel} /> : null}
               <span className="shrink-0 text-xs tabular-nums text-slate-600">{g.motores.length} motor{g.motores.length === 1 ? '' : 'es'}</span>
             </button>
-            {abierto && g.motores.map((m) => <FilaMotorGeneral key={m.equipo_id} m={m} p={pronosticos.get(m.equipo_id)!} onToque={() => setFicha(m.equipo_id)} />)}
+            {abierto && g.motores.map((m) => <FilaCompacta key={m.equipo_id} m={m} p={pronosticos.get(m.equipo_id)!} orden={orden} onToque={() => setFicha(m.equipo_id)} />)}
           </section>
         )
       })}
@@ -166,6 +155,81 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
     </div>
   )
 }
+
+const paraLlenar = (m: ResumenMotorAuditor) => (m.tanque_id && m.capacidad_gal ? Math.max(m.capacidad_gal - (m.saldo_gal ?? 0), 0) : null)
+
+/** Arriba de la lista: cuántos motores, cuántos urgen y cuánto diésel hace falta en total (cada tanque se cuenta una vez). */
+function ResumenGeneral({ motores, pron }: { motores: ResumenMotorAuditor[]; pron: Map<string, Pronostico> }) {
+  const tanques = new Map<string, number>()
+  let urgentes = 0
+  for (const m of motores) {
+    const falta = paraLlenar(m)
+    if (m.tanque_id && falta !== null) tanques.set(m.tanque_id, falta)
+    const d = pron.get(m.equipo_id)?.diasCombustible
+    if (d !== null && d !== undefined && d < 3) urgentes++
+  }
+  const total = [...tanques.values()].reduce((a, b) => a + b, 0)
+  return (
+    <p className="rounded-xl bg-brand-50 px-3 py-2 text-sm text-slate-800 ring-1 ring-inset ring-brand-600/20" data-resumen-general>
+      <strong className="font-bold text-slate-900">{motores.length}</strong> motores · <strong className={`font-bold ${urgentes ? 'text-amber-800' : 'text-slate-900'}`}>{urgentes}</strong> con diésel para menos de 3 días · faltan <strong className="font-bold text-slate-900">{cantidad(total)} gal</strong> para llenar los tanques
+    </p>
+  )
+}
+
+/** UNA fila corta por motor (con 36 motores la pantalla se lee de un vistazo): quién es, dónde está y cuánto diésel le queda. Al tocarla se abre la ficha completa. */
+function FilaCompacta({ m, p, orden, onToque }: { m: ResumenMotorAuditor; p: Pronostico; orden: OrdenGeneral; onToque: () => void }) {
+  // UN solo tema por pantalla: según el orden elegido la fila habla de diésel O de mantenimiento (dato y barra coinciden; nada de dos barras mezcladas)
+  const verMant = orden === 'mantenimiento'
+  const nivel = m.ayuda?.nivel ?? 'gris'
+  const dias = p.diasCombustible
+  const poco = dias !== null && dias < 3
+  const falta = paraLlenar(m)
+  const textoDias = !m.tanque_id ? 'Sin tanque' : dias === null ? '' : dias <= 0 ? 'Sin diésel' : `Alcanza ${textoDiasCorto(dias)}`
+  const poMant = p.diasMantenimiento !== null && p.diasMantenimiento < 7
+  const b = barraMantenimiento({ horas: m.horas_desde_mant ?? 0, estimadas: m.horas_est_desde_mant ?? 0, intervalo: m.intervalo_horas ?? null, aviso: m.aviso_horas ?? null })
+  const textoMant = !m.intervalo_horas ? 'Sin intervalo' : p.diasMantenimiento === null ? b.texto : p.diasMantenimiento <= 0 ? 'Le toca ya' : `Le toca en ${textoDiasCorto(p.diasMantenimiento)}`
+  const tq = medidorTanque(m.saldo_gal ?? 0, m.capacidad_gal ?? null)
+  return (
+    <button type="button" onClick={onToque} data-motor-auditor={m.codigo} className="flex min-h-14 w-full items-center gap-2.5 rounded-xl bg-white py-2 pl-2.5 pr-3 text-left ring-1 ring-inset ring-slate-200 active:bg-slate-50">
+      <BandaNivel nivel={verMant ? (b.zona === 'gris' ? 'gris' : (b.zona as 'rojo' | 'amarillo' | 'verde')) : (m.tanque_id ? (tq.zona as 'rojo' | 'amarillo' | 'verde' | 'gris') : 'gris')} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="min-w-0 break-words text-[15px] font-semibold leading-tight text-slate-900">{etiquetaMotor(m.codigo, m.nombre)}</span>
+          {verMant ? (
+            <span className={`shrink-0 text-sm font-bold ${poMant ? 'text-amber-800' : 'text-slate-900'}`}>{poMant ? '⚠ ' : ''}{textoMant}</span>
+          ) : (
+            <span className={`shrink-0 text-sm font-bold ${poco ? 'text-amber-800' : 'text-slate-900'}`}>{poco ? '⚠ ' : ''}{textoDias}</span>
+          )}
+        </span>
+        <span className="flex items-baseline justify-between gap-2 text-[13px] leading-snug text-slate-700">
+          <span className="min-w-0 break-words">{m.estado === 'EN_ESTACION' ? (m.estacion ?? 'Sin estación') : (NOMBRE_ESTADO[m.estado] ?? m.estado)}{m.zona ? ` · ${m.zona}` : ''}</span>
+          {!verMant && falta !== null && falta > 0 ? <span className="shrink-0 font-semibold text-slate-900">Llenar {cantidad(falta)} gal</span> : null}
+        </span>
+        <span className={`mt-1.5 grid gap-3 ${orden === 'normal' ? 'grid-cols-2' : 'grid-cols-1'}`} data-barras-compactas>
+          {(orden !== 'mantenimiento') && (
+            <BarraFina icono="⛽" nombre="Combustible" pct={m.tanque_id ? tq.pct : null} zona={m.tanque_id ? tq.zona : 'gris'} texto={m.tanque_id ? (orden === 'normal' ? `${cantidad(m.saldo_gal ?? 0)} gal` : `${cantidad(m.saldo_gal ?? 0)} de ${cantidad(m.capacidad_gal ?? 0)} gal`) : 'sin tanque'} />
+          )}
+          {(orden !== 'combustible') && (m.intervalo_horas ? <BarraFina icono="🔧" nombre="Mantenimiento" pct={b.pct} zona={b.zona} texto={b.texto} /> : <span />)}
+        </span>
+      </span>
+      <IconChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+    </button>
+  )
+}
+
+const RELLENO_FINA: Record<ZonaIndicador, string> = { rojo: 'bg-red-600', amarillo: 'bg-amber-500', verde: 'bg-emerald-600', gris: 'bg-slate-300' }
+
+/** Barra fina con icono (se lee de un vistazo: el color y el largo dicen si está bien, sin leer). */
+function BarraFina({ icono, nombre, pct, zona, texto }: { icono: string; nombre: string; pct: number | null; zona: ZonaIndicador; texto: string }) {
+  return (
+    <span className="block min-w-0" role="meter" aria-label={`${nombre}: ${texto}`} aria-valuenow={pct ?? 0} aria-valuemin={0} aria-valuemax={100}>
+      <span className="flex items-center justify-between gap-1 text-[12px] font-semibold text-slate-700"><span aria-hidden="true">{icono}</span><span className="truncate">{texto}</span></span>
+      <span className="mt-0.5 block h-2.5 w-full overflow-hidden rounded-full bg-slate-200"><span className={`block h-full rounded-full ${RELLENO_FINA[zona]}`} style={{ width: `${Math.max(pct ?? 0, pct ? 4 : 0)}%` }} /></span>
+    </span>
+  )
+}
+
+const textoDiasCorto = (d: number) => (d < 1 ? 'menos de 1 día' : d < 2 ? '1 día' : `${Math.floor(d)} días`)
 
 /** Una fila por motor: dónde está, medidor del tanque y barra de mantenimiento a la vista (sin abrir nada). */
 function FilaMotorGeneral({ m, p, resaltar, onToque }: { m: ResumenMotorAuditor; p: Pronostico; resaltar?: OrdenGeneral; onToque: () => void }) {
@@ -188,6 +252,11 @@ function FilaMotorGeneral({ m, p, resaltar, onToque }: { m: ResumenMotorAuditor;
           <span className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2" data-pronostico>
             <span className="block min-w-0">
               <MedidorTanque saldo={m.tanque_id ? (m.saldo_gal ?? 0) : null} capacidad={m.capacidad_gal ?? null} />
+              {m.tanque_id && m.capacidad_gal ? (
+                <span className="mt-1 block text-sm text-slate-700" data-falta-llenar>
+                  Para llenar: <strong className="font-bold text-slate-900">{cantidad(Math.max(m.capacidad_gal - (m.saldo_gal ?? 0), 0))} gal</strong>
+                </span>
+              ) : null}
               {m.tanque_id && (
                 <LineaPronostico
                   texto={p.diasCombustible === null ? textoDias(null) : p.diasCombustible <= 0 ? 'Sin diésel' : `Alcanza para ${textoDias(p.diasCombustible)}`}
@@ -349,11 +418,9 @@ function FichaMotorAuditor({ equipoId, generadoPor, temporadas, temporadasListas
 
             <div className="mt-2 flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">Días registrados ({registros.length})</h3>
-              <button type="button" onClick={() => setFiltros((v) => !v)} aria-expanded={filtros} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">
-                Filtros{activos > 0 ? ` · ${activos}` : ''}
-              </button>
+              <BotonFiltros abierto={filtros} activos={activos} onAlternar={() => setFiltros((v) => !v)} />
             </div>
-            {filtros && (
+            <VentanaFiltros abierto={filtros} onCerrar={() => setFiltros(false)} resultados={String(registros.length)}>
               <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200">
                 <div className="grid grid-cols-2 gap-2">
                   <label className="text-xs text-slate-600">
@@ -373,7 +440,7 @@ function FichaMotorAuditor({ equipoId, generadoPor, temporadas, temporadasListas
                   </button>
                 )}
               </div>
-            )}
+            </VentanaFiltros>
             <BarraVistaHistorial vista={vista} onVista={setVista} onExportar={exportar} puedeExportar={registros.length > 0} />
             {registros.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-500 ring-1 ring-inset ring-slate-200">Nada con esos filtros.</p>}
             {vista === 'tabla' && registros.length > 0 && <HojaMotor titulo={etiquetaMotor(m.codigo, m.nombre)} filas={filasTabla} />}

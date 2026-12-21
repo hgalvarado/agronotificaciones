@@ -110,6 +110,7 @@ export function FormDevolucionBodega({
         actual: pasoN,
         total: 3,
         pregunta: PREGUNTA[pasoN as 1 | 2 | 3],
+        guia: { id: 'devolver', paso: String(pasoN) },
         puedeSeguir: seguir[pasoN as 1 | 2 | 3].ok,
         motivo: seguir[pasoN as 1 | 2 | 3].motivo,
         onAtras: () => setPasoN((n) => Math.max(1, n - 1)),

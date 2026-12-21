@@ -7,6 +7,7 @@ import {
   IconGauge,
   IconGota,
   IconInbox,
+  IconInyeccion,
   IconLock,
   IconMapPin,
   IconPlan,
@@ -34,6 +35,7 @@ export const ICONOS_MENU: Record<string, { etiqueta: string; dibujo: (className?
   calendario: { etiqueta: 'Calendario', dibujo: (c) => <IconCalendar className={c} /> },
   reloj: { etiqueta: 'Reloj', dibujo: (c) => <IconClock className={c} /> },
   bandeja: { etiqueta: 'Bandeja', dibujo: (c) => <IconInbox className={c} /> },
+  inyeccion: { etiqueta: 'Inyección', dibujo: (c) => <IconInyeccion className={c} /> },
   campana: { etiqueta: 'Campana', dibujo: (c) => <IconCampana className={c} /> },
   candado: { etiqueta: 'Candado', dibujo: (c) => <IconLock className={c} /> },
 }

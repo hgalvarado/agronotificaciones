@@ -49,6 +49,7 @@ export function FormCambiarTanque({
   return (
     <MarcoRegistro
       titulo={`Cambiar de motor · ${tanque.nombre}`}
+      guia={{ id: 'motor_tanque', paso: '1' }}
       textoGuardar="Guardar"
       textoCancelar="Regresar"
       estacion={estacion}

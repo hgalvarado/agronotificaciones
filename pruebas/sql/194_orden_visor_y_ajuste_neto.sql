@@ -23,9 +23,8 @@ select pg_temp.fx_ok((select r->>'estado' from c1) like 'ACEPTADO%', '1c: correc
 select pg_temp.fx_ok(pg_temp.fx_saldo() = 100 and pg_temp.fx_dif() = 0, '1d: corregir solo el RPM deja 100', pg_temp.fx_saldo()::text);
 select pg_temp.fx_ok(public._mot_ajuste_neto((select (r->>'id')::uuid from c1), (select tanque from fx)) = 0, '1e: ajuste neto 0');
 select pg_temp.fx_ok((select r->'observaciones' from c1) = '["CORREGIDO"]'::jsonb, '1f: sin VISOR_*_QUE_SALDO ni CUADRE_AJUSTADO', (select r::text from c1));
-select pg_temp.fx_ok((select version = (select version from a1) and reaperturas = (select reaperturas from a1) and estado = 'abierta' from alertas where clave = (select clave from k))
-                     and exists (select 1 from alertas_lecturas l join alertas a on a.id = l.alerta_id where a.clave = (select clave from k)),
-                     '1g: la alerta NO se reabre ni cambia de versión (la lectura del supervisor sigue)');
+select pg_temp.fx_ok((select version = (select version from a1) and reaperturas = (select reaperturas from a1) and estado = 'resuelta' from alertas where clave = (select clave from k)),
+                     '1g: (234) el supervisor la leyó y la corrección no cambia el cuadre: se resuelve, sin reabrirla ni cambiar de versión');
 select pg_temp.fx_ok((select m.momento from mot_visor_orden m where m.documento_id = (select (r->>'id')::uuid from c1))
                      = (select m.momento from mot_visor_orden m where m.documento_id = (select (r->>'id')::uuid from r1)),
                      '1h: la corrección hereda el orden del original');

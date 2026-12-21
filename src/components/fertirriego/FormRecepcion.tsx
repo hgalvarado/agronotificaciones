@@ -205,6 +205,7 @@ export function FormRecepcion({
         actual: pasoN,
         total: pasos.length,
         pregunta: PREGUNTA[paso],
+        guia: { id: 'recibir', paso },
         nota: paso === 'que' ? 'Productos del plan de la estación. Si llegó otro, agrégalo abajo.' : undefined,
         puedeSeguir: seguir[paso].ok,
         motivo: seguir[paso].motivo,

@@ -50,3 +50,4 @@ respaldos/
 # Credenciales del usuario de prueba de QA (solo base de desarrollo)
 pruebas/qa/*.local.json
 pruebas/qa/capturas/
+pruebas/qa/*.local.*

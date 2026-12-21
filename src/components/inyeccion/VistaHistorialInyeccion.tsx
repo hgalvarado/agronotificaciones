@@ -357,7 +357,7 @@ export function VistaHistorialInyeccion({
         porDia.map(([dia, items]) => (
           <section key={dia} data-dia-historial={dia} data-destino={dia}>
             <EncabezadoDia derecha={`${items.length} aplicación(es)`}>{fechaDia(dia)}</EncabezadoDia>
-            <div className="divide-y divide-slate-100 overflow-hidden rounded-xl bg-white ring-1 ring-inset ring-slate-200">
+            <div className="divide-y divide-slate-100 overflow-clip rounded-xl bg-white ring-1 ring-inset ring-slate-200">
               {items.map(({ a, lineas }) => {
                 const abierta = abiertas.has(a.id)
                 const quien = nombreQuien(a.registrado_por)

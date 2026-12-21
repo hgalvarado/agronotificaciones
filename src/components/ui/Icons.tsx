@@ -270,3 +270,16 @@ export const IconStar = ({ className, relleno = false }: IconProps & { relleno?:
     />
   </Svg>
 )
+
+export const IconFiltro = ({ className }: IconProps) => (
+  <Svg className={className}>
+    <path d="M3 5h18l-7 8v6l-4 2v-8L3 5z" />
+  </Svg>
+)
+
+/** Válvula de riego (Inyección: el producto entra a la línea por la válvula). */
+export const IconInyeccion = ({ className }: IconProps) => (
+  <Svg className={className}>
+    <path d="M2 18h4M18 18h4M6 14l6 4-6 4zM18 14l-6 4 6 4zM12 18V9M8.5 9h7M12 2c1.4 1.8 2 2.9 2 3.9a2 2 0 0 1-4 0c0-1 .6-2.1 2-3.9z" />
+  </Svg>
+)

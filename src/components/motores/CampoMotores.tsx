@@ -13,6 +13,8 @@ import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
+import { PestanasCarpeta } from '@/components/campo/kit'
+import type { ModuloCampo } from '@/lib/campo/fichas'
 import { FiltroEstaciones } from '@/components/campo/FiltroEstaciones'
 import { useEstacionElegida } from '@/lib/campo/estacionElegida'
 import { RegistroServiceWorker } from '@/components/fertirriego/RegistroServiceWorker'
@@ -58,7 +60,7 @@ const RUTAS_SW = ['/motores']
 type Pestana = 'hoy' | 'motores' | 'historial' | 'tanques' | 'general'
 
 type Ventana = {
-  tipo: 'registro' | 'corregir' | 'corregir_recepcion' | 'recibir' | 'devolver' | 'mover' | 'retirar' | 'reemplazo' | 'reactivar' | 'mantenimiento' | 'detalle_motor' | 'detalle_tanque' | 'elegir_motor' | 'recibir_motor' | 'administrar_tanques' | 'cambiar_tanque'
+  tipo: 'registro' | 'corregir' | 'corregir_recepcion' | 'recibir' | 'devolver' | 'mover' | 'retirar' | 'reemplazo' | 'reactivar' | 'mantenimiento' | 'falla' | 'detalle_motor' | 'detalle_tanque' | 'elegir_motor' | 'recibir_motor' | 'administrar_tanques' | 'cambiar_tanque'
   equipoId: string
   tanqueId?: string
   /** Día del registro que pidió recibir combustible (la recepción viene con esa fecha). */
@@ -68,7 +70,7 @@ type Ventana = {
   recepcionId?: string
 }
 
-export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?: AccesoCampo }) {
+export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string; acceso?: AccesoCampo; modulos?: ModuloCampo[] }) {
   const campo = useCampo(usuarioId, 'motores')
   const mot = useMotores(usuarioId)
   // sql/140: permiso temporal de «Registro histórico» y «Eliminar por completo» (de Motores)
@@ -218,7 +220,7 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
       : o.tipo === 'diesel_recibir' ? 'recibir'
       : o.tipo === 'diesel_devolver' ? 'devolver'
       : o.tipo === 'motor_asignar' || o.tipo === 'motor_retiro' ? 'mover'
-      : o.tipo === 'motor_mantenimiento' ? 'mantenimiento'
+      : o.tipo === 'motor_mantenimiento' ? (o.datos.tipo === 'CORRECTIVO' ? 'falla' : 'mantenimiento')
       : null
     if (tipo === 'recibir' || tipo === 'devolver') setVentana({ tipo, equipoId: '', tanqueId })
     else if (tipo && equipoId) setVentana({ tipo, equipoId })
@@ -253,10 +255,10 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
   return (
     <ProveedorModoAcceso valor={modoRegistro}>
     <div className="campo-legible flex flex-col gap-3 pb-24">
-      <EncabezadoModulo titulo="Motores y combustible" icono="tractor" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
+      <EncabezadoModulo modulos={modulos} actual="motores" titulo="Motores y combustible" icono="tractor" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
       <RegistroServiceWorker rutas={RUTAS_SW} />
 
-      <EncabezadoEnvios campo={campo} onActualizar={mot.actualizar} actualizando={mot.cargando} onCorregir={corregirEnvio} />
+      <EncabezadoEnvios campo={campo} onActualizar={mot.actualizar} actualizando={mot.cargando} onCorregir={corregirEnvio} sinVolver={Boolean(modulos && modulos.length > 1)} />
 
       {campo.error && <Alerta>{campo.error}</Alerta>}
       {mot.error && <Alerta tono="ambar">{mot.error}</Alerta>}
@@ -287,25 +289,16 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
           <AvisoModoPruebas estacion={estacion} />
           <span hidden data-estacion={estacion.nombre} />
 
-          <div role="tablist" aria-label="Motores" className={`grid gap-1 rounded-xl bg-slate-100 p-1 ${COLUMNAS[pestanas.length] ?? 'grid-cols-5'}`} data-pestanas-motores>
-            {pestanas.map(([id, texto]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={pestana === id}
-                onClick={() => {
-                  if (id !== 'historial') setMotorHistorial(undefined)
-                  setPestana(id)
-                }}
-                data-pestana-mot={id}
-                className={`min-h-11 rounded-lg px-1 font-bold transition-colors ${pestanas.length > 4 ? 'text-xs' : 'text-sm'} ${pestana === id ? 'bg-white text-brand-700 shadow-[var(--shadow-card)]' : urgentes > 0 && id === 'hoy' ? 'text-red-700' : 'text-slate-600'}`}
-              >
-                {texto}
-              </button>
-            ))}
-          </div>
-
+          <PestanasCarpeta
+            etiqueta="Secciones de Motores"
+            datos="motores"
+            opciones={pestanas.map(([id, texto]) => ({ clave: id, nombre: texto, marca: urgentes > 0 && id === 'hoy' ? <span aria-label="urgente" className="ml-1.5 text-red-500">●</span> : undefined }))}
+            activa={pestana}
+            onElegir={(id) => {
+              if (id !== 'historial') setMotorHistorial(undefined)
+              setPestana(id as typeof pestana)
+            }}
+          >
           {!puedeRegistrar && <Alerta tono="ambar">Solo puedes ver. No puedes registrar.</Alerta>}
 
           {pestana === 'hoy' && (
@@ -377,10 +370,13 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
               puedeRetirar={puedeRetirar}
               puedeReemplazar={puedeReemplazar}
               puedeMantenimiento={puedeMantenimiento}
+              puedeReportarFalla={puedeRegistrar}
               onAccion={(a) => alAccionMotor(a, vistaVentana.motor.equipo_id)}
               onCerrar={() => setVentana(null)}
             />
           )}
+          </PestanasCarpeta>
+
           {ventana?.tipo === 'detalle_tanque' && ventana.tanqueId && (() => {
             const t = tanques.find((x) => x.id === ventana.tanqueId)
             if (!t) return null
@@ -595,8 +591,8 @@ export function CampoMotores({ usuarioId, acceso }: { usuarioId: string; acceso?
             />
             )
           })()}
-          {motorVentana && ventana?.tipo === 'mantenimiento' && (
-            <FormMantenimiento motor={motorVentana} estacion={estacion} yo={estado.yo} registrar={campo.registrar} onCerrar={() => setVentana(null)} onGuardado={guardado} />
+          {motorVentana && (ventana?.tipo === 'mantenimiento' || ventana?.tipo === 'falla') && (
+            <FormMantenimiento modo={ventana.tipo === 'falla' ? 'falla' : 'programado'} motor={motorVentana} estacion={estacion} yo={estado.yo} registrar={campo.registrar} onCerrar={() => setVentana(null)} onGuardado={guardado} />
           )}
         </>
       )}

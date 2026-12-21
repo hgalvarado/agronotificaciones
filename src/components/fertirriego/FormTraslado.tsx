@@ -76,6 +76,7 @@ export function FormTraslado({
         actual: pasoN,
         total: 4,
         pregunta: PREGUNTA[pasoN as 1 | 2 | 3 | 4],
+        guia: { id: 'traslado', paso: String(pasoN) },
         puedeSeguir: seguir[pasoN as 1 | 2 | 3 | 4].ok,
         motivo: seguir[pasoN as 1 | 2 | 3 | 4].motivo,
         onAtras: () => setPasoN((n) => Math.max(1, n - 1)),

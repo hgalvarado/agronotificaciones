@@ -44,6 +44,7 @@ export function AlertaFlotante({ yoId, puedeVer, puedeAlinear }: { yoId?: string
   const supabase = useMemo(() => createClient(), [])
   const [alertas, setAlertas] = useState<AlertaUrgente[]>([])
   const [minimizada, setMinimizada] = useState(false)
+  const [indice, setIndice] = useState(0) // cuál de las alertas urgentes se está viendo
   const [atendiendo, setAtendiendo] = useState(false)
   const [nota, setNota] = useState('')
   const { ocupado, ejecutar } = useAccionUnica()
@@ -56,7 +57,7 @@ export function AlertaFlotante({ yoId, puedeVer, puedeAlinear }: { yoId?: string
 
   const cargar = useCallback(async () => {
     ultima.current = Date.now()
-    const { data, error: e } = await supabase.rpc('fn_alertas_listar', { p: { tipo: [TIPO], estado: ['nueva', 'leida'], limite: 10 } })
+    const { data, error: e } = await supabase.rpc('fn_alertas_listar', { p: { tipo: [TIPO], estado: ['nueva'], limite: 10 } })
     if (e) {
       // sin permiso: se apaga para esta sesión (no se insiste); otros errores (señal): se ignoran, volverá a intentar con el próximo aviso
       if (e.code === '42501') setActivo(false)
@@ -80,7 +81,7 @@ export function AlertaFlotante({ yoId, puedeVer, puedeAlinear }: { yoId?: string
   }, [activo, cargar])
   useAvisosCambios({ tablas: ['alertas'], alCambiar: cargar, habilitado: activo, ultima: () => ultima.current })
 
-  const actual = alertas[0] ?? null
+  const actual = alertas[Math.min(indice, Math.max(alertas.length - 1, 0))] ?? null
   // F5: con el botón rojo a la vista la página reserva espacio abajo (no tapa «Recibir combustible» ni los botones de la estación)
   const chip = activo && Boolean(actual) && minimizada && !alinear
   useEffect(() => {
@@ -129,12 +130,32 @@ export function AlertaFlotante({ yoId, puedeVer, puedeAlinear }: { yoId?: string
       )}
       <Modal abierto={!minimizada && !alinear} titulo="Revisar urgente" onCerrar={() => setMinimizada(true)}>
         <div className="flex flex-col gap-3" data-alerta-flotante={actual.id}>
+          {alertas.length > 1 && (
+            <div className="flex flex-col gap-1.5" data-alertas-lista>
+              <p className="text-sm font-bold text-slate-900">{alertas.length} alertas urgentes. Toca una para verla:</p>
+              {alertas.map((a, i) => {
+                const es = a.id === actual.id
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => { setIndice(i); setAtendiendo(false); setError(null) }}
+                    aria-pressed={es}
+                    data-alerta-item={a.id}
+                    className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left text-sm ring-1 ring-inset ${es ? 'bg-red-600 font-bold text-white ring-red-700' : 'bg-white font-semibold text-slate-900 ring-slate-300 active:bg-slate-50'}`}
+                  >
+                    <span className="min-w-0">{tituloAlerta(a.titulo)}</span>
+                    <span className={`shrink-0 text-xs font-normal ${es ? 'text-red-50' : 'text-slate-600'}`}>{haceCuanto(a.actualizada_at ?? a.creada_at)}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
           <div className="rounded-xl bg-red-50 p-3 ring-1 ring-inset ring-red-600/20" role="alert">
             <p className="text-base font-semibold text-red-900">{tituloAlerta(actual.titulo)}</p>
             <p className="mt-1 text-sm text-red-900" data-alerta-explicacion>{textoAlerta(actual)}</p>
             <p className="mt-1 text-xs text-red-800">
               {haceCuanto(actual.actualizada_at ?? actual.creada_at)}
-              {alertas.length > 1 ? ` · 1 de ${alertas.length}` : ''}
             </p>
           </div>
           {error && <Alerta tono="rojo">{error}</Alerta>}

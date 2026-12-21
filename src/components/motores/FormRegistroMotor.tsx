@@ -127,6 +127,9 @@ export function FormRegistroMotor({
   const [visorCambiado, setVisorCambiado] = useState(b?.visorCambiado ?? c0?.visor_cambiado ?? false)
   // Horómetro dañado: no hay lectura; las horas quedan en 0, el diésel sí se registra y las horas se estiman solo para el mantenimiento
   const [horoMalo, setHoroMalo] = useState(b?.horoMalo ?? false)
+  const algunProblema = horoMalo || horoCambiado || visorCambiado
+  const [medidoresPedido, setMedidores] = useState(false)
+  const medidoresAbierto = medidoresPedido || algunProblema
   const [comentario, setComentario] = useState(b?.comentario ?? c0?.comentario ?? '')
   const [caudalIni, setCaudalIni] = useState(b?.caudalIni ?? (c0 ? t0(c0.caudal_ini) : ''))
   const [caudalFin, setCaudalFin] = useState(b?.caudalFin ?? (c0 ? t0(c0.caudal_fin) : ''))
@@ -237,7 +240,8 @@ export function FormRegistroMotor({
 
   return (
     <MarcoRegistro
-      titulo={`${corregir ? 'Corregir registro' : 'Registro diario'} · ${motor.codigo}`}
+      titulo={`${corregir ? 'Corregir registro' : 'Registrar el día de trabajo'} · ${motor.codigo}`}
+      guia={{ id: 'motor_dia', paso: '1' }}
       {...(corregir ? { permiso: 'anular' as const, sinCustodia: true, textoGuardar: 'Guardar corrección' } : {})}
       estacion={estacion}
       yo={yo}
@@ -255,6 +259,8 @@ export function FormRegistroMotor({
         if (esHistorico && fecha >= hoy) return 'Histórico: elige un día anterior a hoy.'
         if (!completo) return 'Escribe un número válido.'
         const rpmNum = rpm.trim() ? num(rpm) : null
+        // Las revoluciones se anotan SIEMPRE (pedido 2026-12-20): sin ellas no se guarda el día
+        if (!rpm.trim() && !corregir) return 'Anota las revoluciones del motor (RPM).'
         if (rpm.trim() && rpmNum === null) return 'Revoluciones entre 0 y 6000.'
         const ci = caudalIni.trim() ? num(caudalIni) : null
         const cf = caudalFin.trim() ? num(caudalFin) : null
@@ -306,7 +312,7 @@ export function FormRegistroMotor({
         const nuevo = crearOperacion('motor_registro_diario', { ...a.datos, ...(esHistorico ? { historica: true } : {}), ...datosCorreccion }, {
           ubicacion,
           enNombreDe: nombreDe,
-          resumen: `${corregir && !silencio ? 'Registro CORREGIDO' : esHistorico ? 'Registro HISTÓRICO' : 'Registro diario'} · ${motor.codigo} · ${fmtFecha(fecha).slice(0, 5)}${calc.horas !== null ? ` · ${calc.horas} h` : ''}`,
+          resumen: `${corregir && !silencio ? 'Registro CORREGIDO' : esHistorico ? 'Registro HISTÓRICO' : 'Registrar el día de trabajo'} · ${motor.codigo} · ${fmtFecha(fecha).slice(0, 5)}${calc.horas !== null ? ` · ${calc.horas} h` : ''}`,
         })
         return [nuevo]
       }}
@@ -371,21 +377,16 @@ export function FormRegistroMotor({
         </div>
       </Campo>
 
-      <label className="flex min-h-11 items-center gap-3 text-sm font-semibold text-slate-800">
-        <input type="checkbox" checked={horoMalo} onChange={(e) => setHoroMalo(e.target.checked)} className="h-6 w-6" data-horo-malo />
-        Horómetro dañado (sin lectura)
-      </label>
-
       <Seccion>Control de horas del motor</Seccion>
       <div className="grid grid-cols-2 gap-3">
-        <Campo etiqueta="Horómetro inicial" requerido>
+        <Campo etiqueta="Horómetro al empezar" requerido>
           <CajaNumero valor={horoIniTxt} onCambiar={setHoroIni} dato="data-horo-ini" etiqueta="Horómetro inicial" deshabilitado={horoMalo} />
         </Campo>
-        <Campo etiqueta="Horómetro final" requerido>
+        <Campo etiqueta="Horómetro al terminar" requerido>
           <CajaNumero valor={horoFinEf} onCambiar={setHoroFin} dato="data-horo-fin" etiqueta="Horómetro final" deshabilitado={horoMalo} />
         </Campo>
         <Calculado etiqueta="Horas" valor={horasVivo === null ? '—' : String(horasVivo)} dato="data-horas" />
-        <Campo etiqueta="Revoluciones (opcional)">
+        <Campo etiqueta="Revoluciones por minuto (RPM)" requerido={!corregir}>
           <CajaNumero valor={rpm} onCambiar={setRpm} dato="data-rpm" etiqueta="Revoluciones del motor" />
         </Campo>
       </div>
@@ -397,10 +398,10 @@ export function FormRegistroMotor({
 
       <Seccion>Lectura de visor del tanque</Seccion>
       <div className="grid grid-cols-2 gap-3">
-        <Campo etiqueta="Galones iniciales" requerido>
+        <Campo etiqueta="Visor al empezar (galones)" requerido>
           <CajaNumero valor={visorIniTxt} onCambiar={setVisorIni} dato="data-visor-ini" etiqueta="Galones iniciales del visor" />
         </Campo>
-        <Campo etiqueta="Galones finales" requerido>
+        <Campo etiqueta="Visor al terminar (galones)" requerido>
           <CajaNumero valor={visorFinEf} onCambiar={setVisorFin} dato="data-visor-fin" etiqueta="Galones finales del visor" />
         </Campo>
         <Calculado etiqueta="Galones gastados" valor={calc.gastado === null ? '—' : String(calc.gastado)} dato="data-gastado" />
@@ -421,25 +422,35 @@ export function FormRegistroMotor({
         </p>
       )}
 
-      <Seccion>Lectura de caudal</Seccion>
-      <div className="grid grid-cols-2 gap-3">
-        <Campo etiqueta="Inicial (opcional)">
-          <CajaNumero valor={caudalIni} onCambiar={setCaudalIni} dato="data-caudal-ini" etiqueta="Lectura de caudal inicial" />
-        </Campo>
-        <Campo etiqueta="Final (opcional)">
-          <CajaNumero valor={caudalFin} onCambiar={setCaudalFin} dato="data-caudal-fin" etiqueta="Lectura de caudal final" />
-        </Campo>
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <label className="flex min-h-11 items-center gap-3 text-sm text-slate-800">
-          <input type="checkbox" checked={horoCambiado} onChange={(e) => setHoroCambiado(e.target.checked)} className="h-6 w-6" data-horo-cambiado />
-          Cambié el horómetro
-        </label>
-        <label className="flex min-h-11 items-center gap-3 text-sm text-slate-800">
-          <input type="checkbox" checked={visorCambiado} onChange={(e) => setVisorCambiado(e.target.checked)} className="h-6 w-6" data-visor-cambiado />
-          Cambié el visor
-        </label>
+      <div className="flex flex-col gap-2" data-medidores>
+        <button
+          type="button"
+          onClick={() => setMedidores((v) => !v)}
+          aria-expanded={medidoresAbierto}
+          className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 text-left text-[15px] font-bold ${algunProblema ? 'border-amber-500 bg-amber-50 text-amber-950' : 'border-slate-300 bg-white text-slate-800'}`}
+          data-medidores-abrir
+        >
+          <span>⚠ ¿Se dañó o se cambió el horómetro o el visor?</span>
+          <span className="text-sm font-extrabold underline">{medidoresAbierto ? (algunProblema ? '' : 'Cerrar') : 'Abrir'}</span>
+        </button>
+        {medidoresAbierto && (
+          <div className="flex flex-col gap-2">
+            {([
+              ['horo-malo', horoMalo, setHoroMalo, 'Horómetro dañado', 'No marca nada. Las horas de hoy quedan en 0.'],
+              ['horo-cambiado', horoCambiado, setHoroCambiado, 'Puse un horómetro nuevo', 'El nuevo empieza en otro número. Escribe las lecturas del nuevo.'],
+              ['visor-cambiado', visorCambiado, setVisorCambiado, 'Puse un visor nuevo', 'El nuevo visor empieza en otro número. Escribe las lecturas del nuevo.'],
+            ] as const).map(([clave, on, poner, titulo, texto]) => (
+              <label key={clave} className={`flex min-h-14 items-start gap-3 rounded-xl border-2 px-3 py-2.5 ${on ? 'border-amber-500 bg-amber-50' : 'border-slate-300 bg-white'}`}>
+                <input type="checkbox" checked={on} onChange={(e) => poner(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0" {...{ [`data-${clave}`]: '' }} />
+                <span>
+                  <span className="block text-base font-bold text-slate-900">{titulo}</span>
+                  <span className="block text-sm leading-snug text-slate-700">{texto}</span>
+                </span>
+              </label>
+            ))}
+            {algunProblema && <p className="text-sm font-semibold text-amber-900">Cuenta qué pasó en «Observaciones» (abajo).</p>}
+          </div>
+        )}
       </div>
 
       {corregir && (
@@ -448,7 +459,7 @@ export function FormRegistroMotor({
         </Campo>
       )}
       <Campo etiqueta={horoCambiado || visorCambiado ? 'Observaciones (obligatorias con el cambio)' : 'Observaciones'} requerido={horoCambiado || visorCambiado}>
-        <AreaTexto value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} placeholder="Opcional" data-comentario />
+        <AreaTexto value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} placeholder="Ej.: se paró por lluvia (opcional)" data-comentario />
       </Campo>
     </MarcoRegistro>
   )

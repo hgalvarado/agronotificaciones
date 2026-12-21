@@ -8,12 +8,8 @@
 import { useState } from 'react'
 import { Boton, Insignia } from '@/components/ui/Primitivos'
 import { formatearFechaHoraCorta } from '@/lib/estados'
-import { hoyIso } from '@/lib/fechas/zona'
-import { EtiquetaTurno } from './FichaTurno'
 import { IcoAplicar, IcoContar, IcoDevolver, IcoEnvase, IcoRecibir, Mosaico, TituloSeccion } from '@/components/campo/kit'
-import { PendientesPlan } from './PendientesPlan'
-import type { Operacion } from '@/lib/fertirriego/tipos'
-import { cantidad, planDelDia } from '@/lib/fertirriego/calculos'
+import { cantidad } from '@/lib/fertirriego/calculos'
 import type { EstadoCampo, Estacion, Persona, PermisoHistorico } from '@/lib/fertirriego/tipos'
 import { NOMBRE_BORRADOR, useBorradoresEstacion } from '@/lib/fertirriego/borrador'
 import { NOMBRE_TIPO, ORDEN_TIPOS, conteoPorTipo, type FilaBodega, type TipoBodega } from '@/lib/fertirriego/bodegaGeneral'
@@ -67,7 +63,7 @@ function MarcaBorrador({ si }: { si: boolean }) {
   )
 }
 
-export type Accion = 'recibir' | 'envases' | 'aplicar' | 'historico' | 'contar' | 'custodia' | 'entregar' | 'recibir_relevo' | 'codigo' | 'devolver_bodega' | 'trasladar'
+export type Accion = 'recibir' | 'envases' | 'aplicar' | 'historico' | 'contar' | 'custodia' | 'entregar' | 'recibir_relevo' | 'codigo' | 'devolver_bodega' | 'trasladar' | 'equipo' | 'salir_equipo'
 
 export function PanelEstacion({
   estado,
@@ -79,9 +75,6 @@ export function PanelEstacion({
   tieneEntregaPendiente = false,
   permisoHistorico = null,
   onAccion,
-  onAplicarTurno,
-  onAplicarDdt,
-  cola = [],
   onVerProducto,
 }: {
   estado: EstadoCampo
@@ -97,20 +90,14 @@ export function PanelEstacion({
   permisoHistorico?: PermisoHistorico | null
   /** sql/144: AGL ya publicó el diésel: se ofrece «Recibir diésel» (entra a la bodega como un producto más). */
   onAccion: (a: Accion) => void
-  onAplicarTurno: (turnoId: string) => void
-  /** Desde «Atrasados»: abre Aplicar en ese turno y ese DDT (fecha del plan). */
-  onAplicarDdt?: (turnoId: string, fechaPlan: string) => void
-  /** Lo pendiente de enviar (para saber qué sigue atrasado). */
-  cola?: Operacion[]
   onVerProducto: (materialId: string) => void
 }) {
   const modoAcceso = useModoAcceso()
   const regla = puedeRegistrar(estacion, yo, modoAcceso)
+  // Un botón apagado no se queda mudo: al tocarlo la pantalla dice por qué y qué hacer
+  const [explicar, setExplicar] = useState(false)
+  const tocar = (a: Accion) => (regla.si ? onAccion(a) : setExplicar(true))
   const borradores = useBorradoresEstacion(yo.id, estacion.id)
-  const hoy = hoyIso()
-  const turnos = estado.turnos.filter((t) => t.estacion_id === estacion.id)
-  const planHoy = turnos.map((t) => ({ t, plan: planDelDia(estado.plan, t.id, hoy) })).filter((x) => x.plan.size > 0)
-  const material = (id: string) => estado.materiales.find((m) => m.id === id)
   const productos = [...saldos.entries()].filter(([, v]) => v !== 0)
   const [filtro, setFiltro] = useState<TipoBodega | 'TODO'>('TODO')
   const conteo = conteoPorTipo(filasBodega)
@@ -130,35 +117,43 @@ export function PanelEstacion({
       {/* ---- Acciones: mosaicos grandes (icono + palabra); cada uno con su permiso de siempre ---- */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-acciones>
         {estacion.permisos.recibir && (
-          <Mosaico principal icono={<IcoRecibir />} texto="Recibir" ayuda="Llegó producto" accion="recibir" disabled={!regla.si} onClick={() => onAccion('recibir')} marca={<MarcaBorrador si={borradores.has('recepcion')} />} />
+          <Mosaico principal icono={<IcoRecibir />} texto="Recibir" ayuda="Llegó producto" accion="recibir" bloqueado={!regla.si} onClick={() => tocar('recibir')} marca={<MarcaBorrador si={borradores.has('recepcion')} />} />
         )}
         {estacion.permisos.aplicar && (
-          <Mosaico principal icono={<IcoAplicar />} texto="Aplicar" ayuda="Echar al tanque" accion="aplicar" disabled={!regla.si} onClick={() => onAccion('aplicar')} marca={<MarcaBorrador si={borradores.has('aplicacion')} />} />
+          <Mosaico principal icono={<IcoAplicar />} texto="Aplicar" ayuda="Echar al tanque" accion="aplicar" bloqueado={!regla.si} onClick={() => tocar('aplicar')} marca={<MarcaBorrador si={borradores.has('aplicacion')} />} />
         )}
         {estacion.permisos.contar && (
-          <Mosaico icono={<IcoContar />} texto="Contar" ayuda="Revisar saldos" accion="contar" disabled={!regla.si} onClick={() => onAccion('contar')} marca={<MarcaBorrador si={borradores.has('conteo')} />} />
+          <Mosaico icono={<IcoContar />} texto="Contar" ayuda="Revisar saldos" accion="contar" bloqueado={!regla.si} onClick={() => tocar('contar')} marca={<MarcaBorrador si={borradores.has('conteo')} />} />
         )}
         {conEnvases && (
           // Piloto 2, punto 4: entregar / recibir envases sin recibir producto (se usa a diario)
-          <Mosaico icono={<IcoEnvase />} texto="Envases" ayuda="Entregar o recibir" accion="envases" disabled={!regla.si} onClick={() => onAccion('envases')} marca={<MarcaBorrador si={borradores.has('envases')} />} />
+          <Mosaico icono={<IcoEnvase />} texto="Envases" ayuda="Entregar o recibir" accion="envases" bloqueado={!regla.si} onClick={() => tocar('envases')} marca={<MarcaBorrador si={borradores.has('envases')} />} />
         )}
       </div>
+      {explicar && !regla.si && (
+        <div className="rounded-xl bg-amber-50 p-3 ring-1 ring-inset ring-amber-500/40" role="alert" data-bloqueo>
+          <p className="text-base font-bold text-amber-900">Todavía no puedes registrar</p>
+          <p className="mt-1 text-sm text-amber-900">{regla.motivo}</p>
+          {estacion.permisos.relevo && (
+            <Boton className="mt-2 min-h-12 w-full" onClick={() => onAccion('recibir_relevo')} data-bloqueo-recibir>
+              Recibir la estación
+            </Boton>
+          )}
+        </div>
+      )}
       {estacion.permisos.aplicar && productos.some(([, v]) => v > 0) && (
         // Se usa una vez por temporada: va abajo y más chico, pero con icono
         <button
           type="button"
-          onClick={() => onAccion('devolver_bodega')}
-          disabled={!regla.si}
+          onClick={() => tocar('devolver_bodega')}
+          aria-disabled={!regla.si || undefined}
           data-accion="devolver_bodega"
-          className="flex min-h-12 w-fit items-center justify-center gap-2 self-start rounded-xl bg-white px-4 text-base font-bold text-slate-800 ring-2 ring-inset ring-slate-300 hover:ring-brand-500 disabled:opacity-50"
+          className={`flex min-h-12 w-fit items-center justify-center gap-2 self-start rounded-xl bg-white px-4 text-base font-bold text-slate-800 ring-2 ring-inset ring-slate-300 hover:ring-brand-500 ${regla.si ? '' : 'opacity-50'}`}
         >
           <IcoDevolver className="h-6 w-6" />
           Devolver a bodega
           <MarcaBorrador si={borradores.has('devolucion_bodega')} />
         </button>
-      )}
-      {onAplicarDdt && (
-        <PendientesPlan estado={estado} cola={cola} estacionId={estacion.id} hoy={hoy} puedeAplicar={estacion.permisos.aplicar && regla.si} onAplicar={onAplicarDdt} />
       )}
       {permisoHistorico && (
         <div className="rounded-xl bg-sky-50 p-3 ring-1 ring-inset ring-sky-200" data-registro-historico-panel>
@@ -177,32 +172,6 @@ export function PanelEstacion({
           Tienes {borradores.size === 1 ? 'un registro a medias' : `${borradores.size} registros a medias`} (
           {[...borradores].map((t) => NOMBRE_BORRADOR[t]).join(', ')}): ábrelo para terminarlo o descartarlo.
         </p>
-      )}
-
-      {/* ---- Plan de hoy ---- */}
-      {planHoy.length > 0 && (
-        <div>
-          <div className="mb-2"><TituloSeccion texto="Hoy toca" /></div>
-          <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
-            {planHoy.map(({ t, plan }) => (
-              <button
-                key={t.id}
-                type="button"
-                disabled={!regla.si || !estacion.permisos.aplicar}
-                onClick={() => onAplicarTurno(t.id)}
-                data-plan-turno={t.turno}
-                className="rounded-xl bg-white p-3 text-left ring-1 ring-inset ring-slate-200 transition-colors hover:ring-brand-300 disabled:opacity-60"
-              >
-                <p className="text-sm font-bold text-slate-800">
-                  <EtiquetaTurno turno={t} />
-                </p>
-                <p className="text-xs text-slate-500">
-                  {[...plan.entries()].map(([m, c]) => `${material(m)?.descripcion ?? '—'} ${cantidad(c)} ${material(m)?.unidad ?? ''}`).join(' · ')}
-                </p>
-              </button>
-            ))}
-          </div>
-        </div>
       )}
 
       {/* ---- Bodega general (139): todo lo que hay en la estación, en un solo lugar ---- */}

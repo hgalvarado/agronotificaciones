@@ -131,6 +131,7 @@ export function FormRecibirRelevo({
         actual: pasoN,
         total: 3,
         pregunta: PREGUNTA[pasoN as 1 | 2 | 3],
+        guia: { id: 'recibir_estacion', paso: String(pasoN) },
         nota: pasoN === 2 ? 'Mira cada producto. Si la cantidad no es la que hay, toca «No cuadra».' : undefined,
         puedeSeguir: seguir[pasoN as 1 | 2 | 3].ok,
         motivo: seguir[pasoN as 1 | 2 | 3].motivo,
