@@ -153,11 +153,12 @@ export function FormAplicacion({
 
   const plan = useMemo(() => (fechaPlan ? planDelDia(estado.plan, turno, fechaPlan) : new Map<string, number>()), [estado.plan, turno, fechaPlan])
 
-  // Al cambiar de turno o de DDT se proponen las cantidades del plan (mientras no haya escrito nada)
+  // Al cambiar de turno o de DDT salen los productos del plan SIN cantidad: la persona escribe lo que de verdad echó (ve al lado
+  // cuánto dice el plan y cuánto hay en bodega). Antes venía la cantidad del plan puesta y se aceptaba sin mirar la bodega.
   const propuestas = useMemo<LineaEditable[]>(
     () =>
       plan.size
-        ? [...plan.entries()].map(([material_id, c]) => ({ clave: nuevoId(), material_id, cantidad: String(Math.round(c * 100) / 100) }))
+        ? [...plan.keys()].map((material_id) => ({ clave: nuevoId(), material_id, cantidad: '' }))
         : [{ clave: nuevoId(), material_id: '', cantidad: '' }],
     [plan]
   )
@@ -487,7 +488,7 @@ export function FormAplicacion({
       {paso === 'productos' && (
         <>
       <Campo etiqueta="Productos al tanque" requerido como="div">
-        {plan.size > 0 && <p className="mb-2 text-xs text-slate-500">Vienen las cantidades del DDT elegido. Corrige lo que cambió y deja vacío lo que no se aplicó.</p>}
+        {plan.size > 0 && <p className="mb-2 text-sm text-slate-700">Escribe cuánto echaste de cada producto. Abajo de cada uno ves cuánto dice el plan y cuánto hay en bodega. Lo que no echaste, déjalo vacío.</p>}
         {eleccion === EXTRA && <p className="mb-2 text-xs text-amber-700">Aplicación extra (fuera del plan): agrega los productos que se aplicaron.</p>}
         <EditorLineas
           materiales={productos.materiales}
@@ -496,6 +497,7 @@ export function FormAplicacion({
           saldos={historico ? undefined : saldos}
           plan={fechaPlan ? plan : undefined}
           etiquetaCantidad="Aplicado"
+          etiquetasGrandes
           estilo="asistente"
           crearProducto={productos.crearProducto}
         />

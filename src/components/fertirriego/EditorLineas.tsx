@@ -59,6 +59,7 @@ export function EditorLineas({
   saldos,
   plan,
   etiquetaPlan = 'Plan',
+  etiquetasGrandes = false,
   etiquetaCantidad = 'Cantidad',
   crearProducto,
   pie,
@@ -78,6 +79,8 @@ export function EditorLineas({
   crearProducto?: CrearProducto
   /** Texto junto a lo planificado (ej. «Plan 7 días» en la recepción). */
   etiquetaPlan?: string
+  /** Plan y bodega como etiquetas grandes de color debajo de la cantidad (en vez de texto chico a un lado). */
+  etiquetasGrandes?: boolean
   materiales: Material[]
   lineas: LineaEditable[]
   onCambiar: (lineas: LineaEditable[]) => void
@@ -169,6 +172,7 @@ export function EditorLineas({
                 <span className="text-xs text-slate-500">{unidad(l.material_id)}</span>
               </label>
               <BotonCalculadora unidad={unidad(l.material_id)} onUsar={(v) => cambiar(l.clave, { cantidad: v })} />
+              {!etiquetasGrandes && (
               <span className="ml-auto flex flex-wrap gap-x-3 text-xs text-slate-500">
                 {planificado !== undefined && (
                   <span data-plan-linea>
@@ -181,7 +185,22 @@ export function EditorLineas({
                   </span>
                 )}
               </span>
+              )}
             </div>
+            {etiquetasGrandes && (planificado !== undefined || (saldo !== undefined && l.material_id)) && (
+              <div className="mt-2 flex flex-wrap gap-2" data-etiquetas-linea>
+                {planificado !== undefined && (
+                  <span data-plan-linea className="rounded-lg bg-sky-100 px-2.5 py-1 text-sm font-semibold text-sky-950">
+                    📋 Plan: <strong>{cantidad(planificado)}</strong> {unidad(l.material_id)}
+                  </span>
+                )}
+                {saldo !== undefined && l.material_id && (
+                  <span data-bodega-linea className={`rounded-lg px-2.5 py-1 text-sm font-semibold ${saldo <= 0 || (planificado !== undefined && saldo < planificado) ? 'bg-red-100 text-red-950' : 'bg-emerald-100 text-emerald-950'}`}>
+                    🏬 En bodega: <strong>{cantidad(saldo)}</strong> {unidad(l.material_id)}
+                  </span>
+                )}
+              </div>
+            )}
             {pie?.(l)}
           </div>
         )
