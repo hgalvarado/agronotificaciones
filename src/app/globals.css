@@ -607,6 +607,11 @@ html.ver-mejor { font-size: 17.8px; }
   html { font-size: 100%; }
   html.ver-mejor { font-size: 118.75%; }
 }
+/* Letra «Normal» (paso intermedio del botón Aa): el mismo contraste de «Ver mejor», con letra más chica. Va DESPUÉS para ganar a `html.ver-mejor`. */
+html.ver-normal { font-size: 16.4px; }
+@media (min-width: 1024px) {
+  html.ver-normal { font-size: 109%; }
+}
 html.ver-mejor body { font-weight: 500; }
 html.ver-mejor .text-slate-300,
 html.ver-mejor .text-slate-400,
