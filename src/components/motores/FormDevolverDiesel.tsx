@@ -92,6 +92,7 @@ export function FormDevolverDiesel({
   return (
     <MarcoRegistro
       titulo={`Devolver diésel a bodega · ${estacion.nombre}`}
+      guia={{ id: 'motor_devolver', paso: '1' }}
       estacion={estacion}
       yo={yo}
       registrar={registrar}

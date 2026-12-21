@@ -79,6 +79,7 @@ export function FormEntregarRelevo({
         actual: pasoN,
         total: 2,
         pregunta: pasoN === 1 ? '¿Cómo dejas los turnos?' : 'Revisa y entrega',
+        guia: { id: 'entregar', paso: String(pasoN) },
         nota: pasoN === 1 ? 'Solo los de estos días. Toca el estado de cada uno.' : undefined,
         puedeSeguir: pasoN === 2 || turnos.length === 0 || turnos.some((t) => Boolean(novedades[t.id]?.estado)),
         motivo: 'Marca cómo dejas al menos un turno',

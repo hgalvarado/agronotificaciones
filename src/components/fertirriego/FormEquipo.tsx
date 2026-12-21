@@ -6,6 +6,7 @@
  * titular el equipo termina solo. Necesita señal: es una decisión que no puede quedar en un solo teléfono (sql/235).
  */
 
+import { GuiaPaso } from '@/components/ayuda/GuiaPaso'
 import { useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Modal } from '@/components/ui/Modal'
@@ -48,6 +49,7 @@ export function FormEquipo({ supabase, estacion, onCerrar, onHecho }: { supabase
         </Boton>
       }
     >
+      <div className="mb-2 flex justify-end"><GuiaPaso id="equipo" paso="1" /></div>
       <div className="flex flex-col gap-3" data-form-equipo>
         <p className="text-sm text-slate-700">
           Titular: <strong>{estacion.custodio ?? 'nadie'}</strong>. Quienes sumes pueden registrar en la estación cuando el titular se ausente, pero no pueden entregar la estación.

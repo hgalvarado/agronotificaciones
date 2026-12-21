@@ -5,6 +5,7 @@
  * los usuarios»). Vacío o «Estándar» = vuelve al valor estándar. Necesita señal (lo lee AGL). Permiso: «Capacidad de almacenaje».
  */
 
+import { GuiaPaso } from '@/components/ayuda/GuiaPaso'
 import { useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Modal } from '@/components/ui/Modal'
@@ -77,6 +78,7 @@ export function FormCapacidadEstacion({
         </div>
       }
     >
+      <div className="mb-2 flex justify-end"><GuiaPaso id="capacidad" paso="1" /></div>
       <div className="flex flex-col gap-4" data-form-capacidad>
         <p className="text-sm text-slate-700">Cuánto cabe en el tanque. Vacío = estándar.</p>
         {filas.map((c) => ( // ui-ok: a lo sumo 3 soluciones (Calcio, Vegetativa, Generativa)

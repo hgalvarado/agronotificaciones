@@ -73,6 +73,7 @@ export function FormReemplazoMotor({
   return (
     <MarcoRegistro
       titulo={titulo}
+      guia={{ id: modo === 'inicio' ? 'motor_reemplazo' : 'sin_guia', paso: '1' }}
       textoGuardar={modo === 'inicio' ? 'Guardar el cambio de motor' : 'Reactivar motor'}
       textoCancelar="Regresar"
       estacion={estacion}

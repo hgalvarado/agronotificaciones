@@ -74,37 +74,33 @@ function Globito({ el, texto, ultimo, onSiguiente }: { el: HTMLElement; texto: s
   )
 }
 
+type Paso = { texto: string; el: HTMLElement }
+
 export function GuiaPaso({ id, paso }: { id: string; paso: string }) {
   const llave = `${id}.${paso}`
-  const [i, setI] = useState<number | null>(null) // globito que se está mostrando (null = ninguno)
-  const [el, setEl] = useState<HTMLElement | null>(null)
+  const [cola, setCola] = useState<Paso[]>([])
+  const [i, setI] = useState(0)
+  const abierto = cola.length > 0
 
-  /** Busca desde el globito `desde` el primero cuyo elemento esté en pantalla (los demás se saltan). */
-  const buscar = useCallback(
-    (desde: number): { n: number; el: HTMLElement } | null => {
-      const lista = burbujasDe(id, paso)
-      for (let n = desde; n < lista.length; n++) {
-        const e = document.querySelector<HTMLElement>(lista[n].objetivo)
-        if (e && e.offsetParent !== null) return { n, el: e }
-      }
-      return null
-    },
-    [id, paso]
-  )
-  const mostrar = useCallback(
-    (desde: number) => {
-      const hallado = buscar(desde)
-      if (!hallado) {
-        setI(null)
-        setEl(null)
-        return
-      }
-      hallado.el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-      setI(hallado.n)
-      setEl(hallado.el)
-    },
-    [buscar]
-  )
+  /** Arma la fila de globitos de lo que HAY en pantalla ahora (lo que falta, por permisos, se salta; el respaldo solo si no hay otro). */
+  const armar = useCallback((): Paso[] => {
+    const hallar = (respaldo: boolean) =>
+      burbujasDe(id, paso)
+        .filter((b) => Boolean(b.respaldo) === respaldo)
+        .flatMap((b) => {
+          const el = document.querySelector<HTMLElement>(b.objetivo)
+          return el && el.offsetParent !== null ? [{ texto: b.texto, el }] : []
+        })
+    const normales = hallar(false)
+    return normales.length > 0 ? normales : hallar(true)
+  }, [id, paso])
+  const mostrar = useCallback(() => {
+    const c = armar()
+    setCola(c)
+    setI(0)
+    c[0]?.el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [armar])
+  const cerrar = useCallback(() => setCola([]), [])
 
   // Las 2 primeras veces que se ve el paso, los globitos salen solos (con un respiro para que el paso termine de pintarse)
   useEffect(() => {
@@ -113,39 +109,39 @@ export function GuiaPaso({ id, paso }: { id: string; paso: string }) {
     const n = v[llave] ?? 0
     if (n >= VECES) return
     try { localStorage.setItem(CLAVE, JSON.stringify({ ...v, [llave]: n + 1 })) } catch { /* sin almacenamiento: queda el botón «?» */ }
-    const t = setTimeout(() => mostrar(0), 500)
+    const t = setTimeout(mostrar, 500)
     return () => clearTimeout(t)
   }, [id, paso, llave, mostrar])
 
   // El elemento señalado titila mientras su globito está a la vista
+  const actual = cola[i]
   useEffect(() => {
+    const el = actual?.el
     el?.classList.add('guia-pulso')
     return () => el?.classList.remove('guia-pulso')
-  }, [el])
-  // Al cambiar de paso (o cerrar el formulario) no queda ningún globito
-  useEffect(() => () => { setI(null); setEl(null) }, [paso])
+  }, [actual])
+  // Al cerrar el formulario o cambiar de paso no queda ningún globito
+  useEffect(() => cerrar, [paso, cerrar])
 
   if (burbujasDe(id, paso).length === 0) return null
-  const lista = burbujasDe(id, paso)
   const siguiente = () => {
-    if (i === null) return
-    const h = buscar(i + 1)
-    if (h) mostrar(i + 1)
-    else { setI(null); setEl(null) }
+    if (i + 1 < cola.length) {
+      setI(i + 1)
+      cola[i + 1].el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    } else cerrar()
   }
-  const hayMas = i !== null && buscar(i + 1) !== null
   return (
     <>
       <button
         type="button"
-        onClick={() => mostrar(0)}
+        onClick={mostrar}
         aria-label="Ayuda de este paso"
         data-guia-abrir
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-300 text-xl font-extrabold text-slate-900 ring-2 ring-amber-500 active:bg-amber-400"
       >
         ?
       </button>
-      {i !== null && el && <Globito el={el} texto={lista[i].texto} ultimo={!hayMas} onSiguiente={siguiente} />}
+      {abierto && actual && <Globito el={actual.el} texto={actual.texto} ultimo={i + 1 >= cola.length} onSiguiente={siguiente} />}
     </>
   )
 }

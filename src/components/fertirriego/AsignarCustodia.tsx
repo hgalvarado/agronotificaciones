@@ -5,6 +5,7 @@
  * decisión que no puede quedar en un solo teléfono. Queda en la bitácora de relevos con su motivo.
  */
 
+import { GuiaPaso } from '@/components/ayuda/GuiaPaso'
 import { useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Modal } from '@/components/ui/Modal'
@@ -57,6 +58,7 @@ export function AsignarCustodia({
         </div>
       }
     >
+      <div className="mb-2 flex justify-end"><GuiaPaso id="custodia" paso="1" /></div>
       <div className="flex flex-col gap-4">
         {estacion.personas.length === 0 ? (
           <Alerta tono="ambar">Nadie está asignado a esta estación. Asígnalo primero en Usuarios (estaciones de riego).</Alerta>

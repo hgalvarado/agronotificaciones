@@ -238,6 +238,7 @@ export function FormRegistroMotor({
   return (
     <MarcoRegistro
       titulo={`${corregir ? 'Corregir registro' : 'Registrar el día de trabajo'} · ${motor.codigo}`}
+      guia={{ id: 'motor_dia', paso: '1' }}
       {...(corregir ? { permiso: 'anular' as const, sinCustodia: true, textoGuardar: 'Guardar corrección' } : {})}
       estacion={estacion}
       yo={yo}

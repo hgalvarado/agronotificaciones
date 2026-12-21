@@ -88,6 +88,7 @@ export function FormRecibirDiesel({
   return (
     <MarcoRegistro
       titulo={corregir ? `Corregir recepción · ${estacion.nombre}` : `Registrar combustible que llegó · ${estacion.nombre}`}
+      guia={{ id: 'motor_diesel', paso: '1' }}
       {...(corregir ? { permiso: 'anular' as const, sinCustodia: true, textoGuardar: 'Guardar corrección' } : {})}
       estacion={estacion}
       yo={yo}

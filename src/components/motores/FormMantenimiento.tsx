@@ -63,6 +63,7 @@ export function FormMantenimiento({
   return (
     <MarcoRegistro
       titulo={`${t.titulo} · ${motor.codigo}`}
+      guia={{ id: modo === 'falla' ? 'motor_falla' : 'motor_mantenimiento', paso: '1' }}
       estacion={estacion}
       yo={yo}
       registrar={registrar}

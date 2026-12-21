@@ -127,6 +127,7 @@ export function FormMoverMotor({
   return (
     <MarcoRegistro
       titulo={`${TITULO[modo]} · ${motor.codigo}`}
+      guia={{ id: `motor_${modo}`, paso: '1' }}
       textoGuardar={TITULO[modo]}
       textoCancelar="Regresar"
       estacion={estacion}

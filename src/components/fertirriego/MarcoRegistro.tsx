@@ -108,12 +108,15 @@ export function MarcoRegistro({
   permisoHistorico = false,
   avisoPie,
   asistente,
+  guia,
   fondoSuave = false,
 }: {
   /** Fondo gris suave aunque no sea un asistente (las tarjetas blancas resaltan). */
   fondoSuave?: boolean
   /** Un paso por pantalla (Atrás / Siguiente; Guardar solo en el último). Sin esto, el marco es el de siempre. */
   asistente?: Asistente
+  /** Ayuda con globitos en formularios de una sola pantalla (en los asistentes va dentro de `asistente.guia`). */
+  guia?: { id: string; paso: string }
   /** Aviso compacto fijo sobre los botones del pie (no tapa el formulario). */
   avisoPie?: React.ReactNode
   /**
@@ -395,6 +398,11 @@ export function MarcoRegistro({
           </div>
         )}
         {asistente && <EncabezadoPaso actual={asistente.actual} total={asistente.total} pregunta={asistente.pregunta} nota={asistente.nota} derecha={asistente.guia ? <GuiaPaso key={`${asistente.guia.id}.${asistente.guia.paso}`} id={asistente.guia.id} paso={asistente.guia.paso} /> : undefined} />}
+        {!asistente && guia && (
+          <div className="flex justify-end">
+            <GuiaPaso key={`${guia.id}.${guia.paso}`} id={guia.id} paso={guia.paso} />
+          </div>
+        )}
         {children}
       </div>
     </Modal>
