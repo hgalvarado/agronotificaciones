@@ -21,7 +21,7 @@ import type { Estacion } from '@/lib/fertirriego/tipos'
 import { BandaNivel } from '@/components/motores/ElementosMotor'
 
 type ProductoSaldo = { material_id: string; nombre: string; codigo: string | null; unidad: string | null; saldo: number; ultimo_movimiento: string | null; notas: number }
-type SaldosEstacion = { sin_negativos: boolean; activado_en: string | null; activado_por: string | null; productos: ProductoSaldo[] }
+type SaldosEstacion = { sin_negativos: boolean; puede_marcar?: boolean; activado_en: string | null; activado_por: string | null; productos: ProductoSaldo[] }
 type Movimiento = {
   id: string
   fecha_hora: string
@@ -111,7 +111,7 @@ export function RevisionSaldos({ estacion }: { estacion: Estacion }) {
                 La base ya no acepta que un producto quede en negativo en {estacion.nombre}
                 {datos.activado_en ? ` (desde ${fechaDia(datos.activado_en)}${datos.activado_por ? `, por ${datos.activado_por}` : ''})` : ''}.
               </p>
-              {!quitando ? (
+              {!datos.puede_marcar ? null : !quitando ? (
                 <button type="button" onClick={() => setQuitando(true)} className="mt-1 min-h-11 text-sm font-bold underline">
                   Quitar la marca
                 </button>
@@ -135,7 +135,9 @@ export function RevisionSaldos({ estacion }: { estacion: Estacion }) {
                   ? 'Toca uno para ver cómo llegó a negativo. Cuando todos estén en 0 o más podrás marcar la estación.'
                   : 'Cuando la revises, márcala: desde ese momento ya no acepta saldos negativos.'}
               </p>
-              {!confirmar ? (
+              {!datos.puede_marcar ? (
+                <p className="mt-1 text-sm font-semibold text-slate-800">Solo el administrador marca la estación cuando todo está en 0 o más.</p>
+              ) : !confirmar ? (
                 <Boton className="mt-2 min-h-12 w-full" disabled={negativos.length > 0} onClick={() => setConfirmar(true)} data-marcar-sin-negativos>
                   Marcar: esta estación ya no acepta negativos
                 </Boton>

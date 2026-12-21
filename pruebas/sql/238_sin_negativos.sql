@@ -76,6 +76,11 @@ create temp table lt as select public.fn_fert_linea_tiempo((select est from fx),
 select pg_temp.fx_ok(jsonb_array_length((select j->'movimientos' from lt)) >= 5
                      and ((select j->'movimientos'->-1->>'saldo' from lt)::numeric = (select (j->>'saldo_actual')::numeric from lt)), '14: la línea de tiempo trae los movimientos y el último saldo coincide con el actual');
 select pg_temp.fx_ok(exists (select 1 from jsonb_array_elements((select j->'movimientos' from lt)) m where m->>'causa_negativo' like 'Entrega sin registrar%'), '15: la causa de la autorización queda a la vista');
+-- 15b) marcar/quitar la marca es solo del administrador: la pantalla recibe `puede_marcar`
+select pg_temp.fx_ok((public.fn_fert_saldos_estacion((select est from fx))->>'puede_marcar')::boolean = false, '15b: un jefe con «Revisar saldos» NO recibe puede_marcar');
+select pg_temp.fx_como('adm');
+select pg_temp.fx_ok((public.fn_fert_saldos_estacion((select est from fx))->>'puede_marcar')::boolean = true, '15c: el administrador sí');
+select pg_temp.fx_como('sup');
 -- 16) notas de revisión y lista de saldos
 select pg_temp.fx_ok(pg_temp.intenta(format('select public.fn_fert_revision_nota(%L, %L, %L)', (select est from fx), (select mat from fx), 'Revisado con la bitácora física')) = 'ok'
                      and jsonb_array_length(public.fn_fert_saldos_estacion((select est from fx))->'productos') >= 1, '16: nota de revisión y lista de productos');

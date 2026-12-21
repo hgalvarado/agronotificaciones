@@ -179,6 +179,7 @@ begin
       into v_ctrl from public.fert_estacion_control c where c.estacion_id = p_estacion;
     return jsonb_build_object(
         'sin_negativos', coalesce(v_ctrl.sin_negativos, false),
+        'puede_marcar', public.fn_es_admin(),   -- marcar/quitar la marca es SOLO del administrador: la pantalla no ofrece el botón a nadie más
         'activado_en', v_ctrl.activado_en,
         'activado_por', v_ctrl.quien,
         'productos', coalesce((
