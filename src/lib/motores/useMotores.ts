@@ -12,6 +12,7 @@ import { createClient } from '@/lib/supabase/client'
 import { crearFreno } from '@/lib/datos/frenos'
 import { useAvisosCambios } from '@/lib/datos/useAvisosCambios'
 import { esperaMs } from '@/lib/errores/cola'
+import { tocaAlVolver } from '@/lib/campo/frenoVuelta'
 import { AlmacenLocal } from '@/lib/fertirriego/almacenLocal'
 import { normalizarEstado, type EstadoMotores } from './estado'
 import { fusionarNucleo, fusionarTramo, siguienteTramo, type TramoHistorial } from './historial'
@@ -146,7 +147,8 @@ export function useMotores(usuarioId: string) {
   // Volvió la señal / volvió a la pantalla (con el freno de siempre)
   useEffect(() => {
     const alVolver = () => {
-      if (document.visibilityState === 'visible') void bajar(false)
+      // Egress: al volver NO se baja de nuevo si se acaba de bajar (frenoVuelta.ts)
+      if (document.visibilityState === 'visible' && tocaAlVolver(ultimaBajada.current, Date.now())) void bajar(false)
     }
     const enLinea = () => void bajar(false)
     window.addEventListener('online', enLinea)
