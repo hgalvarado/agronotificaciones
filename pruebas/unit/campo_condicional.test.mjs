@@ -72,7 +72,8 @@ test('liviano manda su módulo como arg y guarda por módulo', async () => {
 
 test('base sin la 239: cae a la función de siempre y no guarda huella', async () => {
   const alm = almacenFalso({ 'huella:fert': 'h' })
-  const cli = clienteFalso([{ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.fn_estado_si_cambio' } }])
+  const sinFuncion = { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.fn_estado_si_cambio' } }
+  const cli = clienteFalso([sinFuncion, sinFuncion])   // 249: primero con mapa de secciones, luego como en la 239; ninguna existe
   const r = await pedirCondicional(cli, alm, 'fert', { usarHuella: true, original: async () => ({ data: { estaciones: [9] }, error: null }) })
   assert.equal(r.tipo, 'datos')
   assert.deepEqual(r.datos, { estaciones: [9] })

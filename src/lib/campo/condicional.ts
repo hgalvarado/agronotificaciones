@@ -11,6 +11,8 @@
  * Puro y sin red propia: la llamada la hace quien lo usa (se prueba con `node --test pruebas/unit/campo_condicional.test.mjs`).
  */
 
+import { aplicarParcial, deltaValido, esParcial, separarControl, type Delta, type MapaSecciones } from './deltaSecciones.ts'
+
 export type CualEstado = 'fert' | 'liviano' | 'bodega' | 'motores' | 'inyeccion'
 
 export type SinCambios = { sin_cambios: true; huella: string }
@@ -56,18 +58,30 @@ export type ResultadoCondicional<T> =
   | { tipo: 'datos'; datos: T; huella: string | null; guardarHuella: () => Promise<void> }
   | { tipo: 'error'; error: { code?: string; message?: string } }
 
+/** Dónde se guarda la copia cruda + su mapa de secciones (249). */
+export function claveDelta(cual: CualEstado, arg?: string | null): string {
+  return `delta:${cual}${arg ? `:${arg}` : ''}`
+}
+
+type RespuestaRpc = { data: unknown; error: { code?: string; message?: string } | null }
+
 /**
  * Pide un estado a la base. `usarHuella` = el que llama ya comprobó que hay un estado guardado y que nada local lo dejó viejo.
  * `original` = la llamada de siempre (se usa si la base aún no tiene la 239).
  * Quien recibe `datos` debe guardar el estado y DESPUÉS llamar `guardarHuella()` (así la huella nunca se adelanta a lo guardado).
+ *
+ * 249 · además de la huella completa se manda el MAPA de secciones de la copia cruda guardada: si algo cambió, la base responde
+ * solo las secciones (y los días de las listas) que cambiaron y aquí se arma el estado completo; `datos` es siempre el estado
+ * completo, igual que antes. El mapa no depende de `usarHuella`: describe la copia cruda, no lo que hay en pantalla.
  */
 export async function pedirCondicional<T>(
   supabase: ClienteRpc,
   almacen: AlmacenHuella | null | undefined,
   cual: CualEstado,
-  opciones: { arg?: string | null; usarHuella: boolean; original: () => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }> }
+  opciones: { arg?: string | null; usarHuella: boolean; original: () => PromiseLike<RespuestaRpc> }
 ): Promise<ResultadoCondicional<T>> {
   const clave = claveHuella(cual, opciones.arg)
+  const claveD = claveDelta(cual, opciones.arg)
   let huellaGuardada: string | null = null
   if (opciones.usarHuella && almacen) {
     try {
@@ -76,7 +90,61 @@ export async function pedirCondicional<T>(
       huellaGuardada = null
     }
   }
-  const { data, error } = await supabase.rpc('fn_estado_si_cambio', { p_cual: cual, p_huella: huellaGuardada, p_arg: opciones.arg ?? null })
+  // la bodega es una lista chica: sin secciones
+  const porSecciones = cual !== 'bodega'
+  let previo: Delta | null = null
+  if (porSecciones && almacen) {
+    try {
+      const d = await almacen.leerPreferencia<Delta>(claveD)
+      previo = deltaValido(d) ? d : null
+    } catch {
+      previo = null
+    }
+  }
+
+  const llamar = async (huella: string | null, secciones: MapaSecciones | null): Promise<RespuestaRpc> => {
+    const args: Record<string, unknown> = { p_cual: cual, p_huella: huella, p_arg: opciones.arg ?? null }
+    if (secciones) args.p_secciones = secciones
+    let r = await supabase.rpc('fn_estado_si_cambio', args)
+    // La base aún sin la 249: se pide como en la 239 (con huella, sin mapa)
+    if (r.error && secciones && faltaFuncionCondicional(r.error)) {
+      r = await supabase.rpc('fn_estado_si_cambio', { p_cual: cual, p_huella: huella, p_arg: opciones.arg ?? null })
+    }
+    return r
+  }
+
+  let { data, error } = await llamar(huellaGuardada, porSecciones ? (previo ? previo.mapa : {}) : null)
+  if (!error && previo && esParcial(data)) {
+    const armado = aplicarParcial(previo, data)
+    if (!armado) {
+      // lo guardado no cuadra con lo que cambió: se pide completo (sin huella, con mapa vacío) y se vuelve a empezar
+      previo = null
+      ;({ data, error } = await llamar(null, {}))
+    } else {
+      const nuevo = armado
+      const huella = data.huella
+      if (almacen) {
+        try {
+          await almacen.guardarPreferencia(claveD, nuevo)
+        } catch {
+          /* sin espacio: la próxima vez se pide completo */
+        }
+      }
+      return {
+        tipo: 'datos',
+        datos: nuevo.crudo as T,
+        huella,
+        guardarHuella: async () => {
+          if (!almacen || !huella) return
+          try {
+            await almacen.guardarPreferencia(clave, huella)
+          } catch {
+            /* sin espacio: la próxima vez se baja completo (nunca queda una huella sin su estado) */
+          }
+        },
+      }
+    }
+  }
   if (error) {
     if (faltaFuncionCondicional(error)) {
       const r = await opciones.original()
@@ -86,6 +154,31 @@ export async function pedirCondicional<T>(
     return { tipo: 'error', error }
   }
   if (esSinCambios(data)) return { tipo: 'sin_cambios', huella: data.huella }
+
+  // Estado completo (primera vez, base sin 249 o teléfono sin copia): si trae el mapa, se guarda la copia cruda con él
+  if (porSecciones && typeof data === 'object' && data !== null && !Array.isArray(data) && 'secciones' in (data as object)) {
+    const { crudo, huella, secciones, campos } = separarControl(data)
+    if (secciones && campos && almacen) {
+      try {
+        await almacen.guardarPreferencia(claveD, { mapa: secciones, campos, crudo } satisfies Delta)
+      } catch {
+        /* sin espacio: la próxima vez se pide completo */
+      }
+    }
+    return {
+      tipo: 'datos',
+      datos: crudo as T,
+      huella,
+      guardarHuella: async () => {
+        if (!almacen || !huella) return
+        try {
+          await almacen.guardarPreferencia(clave, huella)
+        } catch {
+          /* sin espacio */
+        }
+      },
+    }
+  }
   const { datos, huella } = separarHuella<T>(data)
   return {
     tipo: 'datos',
