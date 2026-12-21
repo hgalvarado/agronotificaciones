@@ -20,6 +20,7 @@ import type { EstadoCampo, Operacion } from './tipos'
 import { faltaFuncion, fusionarLiviano, liviandadPosible, type ModuloLiviano } from './liviano'
 import { diaLocal, fusionarNucleo } from './porPartes'
 import { diaDeOperacion, hastaDondeRefrescar } from '@/lib/campo/refrescoViejo'
+import { pedirCondicional } from '@/lib/campo/condicional'
 
 export type { ModuloLiviano } from './liviano'
 
@@ -155,53 +156,82 @@ async function sincronizarUnaVez(
   }
 
   // 2 · Bajar el estado nuevo (saldos, movimientos, catálogos). Motores/Inyección/Envíos: el liviano (165)
+  // 239: si NADA local dejó viejo lo guardado, se manda la huella del último estado y la base responde «sin cambios» (≈ 100 bytes)
+  // en vez de bajar de nuevo 0.4–2.5 MB. Ante la duda (se envió algo, hay algo aceptado por sacar de la cola, se pidió refrescar lo viejo)
+  // se baja completo, como siempre.
+  const estadoPrevio = estadoEnPantalla?.() ?? (await almacen.leerEstado()).estado
+  const pedidoPrevio = pedidoViejo?.() ?? null
+  const hayPorSacar = (await almacen.listarCola()).some((o) => o.estado_local === 'ACEPTADO' || o.estado_local === 'OBSERVADO')
+  const puedeHuella = Boolean(estadoPrevio) && r.enviados === 0 && r.rechazados === 0 && !hayPorSacar && !(pedidoPrevio && (pedidoPrevio.fechas.length > 0 || pedidoPrevio.sinFecha))
   let estado: EstadoCampo | null = null
+  let guardarHuellaEstado: (() => Promise<void>) | null = null
   let pantallaAlArmar: EstadoCampo | null = null
   if (liviano && modulo) {
-    const { data: liv, error: eL } = await supabase.rpc('fn_fert_estado_campo_liviano', { p_modulo: modulo })
-    if (eL && !faltaFuncion(eL)) {
-      if (esFallaDeRed(eL.message)) return { ...r, sinRed: true }
-      registrarFallaSync(eL, { fase: 'bajar_estado', liviano: modulo })
-      return { ...r, error: eL.message }
+    const c = await pedirCondicional<Partial<EstadoCampo>>(supabase, almacen, 'liviano', {
+      arg: modulo,
+      usarHuella: puedeHuella,
+      original: () => supabase.rpc('fn_fert_estado_campo_liviano', { p_modulo: modulo }),
+    })
+    if (c.tipo === 'error') {
+      const eL = c.error
+      if (!faltaFuncion(eL)) {
+        if (esFallaDeRed(eL.message)) return { ...r, sinRed: true }
+        registrarFallaSync(eL, { fase: 'bajar_estado', liviano: modulo })
+        return { ...r, error: eL.message ?? 'No se pudo actualizar.' }
+      }
+    } else if (c.tipo === 'sin_cambios') {
+      estado = estadoEnPantalla?.() ?? estadoPrevio // lo guardado sigue vigente (con lo que haya en pantalla ahora): solo se renueva «sincronizado a las…»
+    } else if (c.datos) {
+      estado = fusionarLiviano(estadoPrevio ?? (await almacen.leerEstado()).estado, c.datos as Partial<EstadoCampo>)
+      guardarHuellaEstado = c.guardarHuella
     }
-    if (!eL && liv) estado = fusionarLiviano(estadoEnPantalla?.() ?? (await almacen.leerEstado()).estado, liv as Partial<EstadoCampo>)
   }
   if (!estado) {
-    const { data: completo, error: e2 } = await supabase.rpc('fn_fert_estado_campo', {})
-    if (e2) {
+    const c = await pedirCondicional<EstadoCampo>(supabase, almacen, 'fert', {
+      usarHuella: puedeHuella,
+      original: () => supabase.rpc('fn_fert_estado_campo', {}),
+    })
+    if (c.tipo === 'error') {
+      const e2 = c.error
       if (esFallaDeRed(e2.message)) return { ...r, sinRed: true }
       registrarFallaSync(e2, { fase: 'bajar_estado' })
-      return { ...r, error: e2.message }
+      return { ...r, error: e2.message ?? 'No se pudo actualizar.' }
     }
-    // 232: el núcleo (14 días; plan hasta hoy+14) manda en su ventana; lo más viejo ya bajado (tramos, turnos completos) se conserva.
-    // Se junta con lo que está en PANTALLA (si lo hay): un tramo o turno que llegó mientras tanto aún no se guardó en el teléfono.
-    const nucleo = completo as EstadoCampo
-    const enPantalla = estadoEnPantalla?.() ?? null
-    const previo = enPantalla ?? (await almacen.leerEstado()).estado
-    // B1 (QA 2026-12-18): lo aceptado en esta vuelta (o corregido/anulado desde la pantalla) con fecha anterior a la ventana no viene en el
-    // núcleo ni estaba en lo viejo bajado: se olvida lo viejo y la pantalla lo vuelve a pedir hasta esa fecha.
-    const pedido = pedidoViejo?.() ?? null
-    const fechas = pedido ? [...pedido.fechas] : []
-    let sinFecha = pedido?.sinFecha ?? false
-    for (const o of await almacen.listarCola()) {
-      if (o.estado_local !== 'ACEPTADO' && o.estado_local !== 'OBSERVADO') continue
-      const d = diaDeOperacion(o.datos)
-      if (d) fechas.push(d)
-      else if (o.tipo === 'anulacion') sinFecha = true
+    if (c.tipo === 'sin_cambios') {
+      estado = estadoEnPantalla?.() ?? estadoPrevio
+    } else {
+      // 232: el núcleo (14 días; plan hasta hoy+14) manda en su ventana; lo más viejo ya bajado (tramos, turnos completos) se conserva.
+      // Se junta con lo que está en PANTALLA (si lo hay): un tramo o turno que llegó mientras tanto aún no se guardó en el teléfono.
+      const nucleo = c.datos
+      const enPantalla = estadoEnPantalla?.() ?? null
+      const previo = enPantalla ?? (await almacen.leerEstado()).estado
+      // B1 (QA 2026-12-18): lo aceptado en esta vuelta (o corregido/anulado desde la pantalla) con fecha anterior a la ventana no viene en el
+      // núcleo ni estaba en lo viejo bajado: se olvida lo viejo y la pantalla lo vuelve a pedir hasta esa fecha.
+      const pedido = pedidoViejo?.() ?? null
+      const fechas = pedido ? [...pedido.fechas] : []
+      let sinFecha = pedido?.sinFecha ?? false
+      for (const o of await almacen.listarCola()) {
+        if (o.estado_local !== 'ACEPTADO' && o.estado_local !== 'OBSERVADO') continue
+        const d = diaDeOperacion(o.datos)
+        if (d) fechas.push(d)
+        else if (o.tipo === 'anulacion') sinFecha = true
+      }
+      const hasta = nucleo.plan_desde ? hastaDondeRefrescar({ ventana: diaLocal(nucleo.desde), cubierto: previo?.cubierto_desde ?? null, fechas, sinFecha }) : null
+      estado = fusionarNucleo(hasta ? null : previo, nucleo)
+      if (hasta) {
+        r.refrescarDesde = hasta
+        r.turnosPrevios = Object.keys(previo?.turnos_completos ?? {})
+      }
+      // B2 (QA 2026-12-18): entre armar el estado y ponerlo en pantalla hay esperas de red; si en ese rato llegó un tramo o un turno,
+      // se vuelve a juntar con lo que haya en pantalla en el momento de ponerlo (no se pisa con un estado viejo)
+      r.rehacer = () => fusionarNucleo(hasta ? null : estadoEnPantalla?.() ?? previo, nucleo)
+      pantallaAlArmar = enPantalla
+      guardarHuellaEstado = hasta ? null : c.guardarHuella // si se pidió refrescar lo viejo, la próxima vuelta baja completo
     }
-    const hasta = nucleo.plan_desde ? hastaDondeRefrescar({ ventana: diaLocal(nucleo.desde), cubierto: previo?.cubierto_desde ?? null, fechas, sinFecha }) : null
-    estado = fusionarNucleo(hasta ? null : previo, nucleo)
-    if (hasta) {
-      r.refrescarDesde = hasta
-      r.turnosPrevios = Object.keys(previo?.turnos_completos ?? {})
-    }
-    // B2 (QA 2026-12-18): entre armar el estado y ponerlo en pantalla hay esperas de red; si en ese rato llegó un tramo o un turno,
-    // se vuelve a juntar con lo que haya en pantalla en el momento de ponerlo (no se pisa con un estado viejo)
-    r.rehacer = () => fusionarNucleo(hasta ? null : estadoEnPantalla?.() ?? previo, nucleo)
-    pantallaAlArmar = enPantalla
   }
-  await almacen.guardarEstado(estado, ahoraIso())
-  r.estado = estado
+  await almacen.guardarEstado(estado as EstadoCampo, ahoraIso())
+  if (guardarHuellaEstado) await guardarHuellaEstado() // 239: la huella se guarda DESPUÉS del estado (nunca se adelanta a lo guardado)
+  r.estado = estado as EstadoCampo
 
   // 3 · Lo aceptado ya está en el estado bajado: sale de la cola
   for (const o of await almacen.listarCola()) {
@@ -213,8 +243,16 @@ async function sincronizarUnaVez(
   // 165: Motores y el panel de Envíos no la muestran: no se pide (0,8 s menos)
   if (modulo !== 'motores' && modulo !== 'envios') {
     try {
-      const { data: bodega, error: eb } = await supabase.rpc('fn_fert_bodega_general')
-      if (!eb && bodega) await almacen.guardarPreferencia(CLAVE_BODEGA_GENERAL, bodega)
+      // 239: igual que el estado: si la bodega no cambió, la base responde «sin cambios» y no se baja de nuevo
+      const hayBodegaGuardada = Boolean(await almacen.leerPreferencia(CLAVE_BODEGA_GENERAL))
+      const b = await pedirCondicional<unknown>(supabase, almacen, 'bodega', {
+        usarHuella: hayBodegaGuardada,
+        original: () => supabase.rpc('fn_fert_bodega_general'),
+      })
+      if (b.tipo === 'datos' && b.datos) {
+        await almacen.guardarPreferencia(CLAVE_BODEGA_GENERAL, b.datos)
+        await b.guardarHuella()
+      }
     } catch {
       /* sin 139, sin señal a medias o sin espacio: se queda lo último guardado */
     }
