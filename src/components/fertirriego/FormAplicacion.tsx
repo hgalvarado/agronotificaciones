@@ -169,6 +169,11 @@ export function FormAplicacion({
   const faltante = historico || correccion ? [] : lineas.filter((l) => l.material_id && Number(l.cantidad.replace(',', '.')) > (saldos.get(l.material_id) ?? 0))
   const firmaFaltante = faltante.map((l) => `${l.material_id}:${l.cantidad.trim()}`).join('|')
   const aceptaNegativo = faltante.length > 0 && aceptada === firmaFaltante
+  // sql/238: estación «sin negativos»: no hay casilla. Sin permiso se bloquea; con «Autorizar saldo» se elige la causa (queda registrada).
+  const sinNeg = Boolean(estacion.sin_negativos) && !historico && !correccion
+  const puedeAutorizar = Boolean(estacion.permisos.autorizar_saldo)
+  const [causaNeg, setCausaNeg] = useState('')
+  const bloqueoNeg = sinNeg && faltante.length > 0 && !(puedeAutorizar && causaNeg)
 
   // Chips: los cercanos y sin aplicar primero; «Ver más» = todos por fecha
   const ordenados = ordenarDdtsParaElegir(ddts, aplicadas, fecha)
@@ -198,7 +203,30 @@ export function FormAplicacion({
   // Aviso compacto FIJO abajo (sobre «Guardar»): no tapa el formulario; solo pide marcar la casilla para guardar
   const nombreFalta = (l: LineaEditable) => productos.materiales.find((m) => m.id === l.material_id)?.descripcion ?? 'producto'
   const avisoSinInventario =
-    faltante.length > 0 ? (
+    faltante.length > 0 && sinNeg ? (
+      <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-950 ring-1 ring-inset ring-red-300" role="alert" data-alerta-sin-negativos>
+        <p className="font-bold">
+          {faltante.map((l) => `${nombreFalta(l)}: hay ${cantidad(saldos.get(l.material_id) ?? 0)}, pones ${l.cantidad}`).join(' · ')}
+        </p>
+        <p className="mt-0.5 leading-snug">Esta estación no acepta saldos negativos.{puedeAutorizar ? ' Elige la causa para autorizarlo:' : ' Corrige la cantidad o registra primero lo que falta.'}</p>
+        {puedeAutorizar && (
+          <div className="mt-1.5 flex flex-wrap gap-1.5" data-causas-negativo>
+            {['Entrega sin registrar', 'Error en saldo inicial o conteo', 'Dosis mayor a la planificada', 'Otra causa'].map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={causaNeg === c}
+                onClick={() => setCausaNeg(causaNeg === c ? '' : c)}
+                className={`min-h-11 rounded-xl border-2 px-3 text-sm font-bold ${causaNeg === c ? 'border-red-700 bg-red-700 text-white' : 'border-red-300 bg-white text-red-900'}`}
+              >
+                {causaNeg === c ? '✓ ' : ''}{c}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    ) : faltante.length > 0 ? (
+
       <label
         className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-900 ring-1 ring-inset ring-red-300"
         role="alert"
@@ -230,7 +258,7 @@ export function FormAplicacion({
   const etiquetaDdt = ddtElegido ? `DDT ${textoDdt(ddtElegido.ddt)} · ${diaCorto(ddtElegido.fecha)}` : eleccion === EXTRA ? 'Extra (fuera del plan)' : '—'
   const seguir: Record<typeof paso, { ok: boolean; motivo: string }> = {
     ddt: { ok: Boolean(turno) && Boolean(eleccion) && Boolean(fecha) && fecha <= ultimoDia, motivo: !turno ? 'Elige el turno' : !eleccion ? 'Elige el DDT del plan o «Extra»' : 'Elige un día que no sea futuro' },
-    productos: { ok: !('error' in lecturaLineas), motivo: 'Escribe la cantidad de al menos un producto' },
+    productos: { ok: !('error' in lecturaLineas) && !bloqueoNeg, motivo: bloqueoNeg ? (puedeAutorizar ? 'Elige la causa abajo' : 'No alcanza en bodega: corrige la cantidad') : 'Escribe la cantidad de al menos un producto' },
     horas: { ok: horasValidas, motivo: 'Revisa las horas de riego' },
     revisa: { ok: true, motivo: '' },
   }
@@ -267,7 +295,8 @@ export function FormAplicacion({
         if (!eleccion) return 'Elige el DDT del plan que estás aplicando, o «Extra» si no es del plan.'
         const r = leerLineas(lineas)
         if ('error' in r) return r.error
-        if (faltante.length && !aceptaNegativo) {
+        if (bloqueoNeg) return puedeAutorizar ? 'Elige la causa para autorizar el saldo negativo.' : 'No alcanza el saldo en bodega y esta estación no acepta negativos.'
+        if (faltante.length && !sinNeg && !aceptaNegativo) {
           return 'No hay inventario suficiente para algún producto. Marca la casilla roja de abajo (sobre el botón Guardar) para confirmar que de verdad se aplicó, o corrige la cantidad.'
         }
         const datos: Record<string, unknown> = {
@@ -279,6 +308,7 @@ export function FormAplicacion({
           lineas: r.lineas,
         }
         if (faltante.length) datos.acepta_negativo = true
+        if (sinNeg && faltante.length && causaNeg) datos.causa_negativo = causaNeg
         // Horas de riego del mismo turno y día, si se escribieron (se valida ANTES de guardar nada)
         let opHoras: Operacion | null = null
         if (puedeHoras && horasEditadas && horasCambiadas(horasEditadas, horasBase)) {
@@ -498,6 +528,7 @@ export function FormAplicacion({
           plan={fechaPlan ? plan : undefined}
           etiquetaCantidad="Aplicado"
           etiquetasGrandes
+          marcarExceso={sinNeg}
           estilo="asistente"
           crearProducto={productos.crearProducto}
         />
