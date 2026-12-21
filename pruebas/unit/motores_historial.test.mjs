@@ -77,3 +77,14 @@ test('fusionarTramo: un tramo que llega tarde y dejaría un hueco se descarta (s
   const justo = { desde: '2026-10-28', hasta: '2026-11-26', hay_mas: true, registros: [reg('y', '2026-11-01')], recepciones: [] }
   assert.equal(fusionarTramo(e, justo, AHORA).cubierto_desde, '2026-10-28')
 })
+
+import { categoriaDe, CATEGORIAS_EVENTO } from '../../src/lib/motores/movimientos.ts'
+test('categoriaDe separa el mantenimiento programado de la falla o arreglo y deja las demás acciones como están', () => {
+  assert.equal(categoriaDe({ tipo: 'registro' }), 'registro')
+  assert.equal(categoriaDe({ tipo: 'recepcion' }), 'recepcion')
+  assert.equal(categoriaDe({ tipo: 'devolucion' }), 'devolucion')
+  assert.equal(categoriaDe({ tipo: 'movimiento' }), 'movimiento')
+  assert.equal(categoriaDe({ tipo: 'mantenimiento', ref: { tipo: 'PREVENTIVO' } }), 'mant_programado')
+  assert.equal(categoriaDe({ tipo: 'mantenimiento', ref: { tipo: 'CORRECTIVO' } }), 'falla')
+  assert.equal(CATEGORIAS_EVENTO.length, 6)
+})

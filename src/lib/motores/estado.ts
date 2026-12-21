@@ -194,6 +194,9 @@ export type AsignacionMotor = {
   destino_devolucion: string | null
   saldo_gal: number | null
   anulado_at: string | null
+  /** Quién lo hizo (sql/245): id y nombre. */
+  registrado_por?: string | null
+  registrado_por_nombre?: string | null
 }
 
 export type NivelSemaforo = 'verde' | 'amarillo' | 'rojo' | 'gris'

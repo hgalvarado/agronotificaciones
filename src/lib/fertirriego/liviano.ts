@@ -59,6 +59,16 @@ export function fusionarLiviano(anterior: EstadoCampo | null, liviano: Partial<E
     bitacora_riego: [],
     mis_operaciones: [],
   }
+  // Las estaciones del liviano reemplazan a las completas, PERO lo que el liviano no trae de cada estación (permisos como «corregir»,
+  // «equipo» o «revisar_saldos», la lista `apoyables`…) se conserva de la completa: antes se perdían y al administrador le desaparecían
+  // los botones «Corregir» y la pestaña «Revisar» de Fertirriego después de trabajar en Motores (2026-12-21).
+  if (Array.isArray(nuevo.estaciones) && base.estaciones.length > 0) {
+    const previas = new Map(base.estaciones.map((e) => [e.id, e]))
+    nuevo.estaciones = nuevo.estaciones.map((e) => {
+      const p = previas.get(e.id)
+      return p ? { ...p, ...e, permisos: { ...p.permisos, ...e.permisos } } : e
+    })
+  }
   return { ...base, ...nuevo }
 }
 
