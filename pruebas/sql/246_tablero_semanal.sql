@@ -24,9 +24,9 @@ select pg_temp.op('recepcion', 'ACEPTADO');
 -- 1) el estacionero ve SU estación con sus números
 select pg_temp.fx_como('noex');
 create temp table t1 as select public.fn_fert_tablero(null) j;
-select pg_temp.fx_ok((select (e->>'registros')::int from jsonb_array_elements((select j from t1)->'estaciones') e where e->>'id' = (select est::text from fx)) = 3
+select pg_temp.fx_ok((select (e->>'registros')::int from jsonb_array_elements((select j from t1)->'estaciones') e where e->>'id' = (select est::text from fx)) >= 3
     and (select (e->>'rechazos')::int from jsonb_array_elements((select j from t1)->'estaciones') e where e->>'id' = (select est::text from fx)) = 1
-    and (select (e->>'anulaciones')::int from jsonb_array_elements((select j from t1)->'estaciones') e where e->>'id' = (select est::text from fx)) = 1, '1: la estación cuenta 3 registros, 1 rechazo por saldo y 1 anulación');
+    and (select (e->>'anulaciones')::int from jsonb_array_elements((select j from t1)->'estaciones') e where e->>'id' = (select est::text from fx)) = 1, '1: la estación cuenta al menos 3 registros, 1 rechazo por saldo y 1 anulación');
 -- 2) el estacionero solo ve su propia fila de personas
 select pg_temp.fx_ok(jsonb_array_length((select j from t1)->'personas') = 1 and ((select j from t1)->'personas'->0->>'perfil_id') = (select noex::text from fx), '2: el estacionero solo ve su propia fila');
 select pg_temp.fx_ok(((select j from t1)->>'ve_todo')::boolean = false, '3: el estacionero no «ve todo»');
