@@ -121,7 +121,7 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
       </VentanaFiltros>
       <ResumenGeneral motores={visibles} pron={pronosticos} />
       <p className="text-xs font-semibold text-slate-700">Ordenar la lista por:</p>
-      <Segmentos etiqueta="Ordenar la lista" valor={orden} onCambiar={fijarOrden} data="orden-general" opciones={[['combustible', '⛽ Diésel'], ['normal', 'Estación'], ['mantenimiento', '🔧 Mantenim.']]} />
+      <Segmentos etiqueta="Ordenar la lista" valor={orden} onCambiar={fijarOrden} data="orden-general" opciones={[['combustible', '⛽ Diésel'], ['mantenimiento', '🔧 Mantenim.'], ['normal', 'Por estación']]} />
       <EstadoConsulta cargando={cargando} error={error} vacio={visibles.length === 0} textoVacio={lista.length === 0 ? 'No hay motores.' : 'No hay motores con esos filtros.'} />
       {orden !== 'normal' && ordenados.map((m) => <FilaCompacta key={m.equipo_id} m={m} p={pronosticos.get(m.equipo_id)!} orden={orden} onToque={() => setFicha(m.equipo_id)} />)}
       {orden === 'normal' && grupos.map((g) => {
@@ -205,12 +205,11 @@ function FilaCompacta({ m, p, orden, onToque }: { m: ResumenMotorAuditor; p: Pro
           <span className="min-w-0 break-words">{m.estado === 'EN_ESTACION' ? (m.estacion ?? 'Sin estación') : (NOMBRE_ESTADO[m.estado] ?? m.estado)}{m.zona ? ` · ${m.zona}` : ''}</span>
           {!verMant && falta !== null && falta > 0 ? <span className="shrink-0 font-semibold text-slate-900">Llenar {cantidad(falta)} gal</span> : null}
         </span>
-        <span className="mt-1.5 block" data-barras-compactas>
-          {verMant ? (
-            m.intervalo_horas ? <BarraFina icono="🔧" nombre="Mantenimiento" pct={b.pct} zona={b.zona} texto={b.texto} /> : null
-          ) : (
-            <BarraFina icono="⛽" nombre="Combustible" pct={m.tanque_id ? tq.pct : null} zona={m.tanque_id ? tq.zona : 'gris'} texto={m.tanque_id ? `${cantidad(m.saldo_gal ?? 0)} de ${cantidad(m.capacidad_gal ?? 0)} gal` : 'sin tanque'} />
+        <span className={`mt-1.5 grid gap-3 ${orden === 'normal' ? 'grid-cols-2' : 'grid-cols-1'}`} data-barras-compactas>
+          {(orden !== 'mantenimiento') && (
+            <BarraFina icono="⛽" nombre="Combustible" pct={m.tanque_id ? tq.pct : null} zona={m.tanque_id ? tq.zona : 'gris'} texto={m.tanque_id ? (orden === 'normal' ? `${cantidad(m.saldo_gal ?? 0)} gal` : `${cantidad(m.saldo_gal ?? 0)} de ${cantidad(m.capacidad_gal ?? 0)} gal`) : 'sin tanque'} />
           )}
+          {(orden !== 'combustible') && (m.intervalo_horas ? <BarraFina icono="🔧" nombre="Mantenimiento" pct={b.pct} zona={b.zona} texto={b.texto} /> : <span />)}
         </span>
       </span>
       <IconChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
