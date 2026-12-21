@@ -38,7 +38,7 @@ export type ModoSelector = 'unica' | 'varios'
 
 const ANCHO = 260
 
-export function SelectorMultiple({
+function SelectorMultipleLista({
   etiqueta,
   opciones,
   valores,
@@ -344,5 +344,40 @@ function Panel({
       </div>
     </div>,
     document.body
+  )
+}
+
+/** Hasta cuántas opciones se muestran como BOTONES (un toque) en vez de lista desplegable (dos o tres toques). */
+export const MAX_OPCIONES_BOTONES = 6
+
+type PropsSelector = Parameters<typeof SelectorMultipleLista>[0]
+
+/**
+ * Con pocas opciones (estaciones, zonas, estados…) lo más rápido es ver todas y tocar: botones de selección, se pueden marcar varias
+ * (pedido 2026-12-20: menos toques). «Todos» = nada marcado. Con más opciones, o si hay que poder crear una, sigue la lista con buscador.
+ */
+export function SelectorMultiple(props: PropsSelector) {
+  const { etiqueta, opciones, valores, onCambiar, onCrear, className = '' } = props
+  if (onCrear || opciones.length === 0 || opciones.length > MAX_OPCIONES_BOTONES) return <SelectorMultipleLista {...props} />
+  const marcados = new Set(valores)
+  const alternar = (v: string) => onCambiar(marcados.has(v) ? valores.filter((x) => x !== v) : [...valores, v])
+  const clase = (on: boolean) => `inline-flex min-h-11 items-center gap-1.5 rounded-xl border-2 px-3.5 text-sm font-bold ${on ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-800 active:bg-slate-50'}`
+  return (
+    <div className={className} role="group" aria-label={etiqueta} data-selector-botones={etiqueta}>
+      <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-600">{etiqueta}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" aria-pressed={valores.length === 0} onClick={() => onCambiar([])} className={clase(valores.length === 0)}>
+          {valores.length === 0 ? '✓ ' : ''}Todos
+        </button>
+        {opciones.map((o) => {
+          const on = marcados.has(o.valor)
+          return (
+            <button key={o.valor} type="button" aria-pressed={on} onClick={() => alternar(o.valor)} data-opcion={o.valor} className={clase(on)}>
+              {on ? '✓ ' : ''}{o.etiqueta}
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }

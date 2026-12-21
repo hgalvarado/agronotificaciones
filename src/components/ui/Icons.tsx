@@ -276,3 +276,10 @@ export const IconFiltro = ({ className }: IconProps) => (
     <path d="M3 5h18l-7 8v6l-4 2v-8L3 5z" />
   </Svg>
 )
+
+/** Jeringa (Inyección): se distingue de la gota de Fertirriego. */
+export const IconInyeccion = ({ className }: IconProps) => (
+  <Svg className={className}>
+    <path d="m18 2 4 4M17 7l3-3M19 9 8.7 19.3a1 1 0 0 1-1.4 0L4.7 16.7a1 1 0 0 1 0-1.4L15 5M9 11l4 4M5 19l-3 3M14 4l6 6" />
+  </Svg>
+)

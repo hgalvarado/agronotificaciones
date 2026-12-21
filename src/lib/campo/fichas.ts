@@ -24,7 +24,7 @@ const FICHAS: FichaConPantalla[] = [
     nombre: 'Inyección',
     descripcion: 'Inyección, drench y aseguramiento de calidad por lote.',
     ruta: '/inyeccion',
-    icono: 'gota',
+    icono: 'inyeccion',
   },
   {
     codigo: 'motores',

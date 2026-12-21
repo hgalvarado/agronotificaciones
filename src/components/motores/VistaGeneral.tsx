@@ -31,6 +31,7 @@ import { DetalleRegistroMotor, fechaCorta } from './DetalleRegistroMotor'
 import { BandaNivel, ChipsSenales, EstadoConsulta, etiquetaMotor, FilaToque, InsigniaNivel } from './ElementosMotor'
 import { BarraMantenimiento } from './BarraMantenimiento'
 import { MedidorTanque } from './MedidorTanque'
+import { barraMantenimiento, medidorTanque, type ZonaIndicador } from '@/lib/motores/indicadores'
 import { ResumenTemporada } from './ResumenTemporada'
 import { BarraVistaHistorial, HojaMotor, type VistaHistorial } from './HojaMotor'
 
@@ -177,33 +178,55 @@ function ResumenGeneral({ motores, pron }: { motores: ResumenMotorAuditor[]; pro
 
 /** UNA fila corta por motor (con 36 motores la pantalla se lee de un vistazo): quién es, dónde está y cuánto diésel le queda. Al tocarla se abre la ficha completa. */
 function FilaCompacta({ m, p, orden, onToque }: { m: ResumenMotorAuditor; p: Pronostico; orden: OrdenGeneral; onToque: () => void }) {
+  // UN solo tema por pantalla: según el orden elegido la fila habla de diésel O de mantenimiento (dato y barra coinciden; nada de dos barras mezcladas)
+  const verMant = orden === 'mantenimiento'
   const nivel = m.ayuda?.nivel ?? 'gris'
   const dias = p.diasCombustible
   const poco = dias !== null && dias < 3
   const falta = paraLlenar(m)
-  const textoDias = !m.tanque_id ? 'Sin tanque' : dias === null ? 'Sin dato' : dias <= 0 ? 'Sin diésel' : `Diésel: ${textoDiasCorto(dias)}`
-  const mant = Boolean(m.intervalo_horas) && p.diasMantenimiento !== null ? (p.diasMantenimiento <= 0 ? 'Mantenimiento ya' : `Mantenimiento: ${textoDiasCorto(p.diasMantenimiento)}`) : null
+  const textoDias = !m.tanque_id ? 'Sin tanque' : dias === null ? '' : dias <= 0 ? 'Sin diésel' : `Alcanza ${textoDiasCorto(dias)}`
   const poMant = p.diasMantenimiento !== null && p.diasMantenimiento < 7
+  const b = barraMantenimiento({ horas: m.horas_desde_mant ?? 0, estimadas: m.horas_est_desde_mant ?? 0, intervalo: m.intervalo_horas ?? null, aviso: m.aviso_horas ?? null })
+  const textoMant = !m.intervalo_horas ? 'Sin intervalo' : p.diasMantenimiento === null ? b.texto : p.diasMantenimiento <= 0 ? 'Le toca ya' : `Le toca en ${textoDiasCorto(p.diasMantenimiento)}`
+  const tq = medidorTanque(m.saldo_gal ?? 0, m.capacidad_gal ?? null)
   return (
     <button type="button" onClick={onToque} data-motor-auditor={m.codigo} className="flex min-h-14 w-full items-center gap-2.5 rounded-xl bg-white py-2 pl-2.5 pr-3 text-left ring-1 ring-inset ring-slate-200 active:bg-slate-50">
-      <BandaNivel nivel={nivel} />
+      <BandaNivel nivel={verMant ? (b.zona === 'gris' ? 'gris' : (b.zona as 'rojo' | 'amarillo' | 'verde')) : (m.tanque_id ? (tq.zona as 'rojo' | 'amarillo' | 'verde' | 'gris') : 'gris')} />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
           <span className="min-w-0 break-words text-[15px] font-semibold leading-tight text-slate-900">{etiquetaMotor(m.codigo, m.nombre)}</span>
-          <span className={`shrink-0 text-sm font-bold ${poco ? 'text-amber-800' : 'text-slate-900'}`}>{poco ? '⚠ ' : ''}{textoDias}</span>
+          {verMant ? (
+            <span className={`shrink-0 text-sm font-bold ${poMant ? 'text-amber-800' : 'text-slate-900'}`}>{poMant ? '⚠ ' : ''}{textoMant}</span>
+          ) : (
+            <span className={`shrink-0 text-sm font-bold ${poco ? 'text-amber-800' : 'text-slate-900'}`}>{poco ? '⚠ ' : ''}{textoDias}</span>
+          )}
         </span>
         <span className="flex items-baseline justify-between gap-2 text-[13px] leading-snug text-slate-700">
           <span className="min-w-0 break-words">{m.estado === 'EN_ESTACION' ? (m.estacion ?? 'Sin estación') : (NOMBRE_ESTADO[m.estado] ?? m.estado)}{m.zona ? ` · ${m.zona}` : ''}</span>
-          {orden === 'mantenimiento' && mant ? (
-            <span className={`shrink-0 font-semibold ${poMant ? 'text-amber-800' : ''}`}>{mant}</span>
-          ) : falta !== null && falta > 0 ? (
-            <span className="shrink-0 font-semibold text-slate-900">Llenar {cantidad(falta)} gal</span>
-          ) : null}
+          {!verMant && falta !== null && falta > 0 ? <span className="shrink-0 font-semibold text-slate-900">Llenar {cantidad(falta)} gal</span> : null}
         </span>
-        {orden !== 'mantenimiento' && poMant && mant ? <span className="block text-[13px] font-semibold text-amber-800">⚠ {mant}</span> : null}
+        <span className="mt-1.5 block" data-barras-compactas>
+          {verMant ? (
+            m.intervalo_horas ? <BarraFina icono="🔧" nombre="Mantenimiento" pct={b.pct} zona={b.zona} texto={b.texto} /> : null
+          ) : (
+            <BarraFina icono="⛽" nombre="Combustible" pct={m.tanque_id ? tq.pct : null} zona={m.tanque_id ? tq.zona : 'gris'} texto={m.tanque_id ? `${cantidad(m.saldo_gal ?? 0)} de ${cantidad(m.capacidad_gal ?? 0)} gal` : 'sin tanque'} />
+          )}
+        </span>
       </span>
       <IconChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
     </button>
+  )
+}
+
+const RELLENO_FINA: Record<ZonaIndicador, string> = { rojo: 'bg-red-600', amarillo: 'bg-amber-500', verde: 'bg-emerald-600', gris: 'bg-slate-300' }
+
+/** Barra fina con icono (se lee de un vistazo: el color y el largo dicen si está bien, sin leer). */
+function BarraFina({ icono, nombre, pct, zona, texto }: { icono: string; nombre: string; pct: number | null; zona: ZonaIndicador; texto: string }) {
+  return (
+    <span className="block min-w-0" role="meter" aria-label={`${nombre}: ${texto}`} aria-valuenow={pct ?? 0} aria-valuemin={0} aria-valuemax={100}>
+      <span className="flex items-center justify-between gap-1 text-[12px] font-semibold text-slate-700"><span aria-hidden="true">{icono}</span><span className="truncate">{texto}</span></span>
+      <span className="mt-0.5 block h-2.5 w-full overflow-hidden rounded-full bg-slate-200"><span className={`block h-full rounded-full ${RELLENO_FINA[zona]}`} style={{ width: `${Math.max(pct ?? 0, pct ? 4 : 0)}%` }} /></span>
+    </span>
   )
 }
 
