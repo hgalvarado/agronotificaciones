@@ -34,6 +34,13 @@ select pg_temp.fx_ok(pg_temp.intenta(format('select public.fn_fert_conteo_pedir(
 select pg_temp.fx_como('noex');
 create temp table v4 as select public.fn_fert_conteo_pendientes((select est from fx)) as j;
 select pg_temp.fx_ok(jsonb_array_length((select j from v4)) = 1 and (select j from v4)::text not like '%saldo%' and (select j from v4)::text not like '%sistema%', '4: el estacionero ve el pedido sin ninguna cifra del sistema');
+-- 4b) (243) solo el TITULAR: otra persona de la estación (con permisos) no lo ve, no lo responde, y la alerta va dirigida al titular
+select pg_temp.fx_como('sup');
+select pg_temp.fx_ok(public.fn_fert_conteo_pendientes((select est from fx)) = '[]'::jsonb, '4b: quien no es titular no ve el pedido');
+select pg_temp.fx_ok(pg_temp.intenta(format('select public.fn_fert_conteo_responder(%L, ''[]''::jsonb, null)', (select id from p2))) like '%titular%', '4c: quien no es titular no lo responde');
+select pg_temp.fx_como('adm');
+select pg_temp.fx_ok((select datos->>'solo_perfil' from public.alertas where clave = 'conteo|' || (select id from p2)) = (select noex::text from fx), '4d: la alerta va dirigida solo al titular');
+select pg_temp.fx_como('noex');
 -- 5) no puede ver la revisión
 select pg_temp.fx_ok(pg_temp.intenta(format('select public.fn_fert_conteo_revision(%L)', (select est from fx))) like '%No tienes permiso%', '5: el estacionero no ve la revisión');
 -- 6) conteo que NO cuadra: no cambia el saldo y no revela el resultado
