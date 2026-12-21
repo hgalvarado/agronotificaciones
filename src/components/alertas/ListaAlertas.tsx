@@ -1,5 +1,6 @@
 'use client'
 
+import { BotonFiltros } from '@/components/ui/BotonFiltros'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
@@ -131,9 +132,7 @@ export function ListaAlertas({ yoId, puedeConfigurar = false }: { yoId?: string;
       {error && <Alerta tono="ambar">{error}</Alerta>}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Boton variante="secundario" tamano="sm" className="min-h-11" onClick={() => setFiltros((v) => !v)} aria-expanded={filtros} data-filtros-alternar>
-          Filtros{activos > 0 ? ` · ${activos}` : ''}
-        </Boton>
+        <BotonFiltros abierto={filtros} activos={activos} onAlternar={() => setFiltros((v) => !v)} data-filtros-alternar="" />
         <Boton variante="fantasma" tamano="sm" className="min-h-11" onClick={() => void cargar(true)}>
           Actualizar
         </Boton>

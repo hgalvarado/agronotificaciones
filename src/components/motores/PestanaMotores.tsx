@@ -201,34 +201,27 @@ export function DetalleMotor({
           {motor.nombre}
           {motor.modelo ? ` · ${motor.modelo}` : ''}
         </p>
-        {instalado && puedeRegistrar && (
-          <div className="mt-1 flex gap-2">
-            <Boton className="min-h-14 flex-1 text-base" onClick={() => onAccion('registro')} data-registro-diario>
-              Registrar día
-            </Boton>
-            {motor.tanque && (
-              <Boton variante="secundario" className="min-h-14 flex-1 text-base" onClick={() => onAccion('recibir')} data-recibir-combustible-detalle>
-                Llegó combustible
-              </Boton>
-            )}
-          </div>
-        )}
-        <h3 className="mt-1 text-lg font-semibold text-slate-900">¿Qué más puedo hacer?</h3>
+        <h3 className="mt-1 text-lg font-semibold text-slate-900">Lo que puedes hacer con este motor</h3>
         <ul className="flex flex-col gap-2" data-acciones-motor>
           {[
-            { id: 'historial', ver: true, titulo: 'Ver lo registrado', texto: 'Lo que se anotó de este motor.', dato: 'data-historial-motor' },
-            { id: 'falla', ver: puedeReportarFalla, titulo: 'Falla o arreglo', texto: 'Banda, fuga… no cambia el contador.', dato: 'data-reportar-falla' },
-            { id: 'mantenimiento', ver: puedeMantenimiento, titulo: 'Mantenimiento programado', texto: 'Aceite, filtros… el contador vuelve a 0.', dato: 'data-registrar-mantenimiento' },
-            { id: 'reemplazo', ver: instalado && puedeReemplazar, titulo: 'El motor se dañó', texto: 'Poner otro mientras lo arreglan.', dato: 'data-reemplazo-motor' },
-            { id: 'mover', ver: instalado && puedeMover, titulo: 'Pasar a otra estación', texto: 'Mover el motor a otra estación.', dato: 'data-mover-motor' },
-            { id: 'retirar', ver: instalado && puedeRetirar, titulo: 'Sacar de la estación', texto: 'El motor ya no está aquí.', dato: 'data-retirar-motor' },
+            { id: 'registro', ver: instalado && puedeRegistrar, titulo: 'Registrar el día de trabajo', texto: 'Horómetro, visor y combustible usado hoy.', dato: 'data-registro-diario' },
+            { id: 'recibir', ver: instalado && puedeRegistrar && Boolean(motor.tanque), titulo: 'Registrar combustible que llegó', texto: 'Cuando entra diésel al tanque de este motor.', dato: 'data-recibir-combustible-detalle' },
+            { id: 'falla', ver: puedeReportarFalla, titulo: 'Registrar una falla o reparación', texto: 'Banda, fuga, ruido… queda anotado. No reinicia el mantenimiento.', dato: 'data-reportar-falla' },
+            { id: 'mantenimiento', ver: puedeMantenimiento, titulo: 'Registrar mantenimiento programado', texto: 'Preventivo: cambio de filtros y aceite. El contador vuelve a 0.', dato: 'data-registrar-mantenimiento' },
+            { id: 'reemplazo', ver: instalado && puedeReemplazar, titulo: 'Motor dañado: poner otro en su lugar', texto: 'Este queda en reparación y otro trabaja con el mismo tanque.', dato: 'data-reemplazo-motor' },
+            { id: 'mover', ver: instalado && puedeMover, titulo: 'Pasar el motor a otra estación', texto: 'Se lo lleva otra estación; el tanque se queda aquí.', dato: 'data-mover-motor' },
+            { id: 'retirar', ver: instalado && puedeRetirar, titulo: 'Sacar el motor de la estación', texto: 'Ya no trabaja aquí (taller, retiro…).', dato: 'data-retirar-motor' },
+            { id: 'historial', ver: true, titulo: 'Ver lo registrado de este motor', texto: 'Días, combustible, fallas y mantenimientos.', dato: 'data-historial-motor' },
           ]
             .filter((x) => x.ver)
-            .map((x) => (
+            .map((x, i) => (
               <li key={x.id}>
-                <button type="button" onClick={() => onAccion(x.id as AccionMotor)} {...{ [x.dato]: '' }} className="flex min-h-14 w-full flex-col items-start justify-center rounded-xl bg-white px-3.5 py-2 text-left ring-1 ring-inset ring-slate-300 active:bg-slate-50">
-                  <span className="text-base font-semibold text-slate-900">{x.titulo}</span>
-                  <span className="text-sm text-slate-700">{x.texto}</span>
+                <button type="button" onClick={() => onAccion(x.id as AccionMotor)} {...{ [x.dato]: '' }} className="flex min-h-14 w-full items-center gap-3 rounded-xl bg-white px-3 py-2 text-left ring-1 ring-inset ring-slate-300 active:bg-slate-50">
+                  <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-700 text-sm font-bold text-white">{i + 1}</span>
+                  <span className="min-w-0">
+                    <span className="block text-base font-semibold leading-tight text-slate-900">{x.titulo}</span>
+                    <span className="block text-sm leading-snug text-slate-700">{x.texto}</span>
+                  </span>
                 </button>
               </li>
             ))}

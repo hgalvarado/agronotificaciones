@@ -6,6 +6,7 @@
  * La ve quien tiene «Vista general» o «Auditar» (y el administrador); no puede registrar ni modificar nada.
  */
 
+import { BotonFiltros } from '@/components/ui/BotonFiltros'
 import { useMemo, useState } from 'react'
 import { IconChevronRight } from '@/components/ui/Icons'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
@@ -89,9 +90,7 @@ export function VistaGeneral({ generadoPor }: { generadoPor: string }) {
   return (
     <div className="flex flex-col gap-2" data-vista-general>
       <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={() => setFiltros((v) => !v)} aria-expanded={filtros} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-300" data-filtros-general>
-          Filtros{activos > 0 ? ` · ${activos} activo${activos === 1 ? '' : 's'}` : ''}
-        </button>
+        <BotonFiltros abierto={filtros} activos={activos} onAlternar={() => setFiltros((v) => !v)} data-filtros-general="" />
         <span className="text-xs text-slate-500">{visibles.length} de {lista.length} motores</span>
         <Boton tamano="sm" variante="fantasma" className="min-h-11" onClick={recargar} data-actualizar-general>
           Actualizar
@@ -357,9 +356,7 @@ function FichaMotorAuditor({ equipoId, generadoPor, temporadas, temporadasListas
 
             <div className="mt-2 flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">Días registrados ({registros.length})</h3>
-              <button type="button" onClick={() => setFiltros((v) => !v)} aria-expanded={filtros} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-300">
-                Filtros{activos > 0 ? ` · ${activos}` : ''}
-              </button>
+              <BotonFiltros abierto={filtros} activos={activos} onAlternar={() => setFiltros((v) => !v)} />
             </div>
             {filtros && (
               <div className="flex flex-col gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-slate-200">

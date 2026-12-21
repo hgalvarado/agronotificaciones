@@ -237,7 +237,7 @@ export function FormRegistroMotor({
 
   return (
     <MarcoRegistro
-      titulo={`${corregir ? 'Corregir registro' : 'Registro diario'} · ${motor.codigo}`}
+      titulo={`${corregir ? 'Corregir registro' : 'Registrar el día de trabajo'} · ${motor.codigo}`}
       {...(corregir ? { permiso: 'anular' as const, sinCustodia: true, textoGuardar: 'Guardar corrección' } : {})}
       estacion={estacion}
       yo={yo}
@@ -306,7 +306,7 @@ export function FormRegistroMotor({
         const nuevo = crearOperacion('motor_registro_diario', { ...a.datos, ...(esHistorico ? { historica: true } : {}), ...datosCorreccion }, {
           ubicacion,
           enNombreDe: nombreDe,
-          resumen: `${corregir && !silencio ? 'Registro CORREGIDO' : esHistorico ? 'Registro HISTÓRICO' : 'Registro diario'} · ${motor.codigo} · ${fmtFecha(fecha).slice(0, 5)}${calc.horas !== null ? ` · ${calc.horas} h` : ''}`,
+          resumen: `${corregir && !silencio ? 'Registro CORREGIDO' : esHistorico ? 'Registro HISTÓRICO' : 'Registrar el día de trabajo'} · ${motor.codigo} · ${fmtFecha(fecha).slice(0, 5)}${calc.horas !== null ? ` · ${calc.horas} h` : ''}`,
         })
         return [nuevo]
       }}
@@ -378,14 +378,14 @@ export function FormRegistroMotor({
 
       <Seccion>Control de horas del motor</Seccion>
       <div className="grid grid-cols-2 gap-3">
-        <Campo etiqueta="Horómetro inicial" requerido>
+        <Campo etiqueta="Horómetro al empezar" requerido>
           <CajaNumero valor={horoIniTxt} onCambiar={setHoroIni} dato="data-horo-ini" etiqueta="Horómetro inicial" deshabilitado={horoMalo} />
         </Campo>
-        <Campo etiqueta="Horómetro final" requerido>
+        <Campo etiqueta="Horómetro al terminar" requerido>
           <CajaNumero valor={horoFinEf} onCambiar={setHoroFin} dato="data-horo-fin" etiqueta="Horómetro final" deshabilitado={horoMalo} />
         </Campo>
         <Calculado etiqueta="Horas" valor={horasVivo === null ? '—' : String(horasVivo)} dato="data-horas" />
-        <Campo etiqueta="Revoluciones (opcional)">
+        <Campo etiqueta="Revoluciones por minuto (opcional)">
           <CajaNumero valor={rpm} onCambiar={setRpm} dato="data-rpm" etiqueta="Revoluciones del motor" />
         </Campo>
       </div>
@@ -397,10 +397,10 @@ export function FormRegistroMotor({
 
       <Seccion>Lectura de visor del tanque</Seccion>
       <div className="grid grid-cols-2 gap-3">
-        <Campo etiqueta="Galones iniciales" requerido>
+        <Campo etiqueta="Visor al empezar (galones)" requerido>
           <CajaNumero valor={visorIniTxt} onCambiar={setVisorIni} dato="data-visor-ini" etiqueta="Galones iniciales del visor" />
         </Campo>
-        <Campo etiqueta="Galones finales" requerido>
+        <Campo etiqueta="Visor al terminar (galones)" requerido>
           <CajaNumero valor={visorFinEf} onCambiar={setVisorFin} dato="data-visor-fin" etiqueta="Galones finales del visor" />
         </Campo>
         <Calculado etiqueta="Galones gastados" valor={calc.gastado === null ? '—' : String(calc.gastado)} dato="data-gastado" />
@@ -448,7 +448,7 @@ export function FormRegistroMotor({
         </Campo>
       )}
       <Campo etiqueta={horoCambiado || visorCambiado ? 'Observaciones (obligatorias con el cambio)' : 'Observaciones'} requerido={horoCambiado || visorCambiado}>
-        <AreaTexto value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} placeholder="Opcional" data-comentario />
+        <AreaTexto value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} placeholder="Ej.: se paró por lluvia (opcional)" data-comentario />
       </Campo>
     </MarcoRegistro>
   )

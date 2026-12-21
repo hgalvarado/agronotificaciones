@@ -7,6 +7,7 @@
  * filas y «Ver más». Las señales se calculan aquí con las reglas de la base, así que funcionan sin señal.
  */
 
+import { BotonFiltros } from '@/components/ui/BotonFiltros'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Boton, Insignia } from '@/components/ui/Primitivos'
 import { EliminarPorCompleto } from '@/components/fertirriego/EliminarPorCompleto'
@@ -457,15 +458,7 @@ export function PestanaHistorial({
       </div>
       <ResumenTemporada cifras={cifras} subtitulo={desde || hasta ? 'Fechas elegidas' : cubierto ? `Desde el ${fechaCorta(cubierto)}` : (estado.temporada?.nombre ?? 'Últimos días')} />
       <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setFiltrosAbiertos((v) => !v)}
-          aria-expanded={filtrosAbiertos}
-          className="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-300"
-          data-filtros-historial-motor
-        >
-          Filtros{activos > 0 ? ` · ${activos} activo${activos === 1 ? '' : 's'}` : ''}
-        </button>
+        <BotonFiltros abierto={filtrosAbiertos} activos={activos} onAlternar={() => setFiltrosAbiertos((v) => !v)} data-filtros-historial-motor="" />
         <span className="text-xs text-slate-500">{vista === 'tabla' ? `${secciones.reduce((n, x) => n + x.filas.length, 0)} días` : `${visibles.length} movimiento${visibles.length === 1 ? '' : 's'}`}</span>
       </div>
       <BarraVistaHistorial vista={vista} onVista={setVista} onExportar={exportar} puedeExportar={secciones.some((x) => x.filas.length > 0)} />

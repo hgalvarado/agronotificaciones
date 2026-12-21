@@ -68,12 +68,12 @@ export function FormReemplazoMotor({
     [modo, estado, estacion.id, estaciones])
   const elegido = candidatos.find((c) => c.equipo_id === sustituto) ?? null
   const sustitutoCodigo = reemplazo?.sustituto_codigo ?? 'el sustituto'
-  const titulo = modo === 'inicio' ? `Reemplazo temporal · ${codigo}` : `Reactivar · ${codigo}`
+  const titulo = modo === 'inicio' ? `Motor dañado: poner otro · ${codigo}` : `Reactivar · ${codigo}`
 
   return (
     <MarcoRegistro
       titulo={titulo}
-      textoGuardar={modo === 'inicio' ? 'Poner en reparación' : 'Reactivar motor'}
+      textoGuardar={modo === 'inicio' ? 'Guardar el cambio de motor' : 'Reactivar motor'}
       textoCancelar="Regresar"
       estacion={estacion}
       yo={yo}
@@ -102,12 +102,12 @@ export function FormReemplazoMotor({
     >
       <p className="rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-800" data-ayuda-reemplazo>
         {modo === 'inicio'
-          ? `${codigo} queda en reparación aquí. El otro motor usa su tanque.`
+          ? `${codigo} queda en reparación en esta estación. El motor que elijas trabaja con el mismo tanque. Cuando lo arreglen, lo reactivas y el otro regresa a donde estaba.`
           : `${codigo} vuelve a su tanque. ${sustitutoCodigo} ${reemplazo?.origen_estacion ? `regresa a ${reemplazo.origen_estacion}` : 'queda sin estación'}.`}
       </p>
 
       {modo === 'inicio' && (
-        <Campo etiqueta="Motor que lo reemplaza" requerido>
+        <Campo etiqueta="¿Qué motor va a trabajar en su lugar?" requerido>
           {candidatos.length > 0 ? (
             <div data-selector-sustituto>
               <SelectorBuscable
@@ -132,17 +132,17 @@ export function FormReemplazoMotor({
         </Campo>
       )}
 
-      <Campo etiqueta={modo === 'inicio' ? 'Horómetro del motor que entra' : `Horómetro de ${codigo}`}>
+      <Campo etiqueta={modo === 'inicio' ? 'Horómetro del motor que entra a trabajar' : `Horómetro de ${codigo}`}>
         <input inputMode="decimal" value={horometro} onChange={(e) => setHorometro(e.target.value.replace(/[^\d.,]/g, ''))}
           aria-label="Horómetro" data-horometro-reemplazo className={claseNumero} />
       </Campo>
-      <Campo etiqueta={modo === 'inicio' ? `Horómetro de ${codigo} (opcional)` : `Horómetro de ${sustitutoCodigo} (opcional)`}>
+      <Campo etiqueta={modo === 'inicio' ? `Horómetro del motor dañado ${codigo} (opcional)` : `Horómetro de ${sustitutoCodigo} (opcional)`}>
         <input inputMode="decimal" value={horometroOtro} onChange={(e) => setHorometroOtro(e.target.value.replace(/[^\d.,]/g, ''))}
           aria-label="Horómetro del otro motor" data-horometro-otro className={claseNumero} />
       </Campo>
 
       {modo === 'inicio' && (
-        <Campo etiqueta="¿Qué le pasó? (opcional)">
+        <Campo etiqueta="¿Qué le pasó al motor? (opcional)">
           <AreaTexto value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} placeholder="Ej.: se dañó la bomba" data-motivo-reemplazo />
         </Campo>
       )}

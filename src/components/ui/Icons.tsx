@@ -270,3 +270,9 @@ export const IconStar = ({ className, relleno = false }: IconProps & { relleno?:
     />
   </Svg>
 )
+
+export const IconFiltro = ({ className }: IconProps) => (
+  <Svg className={className}>
+    <path d="M3 5h18l-7 8v6l-4 2v-8L3 5z" />
+  </Svg>
+)

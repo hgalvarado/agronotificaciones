@@ -5,6 +5,7 @@
  * «Registros de la temporada» de AgroMétricas). Selectores con búsqueda y «Única / Varios». Solo presentación.
  */
 
+import { BotonFiltros } from '@/components/ui/BotonFiltros'
 import { useState } from 'react'
 import { Campo, Entrada } from '@/components/ui/Primitivos'
 import { SelectorMultiple, type OpcionSelector } from '@/components/ui/SelectorMultiple'
@@ -29,23 +30,9 @@ export function FiltrosHistorialInyeccion({
   const poner = (c: Partial<FiltrosInyeccion>) => onCambiar({ ...filtros, ...c })
   return (
     <div className="rounded-xl bg-white px-3 ring-1 ring-inset ring-slate-200">
-      <button
-        type="button"
-        onClick={() => setAbierto((a) => !a)}
-        aria-expanded={abierto}
-        data-filtros-iny-alternar
-        className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
-      >
-        <span className="flex items-center gap-2 text-sm font-bold text-slate-900">
-          Filtros
-          {activos > 0 && (
-            <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white" data-filtros-iny-activos>
-              {activos} activo{activos === 1 ? '' : 's'}
-            </span>
-          )}
-        </span>
-        <span className="text-xs font-semibold text-brand-700">{abierto ? 'Ocultar ▲' : 'Mostrar ▼'}</span>
-      </button>
+      <div className="py-2">
+        <BotonFiltros abierto={abierto} activos={activos} onAlternar={() => setAbierto((a) => !a)} data-filtros-iny-alternar="" />
+      </div>
       <div hidden={!abierto} className="flex flex-col gap-3 pb-3 pt-1" data-filtros-iny>
         <div className="grid grid-cols-2 gap-3">
           <Campo etiqueta="Aplicado desde">
