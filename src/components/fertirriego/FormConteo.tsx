@@ -99,6 +99,7 @@ export function FormConteo({
         actual: pasoN,
         total: pasos.length,
         pregunta: PREGUNTA[paso],
+        guia: { id: 'contar', paso },
         nota: paso === 'productos' ? 'Escribe lo que hay físicamente. Lo que no cuentes, déjalo vacío.' : undefined,
         puedeSeguir: seguir[paso].ok,
         motivo: seguir[paso].motivo,

@@ -251,6 +251,7 @@ export function FormAplicacion({
         actual: pasoN,
         total: pasos.length,
         pregunta: PREGUNTA[paso],
+        guia: { id: 'aplicar', paso },
         nota: paso !== 'ddt' && t ? `${t.turno}${t.ciclo ? ` · ${t.ciclo}` : ''} · ${etiquetaDdt}` : undefined,
         puedeSeguir: seguir[paso].ok,
         motivo: seguir[paso].motivo,

@@ -10,6 +10,7 @@
  *   - Sin una de las dos, no se registra (se explica por qué).
  */
 
+import { GuiaPaso } from '@/components/ayuda/GuiaPaso'
 import { crearAccionUnica } from '@/lib/ui/accionUnica'
 import { useEffect, useRef, useState } from 'react'
 import { Modal } from '@/components/ui/Modal'
@@ -39,6 +40,8 @@ export type Asistente = {
   onSiguiente: () => void
   /** Aviso fijo solo en el último paso (además de `avisoPie`, que sale siempre). */
   avisoUltimo?: React.ReactNode
+  /** Ayuda corta de este paso (lib/ayuda/guias.ts). */
+  guia?: { id: string; paso: string }
 }
 
 /** «hoy a las 10:32» o «el 11/11 a las 18:05» (hora de Honduras). */
@@ -392,6 +395,7 @@ export function MarcoRegistro({
           </div>
         )}
         {asistente && <EncabezadoPaso actual={asistente.actual} total={asistente.total} pregunta={asistente.pregunta} nota={asistente.nota} />}
+        {asistente?.guia && <GuiaPaso key={`${asistente.guia.id}.${asistente.guia.paso}`} id={asistente.guia.id} paso={asistente.guia.paso} />}
         {children}
       </div>
     </Modal>
