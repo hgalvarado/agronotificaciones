@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { IconoMenu } from '@/components/ui/iconosMenu'
 import type { ModuloCampo } from '@/lib/campo/fichas'
-import { useLetraGrande } from '@/lib/campo/letraGrande'
+import { ROTULO_LETRA, useLetraGrande } from '@/lib/campo/letraGrande'
 
 /**
  * Franja de arriba de cada módulo de Campo: el nombre del módulo centrado y grande (que se vea a simple vista dónde está
@@ -11,7 +11,7 @@ import { useLetraGrande } from '@/lib/campo/letraGrande'
  * Envuelve también la clase `campo-legible` (contraste base para todos) a través de `ContenedorCampo`.
  */
 export function EncabezadoModulo({ titulo, icono, subtitulo, compacto = false, modulos, actual }: { titulo: string; icono: string; subtitulo?: string | null; compacto?: boolean; /** Los módulos de Campo que la persona puede abrir: con 2 o más, la franja pasa a ser pestañas para cambiar de uno a otro sin salir. */ modulos?: ModuloCampo[]; actual?: string }) {
-  const { activa, alternar } = useLetraGrande()
+  const { nivel, activa, alternar } = useLetraGrande()
   if (modulos && modulos.length > 1) {
     return (
       <header data-encabezado-modulo={titulo} className="flex items-center gap-2 rounded-2xl bg-brand-700 p-1.5 text-white shadow-sm">
@@ -35,13 +35,14 @@ export function EncabezadoModulo({ titulo, icono, subtitulo, compacto = false, m
         <button
           type="button"
           aria-pressed={activa}
-          aria-label={activa ? 'Ver mejor: letra grande activada. Toca para quitarla' : 'Ver mejor: poner letra grande y más contraste'}
+          aria-label={`Tamaño de letra: ${ROTULO_LETRA[nivel]}. Toca para cambiarlo`}
           onClick={alternar}
           data-ver-mejor={activa ? 'si' : 'no'}
+          data-nivel-letra={nivel}
           className={`flex min-h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl leading-none ring-2 ring-inset ring-white focus:outline-none focus-visible:ring-4 ${activa ? 'bg-white text-brand-800' : 'bg-transparent text-white'}`}
         >
           <span className="text-lg font-extrabold" aria-hidden="true">Aa</span>
-          <span className="sr-only">Ver mejor</span>
+          <span className="sr-only">Tamaño de letra: {ROTULO_LETRA[nivel]}</span>
         </button>
       </header>
     )
@@ -60,13 +61,14 @@ export function EncabezadoModulo({ titulo, icono, subtitulo, compacto = false, m
         <button
           type="button"
           aria-pressed={activa}
-          aria-label={activa ? 'Ver mejor: letra grande activada. Toca para quitarla' : 'Ver mejor: poner letra grande y más contraste'}
+          aria-label={`Tamaño de letra: ${ROTULO_LETRA[nivel]}. Toca para cambiarlo`}
           onClick={alternar}
           data-ver-mejor={activa ? 'si' : 'no'}
+          data-nivel-letra={nivel}
           className={`flex min-h-12 shrink-0 flex-col items-center justify-center rounded-xl px-3 leading-none ring-2 ring-inset ring-white focus:outline-none focus-visible:ring-4 ${activa ? 'bg-white text-brand-800' : 'bg-transparent text-white'}`}
         >
           <span className="text-xl font-extrabold" aria-hidden="true">Aa</span>
-          <span className="mt-0.5 text-xs font-bold">{activa ? '✓ Ver mejor' : 'Ver mejor'}</span>
+          <span className="mt-0.5 text-xs font-bold">{ROTULO_LETRA[nivel]}</span>
         </button>
       </header>
     )
@@ -84,9 +86,10 @@ export function EncabezadoModulo({ titulo, icono, subtitulo, compacto = false, m
           aria-pressed={activa}
           onClick={alternar}
           data-ver-mejor={activa ? 'si' : 'no'}
+          data-nivel-letra={nivel}
           className={`min-h-11 rounded-full px-4 text-sm font-bold ring-2 ring-inset ring-white focus:outline-none focus-visible:ring-4 ${activa ? 'bg-white text-brand-800' : 'bg-brand-800 text-white'}`}
         >
-          {activa ? '✓ Ver mejor (activado)' : 'Aa  Ver mejor'}
+          Aa  Letra: {ROTULO_LETRA[nivel]}
         </button>
       </div>
     </header>
