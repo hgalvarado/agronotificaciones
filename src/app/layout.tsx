@@ -39,16 +39,17 @@ export const viewport: Viewport = {
  * veía enorme; ahora la página se diseña SIEMPRE a 434 px (el ancho con que se ve en el teléfono del usuario, ajustado a «pequeño»)
  * y el navegador la reduce para que quepa. Quien necesite ver más grande usa el botón «Aa» (Ver mejor), que está para eso.
  * En horizontal, en tabletas o computadora y en pantallas de 431 px o más, no toca nada. Corre ANTES de pintar para que no haya salto.
+ * La página trae DOS etiquetas de viewport (la de Next y la propia): Chrome toma la ÚLTIMA, así que se cambian TODAS (con una sola, no se aplicaba).
  * El ancho de diseño vive en UNA constante (`DISENO`): para cambiar el tamaño de toda la plataforma se cambia solo ese número.
  */
 const GUION_VISTA = `(function(){try{
 var DISENO=434,MIN=DISENO-3,NORMAL='width=device-width,initial-scale=1,maximum-scale=1';
 function ajustar(){
-var m=document.querySelector('meta[name=viewport]');if(!m)return;
+var ms=document.querySelectorAll('meta[name=viewport]');if(!ms.length)return;
 var tactil=('ontouchstart' in window)||(navigator.maxTouchPoints>0);
 var w=Math.min(screen.width,screen.height),vertical=screen.height>=screen.width||window.innerHeight>=window.innerWidth;
-var c=(tactil&&vertical&&w>0&&w<MIN)?'width='+DISENO+',user-scalable=no':NORMAL;
-if(m.getAttribute('content')!==c)m.setAttribute('content',c);
+var e=w/DISENO,c=(tactil&&vertical&&w>0&&w<MIN)?'width='+DISENO+',initial-scale='+e.toFixed(4)+',minimum-scale='+e.toFixed(4)+',maximum-scale='+e.toFixed(4)+',user-scalable=no':NORMAL;
+for(var i=0;i<ms.length;i++){if(ms[i].getAttribute('content')!==c)ms[i].setAttribute('content',c);}
 }
 ajustar();
 window.addEventListener('resize',ajustar);window.addEventListener('orientationchange',ajustar);window.addEventListener('pageshow',ajustar);
