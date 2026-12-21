@@ -94,6 +94,7 @@ export const GUIAS: Record<string, Record<string, Burbuja[]>> = {
   // ---------------------------------------------------------------- Motores
   motor_dia: {
     '1': [
+      { objetivo: '[data-medidores-abrir]', texto: '⚠ ¿Se dañó un medidor? Avisa aquí' },
       { objetivo: '[data-horo-ini]', texto: '⏱ Horómetro con que empezó' },
       { objetivo: '[data-horo-fin]', texto: '⏱ Horómetro con que terminó' },
       { objetivo: '[data-rpm]', texto: '🔄 Anota las revoluciones (RPM)' },
