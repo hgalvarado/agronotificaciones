@@ -13,6 +13,7 @@ import { createClient } from '@/lib/supabase/client'
 import { AlmacenLocal } from './almacenLocal'
 import { EVENTO_COLA_CAMBIO } from '@/lib/campo/eventos'
 import { esperaMs } from '@/lib/errores/cola'
+import { tocaAlVolver } from '@/lib/campo/frenoVuelta'
 import { enviarLatido, registrarError } from '@/lib/errores/registrador'
 import { quitarDocumentoDelEstado } from './eliminar'
 import { ocultarCorregidos, type LlamadaCorregir } from './corregir'
@@ -65,6 +66,8 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
   // Reintento con espera creciente (118): tras una falla no se insiste cada minuto, se espera 5 s, 10 s, 20 s… (tope 5 min)
   const fallos = useRef(0)
   const proximo = useRef(0)
+  /** Instante de la última sincronización buena (para no volver a bajar todo al volver a la pantalla; ver frenoVuelta.ts). */
+  const ultimaBuena = useRef(0)
 
   /** Quita al instante un documento eliminado (sql/119) del estado en pantalla; la sincronización trae después la verdad. */
   const quitarDocumento = useCallback((documentoId: string) => {
@@ -116,6 +119,7 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     } else {
       fallos.current = 0
       proximo.current = 0
+      ultimaBuena.current = Date.now()
     }
     await recargarCola()
     setLlaves(await almacen.current.leerLlaves())
@@ -179,7 +183,11 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
   // Volvió la señal / volvió a la pantalla / cada minuto si hay pendientes
   useEffect(() => {
     const alVolver = () => {
-      if (document.visibilityState === 'visible') void sincronizarAhora()
+      if (document.visibilityState !== 'visible') return
+      // Egress: al volver NO se baja de nuevo si se acaba de bajar (salvo que haya envíos pendientes en la cola)
+      const hayPendientes = cola.some((o) => o.estado_local === 'PENDIENTE')
+      if (!hayPendientes && !tocaAlVolver(ultimaBuena.current, Date.now(), estadoRef.current?.estaciones?.length ?? 0)) return
+      void sincronizarAhora()
     }
     const enLinea = () => {
       fallos.current = 0

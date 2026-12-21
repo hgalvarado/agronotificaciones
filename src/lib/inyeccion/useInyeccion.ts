@@ -16,6 +16,7 @@ import { esperaMs } from '@/lib/errores/cola'
 import { AlmacenLocal } from '@/lib/fertirriego/almacenLocal'
 import type { EstadoInyeccion } from './estado'
 import { pedirCondicional } from '@/lib/campo/condicional'
+import { tocaAlVolver } from '@/lib/campo/frenoVuelta'
 
 const CLAVE = 'iny_estado'
 
@@ -31,6 +32,7 @@ export function useInyeccion(usuarioId: string) {
   const fallos = useRef(0)
   const proximo = useRef(0)
   const enCurso = useRef(false)
+  const ultimaBajada = useRef(0)
   /** 193: bajada manual pedida mientras otra corría (p. ej. el enlace de una alerta): al terminar se hace UNA más. */
   const otraVuelta = useRef(false)
 
@@ -77,6 +79,7 @@ export function useInyeccion(usuarioId: string) {
         setError(sinRed ? 'Sin señal: se muestra lo último que se bajó.' : mensaje || 'No se pudo actualizar Inyección.')
       } finally {
         enCurso.current = false
+        ultimaBajada.current = Date.now()
         setCargando(false)
         if (otraVuelta.current) {
           otraVuelta.current = false
@@ -117,7 +120,8 @@ export function useInyeccion(usuarioId: string) {
   // Volvió la señal / volvió a la pantalla (con el freno de siempre)
   useEffect(() => {
     const alVolver = () => {
-      if (document.visibilityState === 'visible') void bajar(false)
+      // Egress: al volver NO se baja de nuevo si se acaba de bajar (frenoVuelta.ts)
+      if (document.visibilityState === 'visible' && tocaAlVolver(ultimaBajada.current, Date.now())) void bajar(false)
     }
     const enLinea = () => void bajar(false)
     window.addEventListener('online', enLinea)
