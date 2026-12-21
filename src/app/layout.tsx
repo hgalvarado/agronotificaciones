@@ -34,18 +34,20 @@ export const viewport: Viewport = {
 }
 
 /**
- * Tamaño «normal» en cualquier teléfono. Si la persona tiene el teléfono con «Tamaño de pantalla» grande (la pantalla útil
- * se encoge: 320, 300 px…), la página se diseña a 380 px y el navegador la reduce para que quepa: se ve igual que en un
- * teléfono normal (botones, letras y espacios del mismo tamaño relativo). En horizontal, o en pantallas de 380 px o más,
- * no toca nada. Corre ANTES de pintar para que no haya un salto.
+ * Tamaño FIJO en cualquier teléfono (decisión del usuario 2026-12-21): la plataforma se ve igual aunque la persona cambie el
+ * «Tamaño de pantalla» de Android (pequeño, normal o grande). Con «grande» la pantalla útil se encoge (369, 340 px…) y todo se
+ * veía enorme; ahora la página se diseña SIEMPRE a 434 px (el ancho con que se ve en el teléfono del usuario, ajustado a «pequeño»)
+ * y el navegador la reduce para que quepa. Quien necesite ver más grande usa el botón «Aa» (Ver mejor), que está para eso.
+ * En horizontal, en tabletas o computadora y en pantallas de 431 px o más, no toca nada. Corre ANTES de pintar para que no haya salto.
+ * El ancho de diseño vive en UNA constante (`DISENO`): para cambiar el tamaño de toda la plataforma se cambia solo ese número.
  */
 const GUION_VISTA = `(function(){try{
-var MIN=380,NORMAL='width=device-width,initial-scale=1,maximum-scale=1';
+var DISENO=434,MIN=DISENO-3,NORMAL='width=device-width,initial-scale=1,maximum-scale=1';
 function ajustar(){
 var m=document.querySelector('meta[name=viewport]');if(!m)return;
 var tactil=('ontouchstart' in window)||(navigator.maxTouchPoints>0);
 var w=Math.min(screen.width,screen.height),vertical=screen.height>=screen.width||window.innerHeight>=window.innerWidth;
-var c=(tactil&&vertical&&w>0&&w<MIN)?'width='+MIN+',user-scalable=no':NORMAL;
+var c=(tactil&&vertical&&w>0&&w<MIN)?'width='+DISENO+',user-scalable=no':NORMAL;
 if(m.getAttribute('content')!==c)m.setAttribute('content',c);
 }
 ajustar();
