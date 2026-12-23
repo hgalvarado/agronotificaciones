@@ -6,6 +6,8 @@
  * Quien lo atiende cancela el evento (`preventDefault`): así el indicador sabe que ya hay un panel y no navega.
  */
 
+import { usePathname, useRouter } from 'next/navigation'
+import { moduloDe } from '@/lib/fertirriego/reenvio'
 import { useEffect, useState } from 'react'
 import { Modal } from '@/components/ui/Modal'
 import { EVENTO_ABRIR_ENVIOS } from '@/lib/campo/eventos'
@@ -24,6 +26,8 @@ export function PanelEnvios({
   /** Abierto desde el primer cuadro (cuando el panel se montó justo porque la persona tocó el indicador). */
   abrirAlMontar?: boolean
 }) {
+  const router = useRouter()
+  const ruta = usePathname()
   const navegador = useNavegadorEnLinea()
   const enLinea = campo.conexion === 'en_linea' && navegador
   const [abierto, setAbierto] = useState(abrirAlMontar)
@@ -49,14 +53,12 @@ export function PanelEnvios({
           onSincronizar={() => void campo.sincronizarAhora()}
           onDescartar={(id) => void campo.descartarConConstancia(id)}
           onReintentar={(id) => void campo.reintentar(id)}
-          onCorregir={
-            onCorregir
-              ? (o) => {
-                  setAbierto(false)
-                  onCorregir(o)
-                }
-              : undefined
-          }
+          onCorregir={(o) => {
+            setAbierto(false)
+            const modulo = moduloDe(o.tipo)
+            if (onCorregir && ruta.startsWith(`/${modulo}`)) onCorregir(o)
+            else router.push(`/${modulo}?corregir=${o.id}`)
+          }}
         />
         <button type="button" onClick={() => setAbierto(false)} className="mt-4 min-h-11 w-full rounded-xl border border-slate-300 text-sm font-bold text-slate-700" data-cerrar-envios>
           Regresar

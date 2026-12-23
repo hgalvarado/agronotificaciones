@@ -1,16 +1,15 @@
 'use client'
 
 /**
- * «Envíos»: lo que está guardado en el teléfono esperando señal, lo que la base rechazó y lo que llegó con
- * observaciones (marcas para revisar). Un rechazo muestra UNA frase y sus botones (Corregir, Enviar otra vez, Quitar de mi
+ * «Envíos»: lo que está guardado en el teléfono esperando señal y lo que la base rechazó. Un rechazo muestra UNA frase y sus botones (Corregir, Enviar otra vez, Quitar de mi
  * lista). Al administrador le llega solo (sql/253): no hay que pedir ayuda.
  */
 
 import { useState } from 'react'
 import { Alerta, Boton, Insignia } from '@/components/ui/Primitivos'
-import { fechaDelHecho, fechaHoraHonduras } from '@/lib/campo/fechaHecho'
+import { fechaDelHecho } from '@/lib/campo/fechaHecho'
 import { explicarEnvio, fraseCorta } from '@/lib/fertirriego/errorEnvio'
-import { nombreObservacion, observacionesVisibles } from '@/lib/fertirriego/operaciones'
+import { sePuedeCorregir } from '@/lib/fertirriego/reenvio'
 import type { EstadoCampo, Operacion } from '@/lib/fertirriego/tipos'
 
 export const NOMBRE_TIPO: Record<string, string> = {
@@ -44,7 +43,6 @@ export const NOMBRE_TIPO: Record<string, string> = {
 }
 
 export function VistaEnvios({
-  estado,
   cola,
   enLinea,
   sincronizando,
@@ -66,7 +64,6 @@ export function VistaEnvios({
   const [confirmando, setConfirmando] = useState<string | null>(null)
   const pendientes = cola.filter((o) => o.estado_local === 'PENDIENTE')
   const rechazados = cola.filter((o) => o.estado_local === 'RECHAZADO')
-  const observados = (estado?.mis_operaciones ?? []).filter((o) => o.resultado === 'ACEPTADO_CON_OBSERVACIONES').slice(0, 20)
 
   return (
     <div className="flex flex-col gap-4">
@@ -109,7 +106,7 @@ export function VistaEnvios({
           <ul className="mt-2 flex flex-col gap-2">
             {rechazados.map((o) => {
               const d = explicarEnvio({ mensaje: o.mensaje, tipo: o.tipo, observaciones: o.observaciones })
-              const puedeCorregir = d.acciones.includes('corregir') && Boolean(onCorregir)
+              const puedeCorregir = d.acciones.includes('corregir') && Boolean(onCorregir) && sePuedeCorregir(o)
               return (
                 <li key={o.id} className="rounded-xl bg-white px-3 py-3 ring-1 ring-inset ring-red-200" data-envio-rechazado={o.tipo}>
                   <p className="break-words text-sm font-bold text-slate-900">
@@ -164,21 +161,6 @@ export function VistaEnvios({
         </div>
       )}
 
-      {observados.length > 0 && (
-        <div>
-          <p className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Llegaron con observaciones</p>
-          <ul className="divide-y divide-slate-100 rounded-xl bg-white ring-1 ring-inset ring-slate-200" data-observados>
-            {observados.map((o) => (
-              <li key={o.id} className="px-3 py-2">
-                <p className="text-sm font-semibold text-slate-800">
-                  {NOMBRE_TIPO[o.tipo] ?? o.tipo} · {fechaHoraHonduras(o.recibido_en)}
-                </p>
-                <p className="text-xs text-amber-700">{observacionesVisibles(o.observaciones).map((x) => nombreObservacion(x)).join(' · ')}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   )
 }

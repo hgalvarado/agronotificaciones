@@ -23,6 +23,7 @@ import { ordenarTurnos } from '@/lib/fertirriego/fichaTurno'
 import { FichaTurno } from './FichaTurno'
 import { aEntradaLocal, ahoraIso, deEntradaLocal, hoyIso } from '@/lib/fechas/zona'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
+import { useReenvio } from '@/lib/fertirriego/reenvio'
 import { cantidad, productosDelPlan } from '@/lib/fertirriego/calculos'
 import { capacidadesDeEstacion, excedentesDeRecepcion } from '@/lib/fertirriego/capacidad'
 import { leerEnvases, type FilaEnvase } from '@/lib/fertirriego/envases'
@@ -95,6 +96,7 @@ export function FormRecepcion({
     [estado.plan, estado.turnos, estacion.id]
   )
   const correccion = useCorreccion()
+  const reenvio = useReenvio()
   const borrador = useBorrador<DatosRecepcion>(claveBorrador('recepcion', yo.id, estacion.id, correccion ? `corregir@${correccion.documentoId}` : ''))
   const b = borrador.inicial ?? inicial
   const [fechaHora, setFechaHora] = useState(b?.fechaHora ?? aEntradaLocal(ahoraIso()))
@@ -175,7 +177,7 @@ export function FormRecepcion({
   )
   // ---- Asistente: un paso por pantalla (los mismos datos y la misma validación de siempre) ----
   const pasos = (con99 ? ['quien', 'que', 'envases', 'revisa'] : ['quien', 'que', 'revisa']) as ('quien' | 'que' | 'envases' | 'revisa')[]
-  const [pasoN, setPasoN] = useState(correccion ? pasos.length : 1)
+  const [pasoN, setPasoN] = useState(correccion ? pasos.length : reenvio ? 2 : 1)
   const paso = pasos[Math.min(pasoN, pasos.length) - 1]
   const fhValida = deEntradaLocal(fechaHora)
   const futura = fhValida ? Date.parse(fhValida) > Date.now() + 5 * 60_000 : false

@@ -1,5 +1,6 @@
 'use client'
 
+import { EVENTO_ABRIR_ENVIOS } from '@/lib/campo/eventos'
 import { fraseCorta } from '@/lib/fertirriego/errorEnvio'
 
 /**
@@ -34,10 +35,14 @@ export function AvisoRechazos({
         <div key={r.id} role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-600/20" data-rechazo={r.id}>
           <p className="font-semibold">No se guardó: {r.resumen}</p>
           <p className="mt-0.5 text-base font-bold">{fraseCorta(r.mensaje)}</p>
-          <p className="mt-0.5 text-xs">Corrígelo en «Envíos».</p>
-          <button type="button" className="mt-2 min-h-11 w-full rounded-xl border border-red-300 bg-white px-4 text-sm font-semibold text-red-800" onClick={() => onCerrar(r.id)}>
-            Entendido
-          </button>
+          <div className="mt-2 flex gap-2">
+            <button type="button" className="min-h-12 flex-1 rounded-xl bg-red-800 px-4 text-base font-bold text-white" onClick={() => { onCerrar(r.id); window.dispatchEvent(new Event(EVENTO_ABRIR_ENVIOS, { cancelable: true })) }} data-ver-rechazo>
+              Ver y corregir
+            </button>
+            <button type="button" className="min-h-12 rounded-xl border border-red-300 bg-white px-4 text-sm font-semibold text-red-800" onClick={() => onCerrar(r.id)}>
+              Después
+            </button>
+          </div>
         </div>
       ))}
     </div>

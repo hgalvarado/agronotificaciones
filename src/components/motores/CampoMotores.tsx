@@ -8,6 +8,7 @@
  * TANQUES, no a la bodega. El consumo, el rendimiento y los reportes largos son de AGL.
  */
 
+import { ProveedorReenvio, useCorregirPedido } from '@/lib/fertirriego/reenvio'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
 import { Modal } from '@/components/ui/Modal'
@@ -80,6 +81,9 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
   const [pestanaElegida, setPestana] = useState<Pestana>('hoy')
   const [preparado, setPreparado] = useState(false)
   const [ventana, setVentana] = useState<Ventana | null>(null)
+  // «Corregir» un rechazado: mientras su formulario está abierto
+  const [reenvio, setReenvio] = useState<Operacion | null>(null)
+  if (reenvio && !ventana) setReenvio(null)
   const [alinearTanque, setAlinearTanque] = useState<string | null>(null)
   const [motorHistorial, setMotorHistorial] = useState<string | undefined>(undefined)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -223,9 +227,12 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
       : o.tipo === 'motor_mantenimiento' ? (o.datos.tipo === 'CORRECTIVO' ? 'falla' : 'mantenimiento')
       : null
     if (tipo === 'recibir' || tipo === 'devolver') setVentana({ tipo, equipoId: '', tanqueId })
-    else if (tipo && equipoId) setVentana({ tipo, equipoId })
-    guardado(tipo && (equipoId || tipo === 'recibir' || tipo === 'devolver') ? 'Corrige y guarda. Luego quita el rechazado en «Envíos».' : 'Haz el registro de nuevo. Luego quita el rechazado en «Envíos».')
+    else if (tipo && equipoId) {
+      setReenvio(o)
+      setVentana({ tipo, equipoId })
+    }
   }
+  useCorregirPedido(campo.cola, Boolean(estado && estacion), corregirEnvio)
 
   // Aplica cada enlace profundo (aunque la pantalla ya esté abierta): estación, pestaña y (en useResaltarDestino) el elemento.
   const alListo = useCallback(() => setPreparado(true), [])
@@ -253,6 +260,7 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
   const COLUMNAS = ['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4', 'grid-cols-5']
 
   return (
+    <ProveedorReenvio value={reenvio ? { op: reenvio, listo: () => campo.descartar(reenvio.id) } : null}>
     <ProveedorModoAcceso valor={modoRegistro}>
     <div className="campo-legible flex flex-col gap-3 pb-24">
       <EncabezadoModulo modulos={modulos} actual="motores" titulo="Motores y combustible" icono="tractor" subtitulo={estacion ? `${estacion.nombre}${estacion.zona ? ` · ${estacion.zona}` : ''}` : null} />
@@ -598,5 +606,6 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
       )}
     </div>
     </ProveedorModoAcceso>
+    </ProveedorReenvio>
   )
 }

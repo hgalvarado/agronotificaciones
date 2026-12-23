@@ -13,6 +13,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useReenvio } from './reenvio'
 
 const PREFIJO = 'fert:borrador:'
 const VIGENCIA_MS = 7 * 24 * 3600_000
@@ -78,7 +79,7 @@ export function borradoresDe(usuario: string, estacion: string): Set<TipoBorrado
     const inicio = `${PREFIJO}${usuario}:${estacion}:`
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i)
-      if (k?.startsWith(inicio) && leerBorrador(k)) tipos.add(k.slice(inicio.length).split(':')[0] as TipoBorrador)
+      if (k?.startsWith(inicio) && !k.includes(':reenvio@') && leerBorrador(k)) tipos.add(k.slice(inicio.length).split(':')[0] as TipoBorrador)
     }
   } catch {
     /* sin almacenamiento */
@@ -99,12 +100,27 @@ export type Borrador<T> = {
   terminar: () => void
   /** La persona decide empezar de cero. */
   descartar: () => void
+  /** El formulario anota aquí lo que tiene llenado (haya cambiado o no). */
+  anotar: (texto: string) => void
+  /** Copia de lo llenado, para guardarla con la operación. */
+  foto: () => unknown
 }
 
 /** Hook de cada formulario. Avisa a la pantalla (evento) para que el panel marque el botón con «Borrador». */
-export function useBorrador<T>(clave: string): Borrador<T> {
+export function useBorrador<T>(claveNormal: string): Borrador<T> {
+  // Corrigiendo un rechazado: su propia clave (no pisa el borrador normal) y arranca con lo que la persona llenó
+  const pedido = useReenvio()
+  // Solo el formulario de ese tipo (p. ej. «Recibir diésel», abierto desde el del motor, no toma lo del motor)
+  const suyo = pedido?.op.tipo === 'motor_registro_diario' ? 'motor_registro' : pedido?.op.tipo
+  const reenvio = pedido && new RegExp(`:${suyo}(:|$)`).test(claveNormal) ? pedido : null
+  const clave = reenvio ? `${claveNormal}:reenvio@${reenvio.op.id}` : claveNormal
   const [abierto] = useState(() => leerBorrador<T>(clave))
   const terminado = useRef(false)
+  const ultimo = useRef('')
+  const anotar = useCallback((texto: string) => {
+    ultimo.current = texto
+  }, [])
+  const foto = useCallback(() => (ultimo.current ? (JSON.parse(ultimo.current) as unknown) : undefined), [])
 
   const guardar = useCallback(
     (datos: T) => {
@@ -124,7 +140,8 @@ export function useBorrador<T>(clave: string): Borrador<T> {
     window.dispatchEvent(new Event('fert:borradores'))
   }, [clave])
 
-  return { clave, inicial: abierto?.datos ?? null, recuperado: abierto?.guardado ?? null, guardar, terminar, descartar: terminar }
+  const inicial = abierto?.datos ?? (reenvio?.op.formulario as T | undefined) ?? null
+  return { clave, inicial, recuperado: reenvio ? null : (abierto?.guardado ?? null), guardar, terminar, descartar: terminar, anotar, foto }
 }
 
 /** El borrador tal como está guardado (texto), para devolverlo si el guardado en segundo plano falla. */
@@ -154,7 +171,8 @@ export function useAutoguardado<T>(borrador: Borrador<T>, datos: T) {
   const texto = JSON.stringify(datos)
   // Como abrió el formulario (vacío o el borrador recuperado): mientras siga igual, no hay nada que guardar
   const [alAbrir] = useState(texto)
-  const { guardar } = borrador
+  const { guardar, anotar } = borrador
+  useEffect(() => anotar(texto), [texto, anotar])
   // Sin pausa: si se cierra la ventana justo después de escribir, eso también queda (el texto es pequeño)
   useEffect(() => {
     if (texto !== alAbrir) guardar(JSON.parse(texto) as T)
