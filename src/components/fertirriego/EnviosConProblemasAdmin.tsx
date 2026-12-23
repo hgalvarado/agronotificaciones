@@ -32,6 +32,7 @@ type Problema = {
   revision_por: string | null
   detalle?: string | null
   ya_guardado?: boolean
+  posible_duplicado?: boolean
 }
 
 const ESTADOS = [
@@ -156,6 +157,7 @@ export function EnviosConProblemasAdmin({ estaciones, sinMigracion }: { estacion
                 {p.revision_estado === 'AYUDA' && <Insignia tono="ambar">pidió ayuda</Insignia>}
                 {!resuelto && p.revision_accion === 'DESCARTADO_POR_USUARIO' && <Insignia tono="gris">la persona lo quitó</Insignia>}
                 {!resuelto && p.ya_guardado && <Insignia tono="verde">parece que ya está guardado</Insignia>}
+                {!resuelto && !p.ya_guardado && p.posible_duplicado && <Insignia tono="ambar">posible duplicado: revisa antes</Insignia>}
                 {resuelto && <Insignia tono="verde">{NOMBRE_ACCION[p.revision_accion ?? ''] ?? 'Resuelto'}</Insignia>}
               </div>
               <p className="text-xs text-slate-600">

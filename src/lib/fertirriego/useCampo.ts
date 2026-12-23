@@ -324,13 +324,13 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     async (id: string) => {
       const o = (await almacen.current?.listarCola())?.find((x) => x.id === id)
       if (!o || !almacen.current) return
-      await almacen.current.guardarOperacion({ ...o, id: nuevoId(), estado_local: 'PENDIENTE', mensaje: null, observaciones: [], intentos: 0, ayuda_pedida: false })
+      // sql/253: «reemplaza» dice a la base cuál rechazado cierra este envío (sin avisar dos veces al administrador)
+      await almacen.current.guardarOperacion({ ...o, id: nuevoId(), datos: { ...o.datos, reemplaza: id }, estado_local: 'PENDIENTE', mensaje: null, observaciones: [], intentos: 0, ayuda_pedida: false })
       await almacen.current.borrarOperacion(id)
-      void supabase.rpc('fn_fert_problema_resolver', { p_id: id, p_accion: 'DESCARTADO_POR_USUARIO', p_nota: 'Reenviado de nuevo por la persona' }).then(() => undefined, () => undefined)
       await recargarCola()
       void sincronizarAhora()
     },
-    [supabase, recargarCola, sincronizarAhora]
+    [recargarCola, sincronizarAhora]
   )
 
   /** «Descartar» con constancia: sale del teléfono y, si hay señal, la base lo anota como descartado por la persona. */

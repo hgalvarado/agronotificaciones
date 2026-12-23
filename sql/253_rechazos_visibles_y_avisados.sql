@@ -80,24 +80,62 @@ begin
 end $$;
 revoke execute on function public._fert_problema_detalle(text, jsonb) from public, anon, authenticated;
 
-/** ¿Lo mismo ya está guardado? Motor: ese motor y ese día. Lo demás: un aceptado con la misma estación, día y productos. */
+/** El mismo registro: productos, día, lote, turno y documento (dos cargas iguales en turnos distintos NO son la misma). */
+create or replace function public._fert_mismo(p_tipo text, a jsonb, b jsonb)
+returns boolean language sql immutable as $$
+    select case
+        when p_tipo = 'motor_registro_diario' then a->>'equipo_id' = b->>'equipo_id' and a->>'fecha' = b->>'fecha'
+        else jsonb_typeof(a->'lineas') = 'array' and a->'lineas' = b->'lineas'
+             and left(coalesce(a->>'fecha', a->>'fecha_hora', ''), 10) = left(coalesce(b->>'fecha', b->>'fecha_hora', ''), 10)
+             and coalesce(a->>'lote', '') = coalesce(b->>'lote', '')
+             and coalesce(a->>'turno_ciclo_id', '') = coalesce(b->>'turno_ciclo_id', '')
+             and coalesce(a->>'turnos', '') = coalesce(b->>'turnos', '')
+             and coalesce(a->>'documento', '') = coalesce(b->>'documento', '')
+    end
+$$;
+
+/** Un aceptado que después se anuló no cuenta. */
+create or replace function public._fert_anulado(p_operacion uuid)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+    select exists (select 1 from public.fert_movimientos m join public.fert_movimientos x on x.anula_id = m.id where m.operacion_id = p_operacion)
+$$;
+revoke execute on function public._fert_anulado(uuid) from public, anon, authenticated;
+
 create or replace function public._fert_ya_guardado(p_tipo text, p_estacion uuid, p_datos jsonb)
 returns boolean language sql stable security definer set search_path = public, pg_temp as $$
     select case
         when p_tipo = 'motor_registro_diario' then exists (
             select 1 from public.mot_registros r
              where r.equipo_id::text = p_datos->>'equipo_id' and r.fecha::text = p_datos->>'fecha' and r.anulado_at is null)
-        when jsonb_typeof(p_datos->'lineas') = 'array' then exists (
+        else exists (
             select 1 from public.fert_operaciones a
-             where a.tipo = p_tipo and a.resultado like 'ACEPTADO%'
-               and a.estacion_id is not distinct from p_estacion
-               and a.datos->'lineas' = p_datos->'lineas'
-               and left(coalesce(a.datos->>'fecha', a.datos->>'fecha_hora', ''), 10) = left(coalesce(p_datos->>'fecha', p_datos->>'fecha_hora', ''), 10)
-               and coalesce(a.datos->>'lote', '') = coalesce(p_datos->>'lote', ''))
-        else false
+             where a.tipo = p_tipo and a.resultado like 'ACEPTADO%' and a.estacion_id is not distinct from p_estacion
+               and public._fert_mismo(p_tipo, a.datos, p_datos) and not public._fert_anulado(a.id))
     end
 $$;
 revoke execute on function public._fert_ya_guardado(text, uuid, jsonb) from public, anon, authenticated;
+
+/** Se parece (mismo lugar o lote, ±2 días y algún producto en común, de cualquier persona): revisar antes de aceptar. */
+create or replace function public._fert_posible_duplicado(p_tipo text, p_estacion uuid, p_datos jsonb)
+returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+    f text := left(coalesce(p_datos->>'fecha', p_datos->>'fecha_hora', ''), 10);
+begin
+    if jsonb_typeof(p_datos->'lineas') is distinct from 'array' or f !~ '^\d{4}-\d{2}-\d{2}$' then return false; end if;
+    return exists (
+        select 1 from public.fert_operaciones a
+         where a.tipo = p_tipo and a.resultado like 'ACEPTADO%' and a.estacion_id is not distinct from p_estacion
+           and coalesce(a.datos->>'lote', '') = coalesce(p_datos->>'lote', '')
+           and a.recibido_en > f::date - 2
+           and left(coalesce(a.datos->>'fecha', a.datos->>'fecha_hora', ''), 10) between (f::date - 2)::text and (f::date + 2)::text
+           and jsonb_typeof(a.datos->'lineas') = 'array'
+           and exists (select 1 from jsonb_array_elements(a.datos->'lineas') x, jsonb_array_elements(p_datos->'lineas') y
+                        where x->>'material_id' = y->>'material_id')
+           and not public._fert_anulado(a.id));
+exception when others then
+    return false;
+end $$;
+revoke execute on function public._fert_posible_duplicado(text, uuid, jsonb) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- 3 · «Descartar» del teléfono no lo quita al administrador
 create or replace function public._fert_trg_no_esconder()
@@ -167,20 +205,20 @@ declare
     r public.fert_operaciones;
 begin
     begin
-        if tg_op = 'INSERT' and new.resultado = 'RECHAZADO' then
-            perform public._alerta_rechazo(new, false);
+        if tg_op = 'DELETE' then
+            -- «Aceptar de todos modos» borra el rechazado y lo vuelve a procesar: su alerta se cierra aquí
+            if old.resultado = 'RECHAZADO' then perform public._alerta_rechazo_cerrar(old); end if;
         elsif tg_op = 'INSERT' then
-            -- entró lo mismo que antes se había rechazado: se cierra solo
+            -- primero avisar (si ya había alerta abierta solo se refresca, sin otro aviso) y después cerrar lo anterior
+            if new.resultado = 'RECHAZADO' then perform public._alerta_rechazo(new, false); end if;
             for r in
                 update public.fert_operaciones o
                    set revision_estado = 'RESUELTO', revision_accion = 'REENVIADO', revision_en = now()
-                 where o.resultado = 'RECHAZADO' and o.revision_estado is distinct from 'RESUELTO'
-                   and o.tipo = new.tipo and o.estacion_id is not distinct from new.estacion_id
-                   and case when new.tipo = 'motor_registro_diario'
-                            then o.datos->>'equipo_id' = new.datos->>'equipo_id' and o.datos->>'fecha' = new.datos->>'fecha'
-                            else jsonb_typeof(o.datos->'lineas') = 'array' and o.datos->'lineas' = new.datos->'lineas'
-                                 and left(coalesce(o.datos->>'fecha', o.datos->>'fecha_hora', ''), 10) = left(coalesce(new.datos->>'fecha', new.datos->>'fecha_hora', ''), 10)
-                                 and coalesce(o.datos->>'lote', '') = coalesce(new.datos->>'lote', '') end
+                 where o.resultado = 'RECHAZADO' and o.revision_estado is distinct from 'RESUELTO' and o.id <> new.id
+                   and o.perfil_id = new.perfil_id and o.tipo = new.tipo
+                   and (o.id::text = new.datos->>'reemplaza'                                   -- «Enviar otra vez»
+                        or (new.resultado <> 'RECHAZADO' and o.estacion_id is not distinct from new.estacion_id
+                            and public._fert_mismo(new.tipo, o.datos, new.datos)))
                 returning o.*
             loop
                 perform public._alerta_rechazo_cerrar(r);
@@ -193,8 +231,11 @@ begin
     exception when others then
         null;   -- un aviso que falla NUNCA debe romper el registro del campo
     end;
-    return new;
+    return coalesce(new, old);
 end $$;
+drop trigger if exists trg_fert_rechazos_del on public.fert_operaciones;
+create trigger trg_fert_rechazos_del after delete on public.fert_operaciones
+    for each row execute function public._fert_trg_rechazos();
 drop trigger if exists trg_fert_rechazos_ins on public.fert_operaciones;
 create trigger trg_fert_rechazos_ins after insert on public.fert_operaciones
     for each row execute function public._fert_trg_rechazos();
@@ -264,7 +305,8 @@ begin
                    'revision_nota', o.revision_nota, 'revision_en', o.revision_en,
                    'revision_por', (select p2.nombre from public.perfiles p2 where p2.id = o.revision_por),
                    'detalle', public._fert_problema_detalle(o.tipo, o.datos),
-                   'ya_guardado', public._fert_ya_guardado(o.tipo, o.estacion_id, o.datos)) as x,
+                   'ya_guardado', public._fert_ya_guardado(o.tipo, o.estacion_id, o.datos),
+                   'posible_duplicado', public._fert_posible_duplicado(o.tipo, o.estacion_id, o.datos)) as x,
                o.recibido_en
           from public.fert_operaciones o
           left join public.estaciones_riego e on e.id = o.estacion_id

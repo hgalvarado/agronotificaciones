@@ -61,4 +61,57 @@ begin
         (select count(*) = 1 and max(mensaje) = 'No alcanza otra vez' from public.fert_operaciones where tipo = 'correccion' and datos->>'p_id' = d->>'p_id'));
     perform pg_temp.ver('13 revoluciones en miles', position('253:rpm-miles' in pg_get_functiondef('public._mot_op_registro_diario(uuid,jsonb,timestamptz,boolean,uuid)'::regprocedure)) > 0);
 end $$;
+
+-- camino real: el teléfono envía, la base rechaza, el administrador acepta
+do $$
+declare
+    c record;
+    b public.fert_operaciones;
+    v_id uuid := gen_random_uuid();
+    v_clave text;
+    r jsonb;
+begin
+    select * into c from ctx;
+    select * into b from public.fert_operaciones o where o.tipo = 'aplicacion_lote' and o.resultado like 'ACEPTADO%' order by o.recibido_en desc limit 1;
+    if b.id is null then raise notice 'SIN PROBAR camino real: no hay inyecciones en esta base'; return; end if;
+    perform set_config('request.jwt.claim.sub', b.perfil_id::text, true);
+    perform set_config('request.jwt.claims', json_build_object('sub', b.perfil_id, 'role', 'authenticated')::text, true);
+    r := public.fn_fert_sincronizar(jsonb_build_array(jsonb_build_object('id', v_id, 'tipo', 'aplicacion_lote', 'creado_en', now(), 'enviado_en', now(),
+        'inmediato', true, 'datos', b.datos || jsonb_build_object('area_mz', 9999, 'fecha_hora', now()))));
+    perform pg_temp.ver('14 la base rechaza el envío real: ' || r::text, (select resultado = 'RECHAZADO' from public.fert_operaciones where id = v_id));
+    v_clave := (select public._alerta_clave_rechazo(o) from public.fert_operaciones o where o.id = v_id);
+    perform pg_temp.ver('15 deja alerta', exists (select 1 from public.alertas where clave = v_clave and estado = 'abierta'));
+    perform pg_temp.ver('16 el administrador la puede ver', public._alerta_ve(c.admin, null, null) = 'global');
+    perform pg_temp.ver('17 entra en el plan de avisos al teléfono',
+        exists (select 1 from public.alertas where clave = v_clave) and public.fn_alertas_plan_despacho(1, (select id from public.alertas where clave = v_clave)) is not null);
+    -- como si fuera de ayer: la alerta lleva la fecha de ayer y «Aceptar» reinserta con la de hoy
+    update public.fert_operaciones set recibido_en = recibido_en - interval '1 day' where id = v_id;
+    update public.alertas set clave = (select public._alerta_clave_rechazo(o) from public.fert_operaciones o where o.id = v_id) where clave = v_clave;
+    v_clave := (select public._alerta_clave_rechazo(o) from public.fert_operaciones o where o.id = v_id);
+    perform set_config('request.jwt.claim.sub', c.admin::text, true);
+    perform set_config('request.jwt.claims', json_build_object('sub', c.admin, 'role', 'authenticated')::text, true);
+    r := public.fn_fert_problema_aceptar(v_id, 'prueba 253');
+    perform pg_temp.ver('18 el administrador lo acepta: ' || r::text, (r->>'ok')::boolean);
+    perform pg_temp.ver('19 y la alerta se cierra', not exists (select 1 from public.alertas where clave = v_clave and estado = 'abierta'));
+end $$;
+
+-- «Enviar otra vez» que se vuelve a rechazar: queda uno solo y la alerta sigue
+do $$
+declare
+    c record;
+    v1 uuid := gen_random_uuid();
+    v2 uuid := gen_random_uuid();
+    d jsonb := '{"fecha_hora":"2026-12-22T10:00:00-06:00","lineas":[{"material_id":"00000000-0000-0000-0000-000000000002","cantidad":3}]}';
+begin
+    select * into c from ctx;
+    insert into public.fert_operaciones (id, tipo, estacion_id, perfil_id, creado_en, recibido_en, datos, resultado, mensaje)
+    values (v1, 'devolucion_bodega', c.est, c.yo, now(), now(), d, 'RECHAZADO', 'x');
+    insert into public.fert_operaciones (id, tipo, estacion_id, perfil_id, creado_en, recibido_en, datos, resultado, mensaje)
+    values (v2, 'devolucion_bodega', c.est, c.yo, now(), now(), d || jsonb_build_object('reemplaza', v1), 'RECHAZADO', 'x');
+    perform pg_temp.ver('20 el reenvío reemplaza al anterior', (select revision_accion = 'REENVIADO' from public.fert_operaciones where id = v1));
+    perform pg_temp.ver('21 la alerta sigue abierta y es una', (select count(*) filter (where estado = 'abierta') = 1 from public.alertas
+        where clave = (select public._alerta_clave_rechazo(o) from public.fert_operaciones o where o.id = v2)));
+    perform pg_temp.ver('22 otro turno no es el mismo registro',
+        not public._fert_mismo('recepcion', d || '{"turno_ciclo_id":"a"}', d || '{"turno_ciclo_id":"b"}'));
+end $$;
 rollback;
