@@ -55,8 +55,34 @@ select pg_temp.fx_ok((select r from r3) like 'No alcanza el saldo%' and pg_temp.
 -- 4) «Anular» suelto sigue rechazado, con un mensaje que manda a «Corregir»
 create temp table r4 as select pg_temp.fx_enviar('anulacion', jsonb_build_object('estacion_id', (select est from fx),
     'documento_tipo', 'recepcion', 'documento_id', (select doc2 from k), 'motivo', 'prueba de anular')) as r;
-select pg_temp.fx_ok((select r->>'estado' from r4) = 'RECHAZADO' and (select r->>'mensaje' from r4) like '%usa «Corregir»%' and pg_temp.saldo() = 58,
+select pg_temp.fx_ok((select r->>'estado' from r4) = 'RECHAZADO' and (select r->>'mensaje' from r4) like 'No alcanza el saldo%usa «Corregir»%' and pg_temp.saldo() = 58,
                      '4: anular suelto se rechaza y explica qué hacer', (select r::text from r4));
+-- 4b) corregir una APLICACIÓN: en la estación quedan 58
+insert into public.turnos_ciclo
+select (jsonb_populate_record(t, jsonb_build_object('id', gen_random_uuid(), 'agl_id', 'QA-252', 'estacion_id', (select est from fx),
+        'zona_id', (select zona from fx), 'activo', true, 'archivado_at', null))).* from public.turnos_ciclo t where t.activo limit 1;
+insert into public.permisos (rol_id, recurso, accion, permitido, alcance)
+select (select rol_noex from fx), 'fertirriego', 'aplicar', true, 'global'::public.alcance_permiso on conflict (rol_id, recurso, accion) do update set permitido = true, alcance = 'global';
+create temp table ap as select gen_random_uuid() as a1, gen_random_uuid() as a2, gen_random_uuid() as a3,
+    (select id from public.turnos_ciclo where agl_id = 'QA-252') as turno;
+create or replace function pg_temp.apl(p_cant numeric) returns jsonb language sql as $$
+    select jsonb_build_object('estacion_id', (select est from fx), 'turno_ciclo_id', (select turno from ap), 'extra', true,
+        'fecha', (select hoy from fx)::text, 'lineas', jsonb_build_array(jsonb_build_object('material_id', (select mat from fx), 'cantidad', p_cant))) $$;
+create or replace function pg_temp.corregir_apl(p_doc uuid, p_cant numeric, p_id uuid) returns text language sql as $$
+    select pg_temp.intenta(format('select public.fn_fert_corregir(%L, %L, %L::jsonb, %L, %L)', 'aplicacion', p_doc, pg_temp.apl(p_cant),
+                                  'La cantidad estaba mal digitada', p_id)) $$;
+create temp table a0 as select pg_temp.fx_enviar('aplicacion', pg_temp.apl(50), (select a1 from ap)) as r;
+select pg_temp.fx_ok(pg_temp.saldo() = 8, '4b: se aplican 50 y quedan 8', (select r::text from a0));
+create temp table a4 as select pg_temp.corregir_apl((select a1 from ap), 55, (select a2 from ap)) as r;
+select pg_temp.fx_ok((select r from a4) = 'ok' and pg_temp.saldo() = 3, '4c: corregir la aplicación de 50 a 55 (alcanza) se acepta', (select r from a4));
+create temp table a5 as select pg_temp.corregir_apl((select a2 from ap), 90, (select a3 from ap)) as r;
+select pg_temp.fx_ok((select r from a5) like 'No alcanza el saldo%' and pg_temp.saldo() = 3, '4d: a 90 (no alcanza) se rechaza', (select r from a5));
+create temp table a6 as select pg_temp.corregir_apl((select a2 from ap), 0.5, (select a3 from ap)) as r;
+select pg_temp.fx_ok((select r from a6) = 'ok' and pg_temp.saldo() = 57.5, '4e: bajar la aplicación se acepta', (select r from a6));
+-- se deja la bodega en 58 como estaba
+select pg_temp.fx_enviar('anulacion', jsonb_build_object('estacion_id', (select est from fx), 'documento_tipo', 'aplicacion',
+    'documento_id', (select a3 from ap), 'motivo', 'fin de la prueba de aplicación'));
+
 -- 5) el administrador sigue exento; su negativo REAL sí avisa, y al arreglarlo el aviso se cierra
 select pg_temp.fx_como('adm');
 create temp table r5 as select pg_temp.corregir((select doc2 from k), pg_temp.rec(10), (select doc3 from k)) as r;

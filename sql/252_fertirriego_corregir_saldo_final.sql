@@ -33,8 +33,9 @@ $p$        if p_cantidad < 0 and public._fert_sin_negativos(p_estacion) and not 
             if p_estacion::text = any(string_to_array(coalesce(current_setting('fert.corregir', true), ''), ',')) then
                 return '{}';
             end if;
-            if p_anula is not null then
-                raise exception 'No se puede anular: de % solo quedan % en la bodega y el registro es de %. Si la cantidad estaba mal, usa «Corregir».',
+            if p_anula is not null and p_doc_tipo in ('recepcion', 'conteo') then
+                -- empieza igual que los demás rechazos por saldo: lo reconocen el tablero (246) y la ayuda de errores
+                raise exception 'No alcanza el saldo de % para anular: en la bodega quedan % y el registro es de %. Si la cantidad estaba mal, usa «Corregir» en vez de «Anular».',
                     (select coalesce(descripcion, codigo) from public.materiales where id = p_material),
                     round(v_saldo - p_cantidad, 2), round(-p_cantidad, 2);
             end if;
