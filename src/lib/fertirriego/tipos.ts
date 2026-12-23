@@ -450,6 +450,10 @@ export type Operacion = {
   intentos: number
   /** 136: ya se pidió ayuda al administrador sobre este envío rechazado */
   ayuda_pedida?: boolean
+  /** Lo que la persona había llenado, para poder corregirlo si la base lo rechaza. */
+  formulario?: unknown
+  /** Estación o zona donde se registró (solo en el teléfono). */
+  lugar?: string
   /** Texto corto para listas: «Recepción · 3 productos». */
   resumen: string
 }

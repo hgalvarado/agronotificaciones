@@ -8,6 +8,7 @@
  * Relevos (cambio de jornada con código) · Traslados (entre estaciones) · Envíos (pendientes, rechazados, observaciones).
  */
 
+import { ProveedorReenvio, useCorregirPedido } from '@/lib/fertirriego/reenvio'
 import { RevisionSaldos } from './RevisionSaldos'
 import { TableroSemanal } from './TableroSemanal'
 import { AvisoConteoPedido } from './ConteoSorpresa'
@@ -165,6 +166,9 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
   // 'tablero' (sql/246) lo ve todo el que entra a Fertirriego: cada quien ve lo suyo (la base decide qué filas)
   const pestana = pestanaElegida === 'revisar' || pestanaElegida === 'tablero' ? (pestanaElegida as Pestana) : pestanaValida(pestanaElegida, clavesVisibles)
   const [ventana, setVentana] = useState<Ventana>(null)
+  // «Corregir» un rechazado: mientras su formulario está abierto
+  const [reenvio, setReenvio] = useState<Operacion | null>(null)
+  if (reenvio && !ventana) setReenvio(null)
   const [aviso, setAviso] = useState<string | null>(null)
   // 115: tras anular la diferencia de un relevo se ofrece registrar la aplicación olvidada
   const [olvidada, setOlvidada] = useState(false)
@@ -351,13 +355,16 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
       : o.tipo === 'conteo' ? { tipo: 'contar' }
       : o.tipo === 'devolucion_bodega' ? { tipo: 'devolver_bodega' }
       : null
-    if (v) setVentana(v)
-    guardado(v ? 'Corrige los datos y guarda. Después, en «Envíos», quita el registro que no se aceptó.' : 'Vuelve a hacer el registro desde su pantalla y después quita el que no se aceptó en «Envíos».')
+    if (!v) return
+    setReenvio(o)
+    setVentana(v)
   }
+  useCorregirPedido(campo.cola, Boolean(estado && estacion), corregirEnvio)
 
   if (campo.cargando && !estado) return <ListaEsqueleto filas={4} />
 
   return (
+    <ProveedorReenvio value={reenvio ? { op: reenvio, listo: () => campo.descartar(reenvio.id) } : null}>
     <ProveedorModoAcceso valor={modoRegistro}>
     <div className="campo-legible flex flex-col gap-3">
       <RegistroServiceWorker />
@@ -392,7 +399,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
           </div>
         </div>
       )}
-      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} avisos={campo.avisos} onCerrarAviso={campo.cerrarAviso} />
+      <AvisoRechazos cola={campo.cola} estado={estado} rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} avisos={campo.avisos} onCerrarAviso={campo.cerrarAviso} />
       {fallos.map((f) => (
         <div key={f.id} role="alert" data-guardado-fallido className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-300">
           <p className="font-bold">No se pudo guardar «{f.formulario}» ({f.estacion}, {f.hora}).</p>
@@ -859,5 +866,6 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
 
     </div>
     </ProveedorModoAcceso>
+    </ProveedorReenvio>
   )
 }

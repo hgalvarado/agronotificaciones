@@ -1,17 +1,26 @@
 'use client'
 
+import { EVENTO_ABRIR_ENVIOS } from '@/lib/campo/eventos'
+import { fraseCorta } from '@/lib/fertirriego/errorEnvio'
+import type { EstadoCampo, Operacion } from '@/lib/fertirriego/tipos'
+import { OrigenEnvio } from './OrigenEnvio'
+
 /**
  * Aviso fijo cuando la base RECHAZÓ un registro al sincronizar (antes solo quedaba «1 con error» en la cabecera y el saldo
- * volvía sin explicación). Dice qué fue y por qué; el registro queda en «Envíos» para reintentarlo o pedir ayuda.
+ * volvía sin explicación). Dice qué fue y por qué en una frase; el registro queda en «Envíos» y el administrador lo ve.
  */
 
 export function AvisoRechazos({
   rechazos,
+  cola,
+  estado,
   onCerrar,
   avisos = [],
   onCerrarAviso,
 }: {
   rechazos: { id: string; resumen: string; mensaje: string }[]
+  cola: Operacion[]
+  estado: EstadoCampo | null | undefined
   onCerrar: (id: string) => void
   /** 190: avisos informativos (no son error): p. ej. «Se ajustó el tanque X: −N gal.» */
   avisos?: { id: string; texto: string }[]
@@ -30,12 +39,20 @@ export function AvisoRechazos({
       ))}
       {rechazos.map((r) => (
         <div key={r.id} role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-600/20" data-rechazo={r.id}>
-          <p className="font-semibold">No se aceptó: {r.resumen}</p>
-          <p className="mt-0.5 text-xs">{r.mensaje}</p>
-          <p className="mt-0.5 text-xs">Toca el botón rojo «Envíos» de arriba para corregirlo o pedir ayuda.</p>
-          <button type="button" className="mt-2 min-h-11 w-full rounded-xl border border-red-300 bg-white px-4 text-sm font-semibold text-red-800" onClick={() => onCerrar(r.id)}>
-            Entendido
-          </button>
+          <p className="font-semibold">No se guardó</p>
+          {(() => {
+            const op = cola.find((o) => o.id === r.id)
+            return op ? <OrigenEnvio op={op} estado={estado} /> : <p>{r.resumen}</p>
+          })()}
+          <p className="mt-0.5 text-base font-bold">{fraseCorta(r.mensaje)}</p>
+          <div className="mt-2 flex gap-2">
+            <button type="button" className="min-h-12 flex-1 rounded-xl bg-red-800 px-4 text-base font-bold text-white" onClick={() => { onCerrar(r.id); window.dispatchEvent(new Event(EVENTO_ABRIR_ENVIOS, { cancelable: true })) }} data-ver-rechazo>
+              Ver y corregir
+            </button>
+            <button type="button" className="min-h-12 rounded-xl border border-red-300 bg-white px-4 text-sm font-semibold text-red-800" onClick={() => onCerrar(r.id)}>
+              Después
+            </button>
+          </div>
         </div>
       ))}
     </div>

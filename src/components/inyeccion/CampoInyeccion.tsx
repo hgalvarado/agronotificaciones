@@ -9,6 +9,7 @@
  * El estado de la conexión y los envíos están en el encabezado de toda la app.
  */
 
+import { ProveedorReenvio, useCorregirPedido } from '@/lib/fertirriego/reenvio'
 import { AvisoRechazos } from '@/components/campo/AvisoRechazos'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
@@ -73,6 +74,9 @@ export function CampoInyeccion({ usuarioId, acceso, modulos }: { usuarioId: stri
   const [pestanaElegida, setPestana] = useState<Pestana>('historial')
   const pestana = pestanaValida(pestanaElegida, clavesVisibles)
   const [ventana, setVentana] = useState<{ lote?: string; categoria?: string } | null>(null)
+  // «Corregir» un rechazado: mientras su formulario está abierto
+  const [reenvio, setReenvio] = useState<Operacion | null>(null)
+  if (reenvio && !ventana) setReenvio(null)
   const [ficha, setFicha] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [fallo, setFallo] = useState<GuardadoFallido | null>(null)
@@ -197,9 +201,11 @@ export function CampoInyeccion({ usuarioId, acceso, modulos }: { usuarioId: stri
   function corregirEnvio(o: Operacion) {
     const lote = typeof o.datos.lote === 'string' ? o.datos.lote : undefined
     const categoria = typeof o.datos.categoria_clave === 'string' ? o.datos.categoria_clave : undefined
+    if (typeof o.datos.zona_id === 'string') elegirZona(o.datos.zona_id)
+    setReenvio(o)
     setVentana({ lote, categoria })
-    guardado('Corrige los datos y guarda. Después, en «Envíos», quita el registro que no se aceptó.')
   }
+  useCorregirPedido(campo.cola, Boolean(estado && iny.estado), corregirEnvio)
 
   if (campo.cargando && !estado) return <ListaEsqueleto filas={4} />
 
@@ -216,6 +222,7 @@ export function CampoInyeccion({ usuarioId, acceso, modulos }: { usuarioId: stri
   const estacionPrueba = estacionesZona.find((e) => esEstacionPrueba(e)) ?? null
 
   return (
+    <ProveedorReenvio value={reenvio ? { op: reenvio, listo: () => campo.descartar(reenvio.id) } : null}>
     <div className="campo-legible flex flex-col gap-3 pb-6">
       <EncabezadoModulo modulos={modulos} actual="inyeccion" titulo="Inyección" icono="gota" subtitulo={zona ? zona.nombre : null} />
       <RegistroServiceWorker rutas={RUTAS_SW} />
@@ -229,7 +236,7 @@ export function CampoInyeccion({ usuarioId, acceso, modulos }: { usuarioId: stri
           {aviso}
         </div>
       )}
-      <AvisoRechazos rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} avisos={campo.avisos} onCerrarAviso={campo.cerrarAviso} />
+      <AvisoRechazos cola={campo.cola} estado={estado} rechazos={campo.rechazos} onCerrar={campo.cerrarRechazo} avisos={campo.avisos} onCerrarAviso={campo.cerrarAviso} />
       {fallo && (
         <div role="alert" data-guardado-fallido className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-100">
           <p className="font-bold">No se pudo guardar «{fallo.formulario}» ({fallo.estacion}, {fallo.hora}).</p>
@@ -403,5 +410,6 @@ export function CampoInyeccion({ usuarioId, acceso, modulos }: { usuarioId: stri
         </>
       )}
     </div>
+    </ProveedorReenvio>
   )
 }

@@ -29,6 +29,7 @@ import { crearOperacion, nuevoId } from '@/lib/fertirriego/operaciones'
 import { productosUsados } from '@/lib/fertirriego/productos'
 import type { EstadoCampo, Estacion, Operacion, Persona, PermisoHistorico } from '@/lib/fertirriego/tipos'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
+import { useReenvio } from '@/lib/fertirriego/reenvio'
 import { armarBitacora, horasCambiadas, horasDesde, type DatosHoras } from '@/lib/fertirriego/horas'
 import { CamposHoras } from './CamposHoras'
 import { EditorLineas, leerLineas, useCrearProducto, type LineaEditable } from './EditorLineas'
@@ -103,6 +104,7 @@ export function FormAplicacion({
   // Un borrador por turno y día cuando se abre desde uno (Por turno); si no, uno general de la estación.
   // Al corregir (sql/170), uno propio de esa corrección
   const correccion = useCorreccion()
+  const reenvio = useReenvio()
   const borrador = useBorrador<DatosAplicacion>(
     claveBorrador(
       historico ? 'aplicacion_historica' : 'aplicacion',
@@ -231,7 +233,7 @@ export function FormAplicacion({
 
   // ---- Asistente: un paso por pantalla (los mismos datos y la misma validación de siempre) ----
   const pasos = (puedeHoras ? ['ddt', 'productos', 'horas', 'revisa'] : ['ddt', 'productos', 'revisa']) as ('ddt' | 'productos' | 'horas' | 'revisa')[]
-  const [pasoN, setPasoN] = useState(() => (correccion ? pasos.length : eleccionInicial || fechaInicial ? 2 : 1))
+  const [pasoN, setPasoN] = useState(() => (correccion ? pasos.length : reenvio || eleccionInicial || fechaInicial ? 2 : 1))
   const paso = pasos[Math.min(pasoN, pasos.length) - 1]
   const lecturaLineas = leerLineas(lineas)
   const horasValidas = !(puedeHoras && horasEditadas && horasCambiadas(horasEditadas, horasBase)) || !('error' in armarBitacora(horasEditadas, { estacion_id: estacion.id, turno_ciclo_id: turno, fecha, ejecutor_id: yo.id, ejecutor2_id: null }))

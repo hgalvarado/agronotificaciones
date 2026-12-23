@@ -24,6 +24,17 @@ const m = (e: Entrada) => (e.mensaje ?? '').toLowerCase()
 
 const REGLAS: { cuando: (e: Entrada) => boolean; caso: ExplicacionEnvio }[] = [
   {
+    // reenviar lo mismo volvería a fallar: hay que cambiar el área
+    cuando: (e) => /[aá]rea cubierta .*mayor que el [aá]rea del lote/.test(m(e)),
+    caso: {
+      titulo: 'El área es mayor que el lote',
+      quePaso: 'Se escribió más área de la que mide el lote.',
+      porQue: 'No se puede aplicar en más área que la del lote.',
+      queHacer: 'Corrige el área y guarda.',
+      acciones: ['corregir', 'descartar'],
+    },
+  },
+  {
     // 194 (F10): un segundo envío de la misma anulación (doble toque) ya no es un «error no clasificado»
     cuando: (e) => /ya (estaba|est[aá]) anulad/.test(m(e)),
     caso: {
@@ -125,6 +136,19 @@ const REGLAS: { cuando: (e: Entrada) => boolean; caso: ExplicacionEnvio }[] = [
     },
   },
 ]
+
+/** Lo que ve quien registra: UNA frase corta con el dato concreto (sin «qué pasó / por qué»). */
+export function fraseCorta(mensaje: string | null | undefined): string {
+  const t = (mensaje ?? '').trim()
+  const saldo = /no alcanza el saldo de (.+?) (?:en la bodega|para anular)/i.exec(t)
+  if (saldo) return `No alcanza ${saldo[1]} en la bodega.`
+  const area = /[aá]rea cubierta \(([\d.]+) mz\).*lote \(([\d.]+)/i.exec(t)
+  if (area) return `Pusiste ${Number(area[1])} mz y el lote mide ${Number(area[2])} mz.`
+  if (/revoluciones/i.test(t)) return 'Revisa las revoluciones (ejemplo: 1200).'
+  if (/ya hay un registro de ese d[ií]a/i.test(t)) return 'Ese día ya estaba guardado.'
+  if (!t || t.length > 110 || /violates|constraint|syntax|column|relation|function|null value|uuid|json/i.test(t)) return 'El sistema no lo aceptó.'
+  return t
+}
 
 export function explicarEnvio(e: Entrada): ExplicacionEnvio {
   for (const r of REGLAS) {

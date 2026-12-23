@@ -14,6 +14,7 @@
  * zonas de la persona (la base entrega solo esos y vuelve a validar).
  */
 
+import { useReenvio } from '@/lib/fertirriego/reenvio'
 import { useMemo, useState } from 'react'
 import { Alerta, AreaTexto, Campo, Entrada } from '@/components/ui/Primitivos'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
@@ -171,7 +172,8 @@ export function FormAplicacionLote({
   const [editadas, setEditadas] = useState<LineaEditable[] | null>(b?.editadas ?? null)
   const [aceptada, setAceptada] = useState<string | null>(null)
   // sql/140 · Registro histórico: día pasado, sin custodia y SIN descontar la bodega (la base lo vuelve a validar)
-  const [esHistorico, setEsHistorico] = useState(false)
+  const rechazado = useReenvio()
+  const [esHistorico, setEsHistorico] = useState(rechazado?.op.datos.historica === true)
   const [ficha, setFicha] = useState<string | null>(null)
   const [cicloElegido, setCiclo] = useState(b?.ciclo ?? '')
   useAutoguardado(borrador, { lote, categoria, fechaHora, area, objetivosPorProducto: objProducto, comentario, editadas, objetivosNuevos, deEstacion, ciclo: cicloElegido, estacionDe })

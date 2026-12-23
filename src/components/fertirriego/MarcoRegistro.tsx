@@ -10,6 +10,7 @@
  *   - Sin una de las dos, no se registra (se explica por qué).
  */
 
+import { OrigenEnvio } from '@/components/campo/OrigenEnvio'
 import { GuiaPaso } from '@/components/ayuda/GuiaPaso'
 import { crearAccionUnica } from '@/lib/ui/accionUnica'
 import { useEffect, useRef, useState } from 'react'
@@ -21,6 +22,8 @@ import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { obtenerUbicacion, type ResultadoUbicacion } from '@/lib/fertirriego/ubicacion'
 import type { Estacion, Operacion, Persona, Ubicacion } from '@/lib/fertirriego/tipos'
 import { copiaBorrador, restaurarBorrador, type Borrador } from '@/lib/fertirriego/borrador'
+import { fraseCorta } from '@/lib/fertirriego/errorEnvio'
+import { moduloDe, useReenvio } from '@/lib/fertirriego/reenvio'
 import { avisarFallido, avisarIniciado } from '@/lib/fertirriego/guardadoFondo'
 import { nuevoId } from '@/lib/fertirriego/operaciones'
 import { aEntradaLocal, hoyIso } from '@/lib/fechas/zona'
@@ -88,6 +91,30 @@ export function puedeRegistrar(
   }
 }
 
+/** Campo que explica cada rechazo (por las palabras del mensaje de la base). */
+const CAMPO_DEL_ERROR: [RegExp, string][] = [
+  [/área|area cubierta/i, '[data-area-cubierta]'],
+  [/rpm|revoluciones/i, '[data-rpm]'],
+  [/hor[oó]metro/i, '[data-horo-fin]'],
+  [/visor/i, '[data-visor-fin]'],
+  [/saldo|alcanza|inventario|bodega/i, '[data-cantidad]'],
+]
+
+function marcarLoQueFallo(mensaje: string | null | undefined, alMarcar: (si: boolean) => void) {
+  const selector = CAMPO_DEL_ERROR.find(([r]) => r.test(mensaje ?? ''))?.[1]
+  if (!selector) return
+  // El formulario termina de pintarse (y el modal de acomodar el foco) antes de desplazar
+  const t = window.setTimeout(() => {
+    const campos = document.querySelectorAll<HTMLElement>(selector)
+    // Con varios productos no se sabe cuál fue: no se marca ninguno
+    if (campos.length !== 1) return
+    campos[0].classList.add('!ring-4', '!ring-red-500', '!bg-red-50')
+    campos[0].scrollIntoView({ block: 'center' })
+    alMarcar(true)
+  }, 600)
+  return () => window.clearTimeout(t)
+}
+
 export function MarcoRegistro({
   titulo,
   estacion,
@@ -133,7 +160,7 @@ export function MarcoRegistro({
   /** El botón secundario del pie (por omisión cierra). */
   onCancelar?: () => void
   /** Borrador del formulario (lib/fertirriego/borrador): se avisa si se recuperó y se borra al guardar. */
-  borrador?: Pick<Borrador<unknown>, 'clave' | 'recuperado' | 'terminar' | 'descartar'>
+  borrador?: Pick<Borrador<unknown>, 'clave' | 'recuperado' | 'terminar' | 'descartar' | 'foto'>
   /**
    * Guardado rápido (piloto 1): valida, cierra y termina en segundo plano. `construir` recibe `ubicacion: null`;
    * la ubicación se pone después en TODAS las operaciones que devuelva. Si falla, vuelve el borrador y la pantalla
@@ -172,8 +199,15 @@ export function MarcoRegistro({
       ? { si: true, porOtro: false, motivo: null }
       : { si: false, porOtro: false, motivo: `Tu rol no tiene «${NOMBRE_PERMISO[permiso]}» en esta estación.` }
     : puedeRegistrar(estacion, yo, modoAcceso)
-  const [porQuien, setPorQuien] = useState<string>(regla.porOtro ? (estacion.custodio_id ?? '') : yo.id)
+  const pedido = useReenvio()
+  const reenvio = borrador?.clave.includes(':reenvio@') ? pedido : null
+  // Al corregir, a nombre de quién se había registrado
+  const [porQuien, setPorQuien] = useState<string>(reenvio?.op.en_nombre_de ?? (regla.porOtro ? (estacion.custodio_id ?? '') : yo.id))
   const [guardando, setGuardando] = useState(false)
+  // Corrigiendo: se lleva a la persona al campo que falló y se marca en rojo
+  const mensajeRechazo = reenvio?.op.mensaje
+  const [marcado, setMarcado] = useState(false)
+  useEffect(() => marcarLoQueFallo(mensajeRechazo, setMarcado), [mensajeRechazo])
   const [error, setError] = useState<string | null>(null)
   // El aviso sale ARRIBA y fijo, y la pantalla sube hasta él (antes quedaba al final y nadie lo veía)
   const refError = useRef<HTMLDivElement>(null)
@@ -223,12 +257,23 @@ export function MarcoRegistro({
       const enNombreDe = regla.porOtro ? porQuien : null
       const contexto = { enNombreDe, ejecutor: enNombreDe ?? yo.id, pausa: (v: boolean) => setGuardando(!v) }
 
+      // Cada registro lleva lo que se llenó (para «Corregir»); el que corrige dice a cuál rechazado reemplaza
+      const foto = borrador?.foto()
+      const marcar = (ops: Operacion[]) =>
+        ops.map((o) => ({
+          ...o,
+          lugar: estacion.nombre,
+          ...(moduloDe(o.tipo) ? { formulario: foto } : {}),
+          ...(reenvio && o.tipo === reenvio.op.tipo ? { datos: { ...o.datos, reemplaza: reenvio.op.id } } : {}),
+        }))
+
       if (!rapido) {
         const u = await ubicacionAhora()
         const r = await construir({ ...contexto, ubicacion: u.tipo === 'ok' ? u.ubicacion : null })
         if (typeof r === 'string') return setError(r)
         if (r.length === 0) return
-        await registrar(...r)
+        await registrar(...marcar(r))
+        if (reenvio && r.some((o) => o.tipo === reenvio.op.tipo)) await reenvio.listo()
         borrador?.terminar()
         onGuardado(mensajeGuardado())
         onCerrar()
@@ -246,7 +291,7 @@ export function MarcoRegistro({
       borrador?.terminar()
       onGuardado('Guardando…')
       onCerrar()
-      void terminarEnFondo(id, r, copia)
+      void terminarEnFondo(id, marcar(r), copia)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar.')
     } finally {
@@ -283,6 +328,7 @@ export function MarcoRegistro({
       const u = await ubicacionAhora()
       const ubicacion = u.tipo === 'ok' ? u.ubicacion : null
       await registrar(...ops.map((o) => ({ ...o, ubicacion })))
+      if (reenvio && ops.some((o) => o.tipo === reenvio.op.tipo)) await reenvio.listo()
       onGuardado(mensajeGuardado())
     } catch (e) {
       if (borrador) restaurarBorrador(borrador.clave, copia)
@@ -344,6 +390,13 @@ export function MarcoRegistro({
       }
     >
       <div className="flex flex-col gap-4">
+        {reenvio && (
+          <div className="sticky top-0 z-20 rounded-xl bg-red-50 px-3 py-3 shadow-md ring-2 ring-inset ring-red-400" role="alert" data-arregla>
+            <p className="break-words text-base font-bold text-red-800">{fraseCorta(reenvio.op.mensaje)}</p>
+            <OrigenEnvio op={reenvio.op} estado={{ yo, estaciones: [estacion], materiales: [] }} sinQue />
+            <p className="mt-0.5 text-sm text-red-900">{marcado ? 'Arregla lo que está en rojo y guarda.' : 'Revisa, arregla y guarda.'}</p>
+          </div>
+        )}
         {borrador?.recuperado && (
           <div className="flex flex-wrap items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-inset ring-sky-200" data-borrador-recuperado>
             <span className="min-w-0 flex-1 basis-48 break-words">

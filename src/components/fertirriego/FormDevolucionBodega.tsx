@@ -9,6 +9,7 @@
  * catálogo, no se escribe aparte), motivo y cantidades.
  */
 
+import { useReenvio } from '@/lib/fertirriego/reenvio'
 import { useMemo, useState } from 'react'
 import { AreaTexto, Campo, Entrada } from '@/components/ui/Primitivos'
 import { aEntradaLocal, ahoraIso, deEntradaLocal } from '@/lib/fechas/zona'
@@ -82,7 +83,7 @@ export function FormDevolucionBodega({
   const vehiculoElegido = vehiculos.find((v) => v.id === vehiculo)
 
   // ---- Asistente: a dónde y quién → qué devuelves → motivo y recibo ----
-  const [pasoN, setPasoN] = useState(1)
+  const [pasoN, setPasoN] = useState(useReenvio() ? 2 : 1)
   const fh = deEntradaLocal(fechaHora)
   const futura = fh ? Date.parse(fh) > Date.now() + 5 * 60_000 : false
   const lectura = leerLineas(lineas)

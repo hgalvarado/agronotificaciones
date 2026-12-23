@@ -9,6 +9,7 @@
  * (operación `motor_registro_diario`). Se registran jornadas de ayer o anteriores: nunca se asume «hoy».
  */
 
+import { useReenvio } from '@/lib/fertirriego/reenvio'
 import { useEffect, useMemo, useState } from 'react'
 import { AreaTexto, Campo, Insignia } from '@/components/ui/Primitivos'
 import { ayerIso, deEntradaLocal, ahoraIso, hoyIso } from '@/lib/fechas/zona'
@@ -134,7 +135,8 @@ export function FormRegistroMotor({
   const [caudalIni, setCaudalIni] = useState(b?.caudalIni ?? (c0 ? t0(c0.caudal_ini) : ''))
   const [caudalFin, setCaudalFin] = useState(b?.caudalFin ?? (c0 ? t0(c0.caudal_fin) : ''))
   // sql/140 · Registro histórico: día pasado, sin custodia y SIN mover el diésel del tanque (la base lo vuelve a validar)
-  const [esHistorico, setEsHistorico] = useState(false)
+  const rechazado = useReenvio()
+  const [esHistorico, setEsHistorico] = useState(rechazado?.op.datos.historica === true)
   useAutoguardado(borrador, { fecha, horoIni, horoFin, visorIni, visorFin, rpm, horoCambiado, visorCambiado, horoMalo, comentario, caudalIni, caudalFin })
 
   // 231: un día cerca del borde de lo bajado (o más viejo) necesita lo anterior para validar. Una sola vez por fecha: si no avanza, no se insiste.
@@ -258,7 +260,8 @@ export function FormRegistroMotor({
         if (corregir && !motivoOpcional && contarLetras(motivo) < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
         if (esHistorico && fecha >= hoy) return 'Histórico: elige un día anterior a hoy.'
         if (!completo) return 'Escribe un número válido.'
-        const rpmNum = rpm.trim() ? num(rpm) : null
+        // El tacómetro marca en miles: «1.2» son 1200 RPM
+        const rpmNum = !rpm.trim() ? null : /^[0-9][.,][0-9]{1,3}$/.test(rpm.trim()) ? Math.round(Number(rpm.trim().replace(',', '.')) * 1000) : num(rpm)
         // Las revoluciones se anotan SIEMPRE (pedido 2026-12-20): sin ellas no se guarda el día
         if (!rpm.trim() && !corregir) return 'Anota las revoluciones del motor (RPM).'
         if (rpm.trim() && rpmNum === null) return 'Revoluciones entre 0 y 6000.'
