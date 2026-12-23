@@ -4,7 +4,8 @@
 
 import { Fragment, useState } from 'react'
 import { EstadoVacio } from '@/components/ui/Primitivos'
-import { cicloCorto, corta, porTurno, type EstadoItem, type Item } from '@/lib/agrometricas/agendaPura'
+import { cicloCorto, corta, porTurno, restar, type EstadoItem, type Item } from '@/lib/agrometricas/agendaPura'
+import { hoyIso } from '@/lib/fechas/zona'
 import type { Acciones } from './tipos'
 
 const CELDA: Record<EstadoItem, string> = {
@@ -49,6 +50,8 @@ export function VistaHoja({ items, buscando, acciones }: { items: Item[]; buscan
                     <button type="button" onClick={() => acciones.abrir(xs.find((i) => acciones.estadoDe(i) !== 'hecho') ?? xs[0])} className="block min-h-11 w-full text-left leading-tight">
                       <span className="block break-words text-[13px] font-semibold text-slate-900">{xs[0].t.turno}</span>
                       <span className="block truncate text-[10px] font-normal text-slate-500">{cicloCorto(xs[0].t.ciclo)}{xs[0].t.variedad}</span>
+                      <span className="block text-[10px] font-normal text-slate-600" data-siembra>Siembra {corta(xs[0].t.siembra)}</span>
+                      <span className="block text-[10px] font-bold text-brand-800">Hoy DDT {restar(hoyIso(), xs[0].t.siembra)}</span>
                     </button>
                   </th>
                   {ddts.map((d) => {

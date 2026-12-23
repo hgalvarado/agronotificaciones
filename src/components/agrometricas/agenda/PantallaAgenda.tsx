@@ -1,9 +1,9 @@
 'use client'
 
-/** «Mi agenda» de análisis de extractor y savia: Agenda · Hoja · Alertas (se pasa deslizando). */
+/** Pestaña «Seguimiento» de Análisis de extractor y savia: Agenda · Hoja · Alertas (se pasa deslizando). */
 
 import { useMemo, useRef, useState, useSyncExternalStore, type TouchEvent } from 'react'
-import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
+import { Segmentos } from '@/components/campo/kit'
 import { RegistroServiceWorker } from '@/components/fertirriego/RegistroServiceWorker'
 import { Entrada, EstadoVacio } from '@/components/ui/Primitivos'
 import { useAgenda } from '@/lib/agrometricas/agenda'
@@ -18,7 +18,7 @@ import type { Acciones } from './tipos'
 
 type Vista = 'agenda' | 'hoja' | 'avisos'
 const PESTANAS: [Vista, string][] = [['agenda', 'Agenda'], ['hoja', 'Hoja'], ['avisos', 'Alertas']]
-const RUTAS_SIN_SENAL = ['/agrometricas/agenda']
+const RUTAS_SIN_SENAL = ['/agrometricas/analisis']
 const sinSuscripcion = () => () => {}
 
 export function PantallaAgenda({ perfilId }: { perfilId: string }) {
@@ -80,15 +80,9 @@ function Agenda({ perfilId }: { perfilId: string }) {
   }
 
   return (
-    <div className="campo-legible flex flex-col gap-3">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-3" data-agenda>
       <RegistroServiceWorker rutas={RUTAS_SIN_SENAL} />
-      <EncabezadoModulo compacto titulo="Mi agenda de análisis" icono="gauge" subtitulo="Extractor y savia" />
-      <div role="tablist" aria-label="Vistas" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
-        {PESTANAS.map(([v, texto]) => (
-          <button key={v} type="button" role="tab" aria-selected={vista === v} onClick={() => setVista(v)}
-            className={`min-h-11 rounded-lg text-sm font-semibold ${vista === v ? 'bg-white text-brand-800 shadow-sm' : 'text-slate-600'}`}>{texto}</button>
-        ))}
-      </div>
+      <Segmentos opciones={PESTANAS} valor={vista} onCambiar={setVista} etiqueta="Vistas" data="agenda" />
       {error && <p role="alert" className="rounded-xl border-2 border-amber-500 bg-white px-3 py-2 text-sm font-semibold text-slate-900">{error}</p>}
       {sinEnviar > 0 && <p role="status" className="text-sm text-amber-700">{sinEnviar} sin enviar: se guardan al volver la señal.</p>}
       {vista !== 'avisos' && <Entrada type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar turno, variedad o zona" aria-label="Buscar turno, variedad o zona" />}

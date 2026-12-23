@@ -43,8 +43,8 @@ test('«Ver registros» (sql/158) abre solo la ficha Registros, sin la captura',
   assert.deepEqual(f.map((x) => x.ruta), ['/agrometricas/registros'])
 })
 
-test('Análisis de extractor y savia: pantalla propia; abre con ver, ver_resultados, registrar o configurar', () => {
-  for (const accion of ['ver', 'ver_resultados', 'registrar', 'configurar']) {
+test('Análisis de extractor y savia: pantalla propia; abre con ver, ver_resultados, registrar, configurar o mi_agenda (sin ficha aparte)', () => {
+  for (const accion of ['ver', 'ver_resultados', 'registrar', 'configurar', 'mi_agenda']) {
     const f = fichasCampo((p, a) => p === 'agrometricas_analisis' && a === accion)
     assert.deepEqual(f.map((x) => x.ruta), ['/agrometricas/analisis'], accion)
   }

@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
   let enviados = 0
   let fallos = 0
   for (const aviso of (data ?? []) as Aviso[]) {
-    const payload = JSON.stringify({ titulo: aviso.titulo.slice(0, 60), cuerpo: aviso.cuerpo.slice(0, 160), url: '/agrometricas/agenda?avisos=1', tag: 'agenda-analisis' })
+    const payload = JSON.stringify({ titulo: aviso.titulo.slice(0, 60), cuerpo: aviso.cuerpo.slice(0, 160), url: '/agrometricas/analisis?avisos=1', tag: 'agenda-analisis' })
     for (const e of aviso.envios) {
       try {
         await webpush.sendNotification({ endpoint: e.endpoint, keys: { p256dh: e.p256dh, auth: e.auth } }, payload, { TTL: 6 * 3600, urgency: 'high' })
