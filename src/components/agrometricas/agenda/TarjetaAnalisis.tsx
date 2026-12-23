@@ -2,7 +2,7 @@
 
 /** Una casilla de la agenda: marcar es un toque; quitar lo hecho pide un segundo toque (candado). */
 
-import type { Item } from '@/lib/agrometricas/agendaPura'
+import { cicloCorto, type Item } from '@/lib/agrometricas/agendaPura'
 
 export function TarjetaAnalisis({ i, hecho, atrasado, armado, onAlternar, onAbrir }: {
   i: Item; hecho: boolean; atrasado: boolean; armado: boolean; onAlternar: () => void; onAbrir: () => void
@@ -18,7 +18,7 @@ export function TarjetaAnalisis({ i, hecho, atrasado, armado, onAlternar, onAbri
         <span className={`block break-words text-[15px] font-semibold ${hecho ? 'text-slate-500' : 'text-slate-900'}`}>{i.t.turno}</span>
         {armado
           ? <span className="block text-[11px] font-bold text-amber-700">Toca otra vez para quitar</span>
-          : <span className="block truncate text-[11px] text-slate-500"><span className="text-xs font-bold text-brand-800">DDT {i.ddt}</span> · {i.t.variedad ?? '—'}</span>}
+          : <span className="block truncate text-[11px] text-slate-500"><span className="text-xs font-bold text-brand-800">DDT {i.ddt}</span> · {cicloCorto(i.t.ciclo)}{i.t.variedad ?? '—'}</span>}
       </button>
       {hecho && <span aria-hidden="true" className="self-center pr-1.5 text-xs">🔒</span>}
     </li>

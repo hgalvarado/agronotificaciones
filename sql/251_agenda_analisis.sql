@@ -123,12 +123,16 @@ $$;
 revoke execute on function public._agm_agenda_resumen(uuid) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- 4 · lo que usa la pantalla
-create or replace function public.fn_agm_agenda_estado()
+-- Se manda la huella de lo que el teléfono ya tiene: si nada cambió no se vuelve a bajar (consumo de Supabase).
+drop function if exists public.fn_agm_agenda_estado();
+create or replace function public.fn_agm_agenda_estado(p_huella text default null)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare
     v_yo   uuid := public._agm_agenda_exigir();
     v_hoy  date := (now() at time zone 'America/Tegucigalpa')::date;
     v_a    public.agm_agenda_ajustes;
+    v_res  jsonb;
+    v_huella text;
 begin
     -- La primera vez: la bitácora empieza hoy y no dispara avisos de horas que ya pasaron.
     insert into public.agm_agenda_ajustes (perfil_id, desde, ultimo_aviso)
@@ -136,9 +140,8 @@ begin
     on conflict (perfil_id) do nothing;
     select * into v_a from public.agm_agenda_ajustes where perfil_id = v_yo;
 
-    return jsonb_build_object(
+    v_res := jsonb_build_object(
         'hoy', v_hoy, 'desde', v_a.desde, 'horas', to_jsonb(v_a.horas),
-        'aviso', public._agm_agenda_resumen(v_yo),
         'turnos', coalesce((select jsonb_agg(jsonb_build_object(
                         'id', t.id, 'turno', t.turno, 'ciclo', t.ciclo, 'zona', coalesce(t.zona, 'Sin zona'), 'responsable', t.responsable,
                         'siembra', t.siembra, 'variedad', t.variedad, 'lotes', t.lotes, 'ddts', to_jsonb(t.ddts))
@@ -147,9 +150,12 @@ begin
                               from public.agm_agenda_marcas m
                              where m.perfil_id = v_yo
                                and exists (select 1 from public.turnos_ciclo tc where tc.id = m.turno_ciclo_id and tc.activo)), '{}'::jsonb));
+    v_huella := md5(v_res::text);
+    if p_huella = v_huella then return jsonb_build_object('sin_cambios', true, 'huella', v_huella); end if;
+    return v_res || jsonb_build_object('huella', v_huella);
 end $$;
-revoke execute on function public.fn_agm_agenda_estado() from public, anon;
-grant  execute on function public.fn_agm_agenda_estado() to authenticated;
+revoke execute on function public.fn_agm_agenda_estado(text) from public, anon;
+grant  execute on function public.fn_agm_agenda_estado(text) to authenticated;
 
 /** Guarda lo que la persona anotó de un análisis: fecha hecha (null = sin hacer) y su recordatorio. Repetirlo no cambia nada. */
 create or replace function public.fn_agm_agenda_marcar(p_turno uuid, p_ddt integer, p_hecho date, p_nota text default null)

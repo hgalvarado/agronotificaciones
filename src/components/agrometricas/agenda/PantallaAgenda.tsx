@@ -98,7 +98,7 @@ function Agenda({ perfilId }: { perfilId: string }) {
           : !estado.turnos.length ? <EstadoVacio titulo="Sin turnos" descripcion="No hay turnos sembrados en tus zonas." />
           : vista === 'agenda' ? <VistaSemana items={visibles} hoy={hoy} semana={semana} onSemana={setSemana} acciones={acciones} />
           : vista === 'hoja' ? <VistaHoja items={visibles} buscando={!!q} acciones={acciones} />
-          : <VistaAvisos horas={estado.horas} desde={desde} hoy={hoy} aviso={textoAviso(items, hecho, hoy, desde)} onAjustar={(d, h) => void ajustar(d, h)} />}
+          : <VistaAvisos horas={estado.horas} desde={desde} hoy={hoy} aviso={textoAviso(items, hecho, hoy, desde)} onAjustar={ajustar} />}
       </div>
 
       {estado && <VentanaProximos abierto={ventana} onCerrar={cerrarVentana} items={items} hoy={hoy} marcadoHoy={(i) => marcaDe(i.clave).fecha === hoy} acciones={acciones} />}

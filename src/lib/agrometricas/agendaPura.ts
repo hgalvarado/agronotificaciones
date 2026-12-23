@@ -41,11 +41,20 @@ export function estadoDe(i: Item, hecho: boolean, hoy: string, desde: string): E
   return i.fecha <= sumar(hoy, 2) ? 'pronto' : 'despues'
 }
 
+/** Un grupo por zona y responsable (una zona puede tener turnos con otro responsable). */
 export function porZona(xs: Item[]): { zona: string; responsable: string; items: Item[] }[] {
-  const m = new Map<string, Item[]>()
-  for (const x of [...xs].sort(porTurno)) m.set(x.t.zona, [...(m.get(x.t.zona) ?? []), x])
-  return [...m.entries()].map(([zona, items]) => ({ zona, items, responsable: items.find((i) => i.t.responsable)?.t.responsable ?? 'Sin responsable' }))
+  const m = new Map<string, { zona: string; responsable: string; items: Item[] }>()
+  for (const x of [...xs].sort(porTurno)) {
+    const responsable = x.t.responsable ?? 'Sin responsable'
+    const g = m.get(`${x.t.zona}|${responsable}`) ?? { zona: x.t.zona, responsable, items: [] }
+    g.items.push(x)
+    m.set(`${x.t.zona}|${responsable}`, g)
+  }
+  return [...m.values()]
 }
+
+/** «Ciclo 2» -> «C2 · » para las casillas. */
+export const cicloCorto = (ciclo: string | null) => (ciclo ? `${ciclo.replace(/^ciclo[\s-]*/i, 'C')} · ` : '')
 
 /** El mismo texto que arma la base (sql/251 `_agm_agenda_resumen`). null = nada que avisar. */
 export function textoAviso(items: Item[], hecho: (i: Item) => boolean, hoy: string, desde: string): { titulo: string; cuerpo: string } | null {
@@ -53,7 +62,7 @@ export function textoAviso(items: Item[], hecho: (i: Item) => boolean, hoy: stri
   const del = (n: number) => pend.filter((i) => i.fecha === sumar(hoy, n))
   const atrasados = pend.filter((i) => i.fecha < hoy && i.fecha >= desde).length
   if (!del(0).length && !del(1).length && !del(2).length && !atrasados) return null
-  const zonas = porZona(del(0)).map((z) => `${z.zona}: ${z.items.length}`).join('  ·  ')
+  const zonas = [...new Set(del(0).map((i) => i.t.zona))].sort().map((z) => `${z}: ${del(0).filter((i) => i.t.zona === z).length}`).join('  ·  ')
   return {
     titulo: (del(0).length ? `Hoy ${del(0).length} análisis` : 'Hoy sin análisis') + (atrasados ? ` · ${atrasados} atrasados` : ''),
     cuerpo: [zonas, `Mañana ${del(1).length}  ·  Pasado mañana ${del(2).length}`].filter(Boolean).join('\n'),

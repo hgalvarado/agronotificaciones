@@ -186,8 +186,7 @@ self.addEventListener('notificationclick', (evento) => {
             try {
               await v.navigate(destino)
             } catch {
-              // si no deja navegar (pestaña sin este service worker), se abre el destino aparte
-              await self.clients.openWindow(destino)
+              /* si no deja navegar, al menos queda enfocada */
             }
           }
           return

@@ -10,7 +10,7 @@ export function ListaPorZona({ items, acciones }: { items: Item[]; acciones: Acc
   return (
     <div className="flex flex-col gap-2">
       {porZona(items).map((z) => (
-        <div key={z.zona}>
+        <div key={`${z.zona}|${z.responsable}`}>
           <p className="mb-1 text-xs font-semibold text-slate-600">{z.zona} · {z.responsable}</p>
           <ul className="grid grid-cols-2 gap-1.5">
             {z.items.map((i) => (

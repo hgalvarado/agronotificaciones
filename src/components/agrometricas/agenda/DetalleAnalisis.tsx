@@ -15,7 +15,7 @@ export function DetalleAnalisis({ i, items, hoy, marca, onMarca, onCerrar, accio
   const hecho = marca.fecha !== null
   const guardarNota = () => { if (nota.trim() !== (marca.nota ?? '')) onMarca({ fecha: marca.fecha, nota: nota.trim() || null }) }
   const datos: [string, string][] = [
-    ['Toca', `${larga(i.fecha)} · ${relativo(i.fecha, hoy)}`], ['Hoy va en', `DDT ${restar(hoy, i.t.siembra)}`], ['Siembra', corta(i.t.siembra)],
+    ['Toca', `${larga(i.fecha)} · ${relativo(i.fecha, hoy)}`], ['Hoy va en', `DDT ${restar(hoy, i.t.siembra)}`], ['Siembra', corta(i.t.siembra)], ['Ciclo', i.t.ciclo ?? '—'],
     ['Variedad', i.t.variedad ?? '—'], ['Zona', `${i.t.zona} · ${i.t.responsable ?? 'Sin responsable'}`], ['Lote(s)', i.t.lotes.join(', ') || '—'],
   ]
   return (

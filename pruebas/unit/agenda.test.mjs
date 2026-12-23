@@ -20,7 +20,7 @@ test('estados: antes de la bitácora no es atrasado', () => {
   assert.equal(estadoDe({ ...i, fecha: sumar(HOY, 3) }, false, HOY, HOY), 'despues')
 })
 
-test('agrupa por zona con su responsable', () => {
+test('agrupa por zona y responsable', () => {
   const g = porZona(armarItems([turno('a', 'T1', 'Zona-2B', HOY, [0], null), turno('b', 'T2', 'Zona-1', HOY, [0], 'Beto')]))
   assert.deepEqual(g.map((z) => [z.zona, z.responsable, z.items.length]), [['Zona-1', 'Beto', 1], ['Zona-2B', 'Sin responsable', 1]])
 })
