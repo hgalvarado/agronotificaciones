@@ -2,7 +2,7 @@
 
 /**
  * Ayuda por GLOBITOS: señalan un botón o campo con una frase corta y un icono, uno a la vez (nada de tarjetas grandes que tapen el
- * formulario). Salen solos las primeras 2 veces que se ve cada paso; el botón redondo «?» (en el encabezado del paso) los vuelve a
+ * formulario). Salen solos UNA sola vez por paso (pedido del usuario: repetidos molestan); el botón redondo «?» (en el encabezado del paso) los vuelve a
  * mostrar SIEMPRE. Tocar el globito pasa al siguiente. Se recuerda en el teléfono (cero base de datos).
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom'
 import { burbujasDe } from '@/lib/ayuda/guias'
 
 const CLAVE = 'guias-vistas'
-const VECES = 2
+const VECES = 1
 
 function leer(): Record<string, number> {
   try {
@@ -102,7 +102,7 @@ export function GuiaPaso({ id, paso }: { id: string; paso: string }) {
   }, [armar])
   const cerrar = useCallback(() => setCola([]), [])
 
-  // Las 2 primeras veces que se ve el paso, los globitos salen solos (con un respiro para que el paso termine de pintarse)
+  // La primera vez que se ve el paso, los globitos salen solos (con un respiro para que el paso termine de pintarse)
   useEffect(() => {
     if (burbujasDe(id, paso).length === 0) return
     const v = leer()

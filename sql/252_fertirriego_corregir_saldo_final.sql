@@ -4,6 +4,7 @@
 -- primero los 97 (62 − 97 < 0) y la regla de la 238/241 lo rechazaba antes de registrar los 93. Solo el administrador podía.
 -- Ahora: durante la corrección no se corta en el paso intermedio; al final, si algún producto de una estación marcada quedó
 -- negativo (y peor que antes), se rechaza todo. «Anular» suelto sigue rechazando, con un mensaje que manda a «Corregir».
+-- Además (1b): en estaciones SIN marcar ya no se rechaza ningún movimiento por saldo negativo.
 -- Idempotente. Si se re-corre 170/182/185/189 (fn_fert_corregir), 229 (aviso de saldo) o 238/241 (_fert_mover) → re-correr 252.
 
 create or replace function pg_temp.parchar(p_fn text, p_viejo text, p_nuevo text, p_marca text)
@@ -41,6 +42,22 @@ $p$        if p_cantidad < 0 and public._fert_sin_negativos(p_estacion) and not 
             end if;
 $p$,
 $p$252:al-final$p$);
+
+-- 1b · SIN marcar no se bloquea NADA (decisión del usuario 2026-12-23): antes, con señal, cualquier movimiento que dejara el
+-- saldo en negativo se rechazaba, hasta una recepción que SUMA producto, y se perdían datos de campo. Se acepta y queda la
+-- observación. El corte sigue solo en estaciones marcadas y solo para lo que RESTA (bloque de arriba).
+select pg_temp.parchar('public._fert_mover(uuid,uuid,uuid,text,numeric,timestamp with time zone,uuid,text,uuid,boolean,uuid)',
+$p$        if p_inmediato then
+            raise exception 'No alcanza el saldo de % en la bodega: quedaría en %.',
+                (select coalesce(descripcion, codigo) from public.materiales where id = p_material),
+                round(v_saldo, 2);
+        end if;
+        return array['SALDO_NEGATIVO'];
+$p$,
+$p$        -- 252:libre · sin marca no se rechaza (ni con señal)
+        return array['SALDO_NEGATIVO'];
+$p$,
+$p$252:libre$p$);
 
 -- 2 · la corrección: foto de los saldos antes y revisión del final
 select pg_temp.parchar('public.fn_fert_corregir(text, uuid, jsonb, text, uuid)',

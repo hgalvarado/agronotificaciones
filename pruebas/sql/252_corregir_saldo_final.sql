@@ -95,4 +95,20 @@ select pg_temp.fx_ok(pg_temp.intenta(format('select public.fn_fert_sin_negativos
 select pg_temp.fx_como('noex');
 create temp table r7 as select pg_temp.corregir((select doc4 from k), pg_temp.rec(10), (select doc5 from k)) as r;
 select pg_temp.fx_ok((select r from r7) = 'ok' and pg_temp.saldo() = -25 and pg_temp.alerta() = 1, '7: sin marcar, se acepta y avisa', (select r from r7));
+-- 8) estación SIN marcar (saldo -25), teléfono CON señal: nada se bloquea
+create temp table ids as select gen_random_uuid() as r8, gen_random_uuid() as r9;
+create temp table r8 as select pg_temp.fx_enviar('recepcion', pg_temp.rec(5), (select r8 from ids)) as r;
+select pg_temp.fx_ok((select r->>'estado' from r8) <> 'RECHAZADO' and pg_temp.saldo() = -20, '8: entra una recepción aunque el saldo siga negativo', (select r::text from r8));
+create temp table r9 as select pg_temp.fx_enviar('aplicacion', pg_temp.apl(10), (select r9 from ids)) as r;
+select pg_temp.fx_ok((select r->>'estado' from r9) = 'ACEPTADO_CON_OBSERVACIONES' and pg_temp.saldo() = -30, '9: se aplica con saldo negativo y queda anotado', (select r::text from r9));
+create temp table r10 as select pg_temp.fx_enviar('anulacion', jsonb_build_object('estacion_id', (select est from fx),
+    'documento_tipo', 'recepcion', 'documento_id', (select r8 from ids), 'motivo', 'prueba sin marca')) as r;
+select pg_temp.fx_ok((select r->>'estado' from r10) <> 'RECHAZADO' and pg_temp.saldo() = -35, '10: se puede anular sin marca', (select r::text from r10));
+-- 11) estación MARCADA con saldo ya negativo (quedó así antes): lo que suma producto siempre entra
+insert into public.fert_estacion_control (estacion_id, sin_negativos) values ((select est from fx), true)
+on conflict (estacion_id) do update set sin_negativos = true;
+create temp table r11 as select pg_temp.fx_enviar('recepcion', pg_temp.rec(5)) as r;
+select pg_temp.fx_ok((select r->>'estado' from r11) <> 'RECHAZADO' and pg_temp.saldo() = -30, '11: en una marcada, recibir nunca se bloquea', (select r::text from r11));
+create temp table r12 as select pg_temp.fx_enviar('aplicacion', pg_temp.apl(1)) as r;
+select pg_temp.fx_ok((select r->>'estado' from r12) = 'RECHAZADO', '12: en una marcada, restar de más sigue rechazado', (select r::text from r12));
 rollback;
