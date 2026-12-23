@@ -343,19 +343,6 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     [supabase, recargarCola]
   )
 
-  /** «Pedir ayuda al administrador»: marca el envío en la base para que lo vea. Devuelve false si no hay señal. */
-  const pedirAyuda = useCallback(
-    async (id: string, nota?: string) => {
-      const { data, error: e } = await supabase.rpc('fn_fert_problema_ayuda', { p_id: id, p_nota: nota ?? null })
-      if (e || !(data as { ok?: boolean } | null)?.ok) return false
-      const o = (await almacen.current?.listarCola())?.find((x) => x.id === id)
-      if (o) await almacen.current?.guardarOperacion({ ...o, ayuda_pedida: true })
-      await recargarCola()
-      return true
-    },
-    [supabase, recargarCola]
-  )
-
   const preferencia = useCallback(async <T,>(clave: string) => (await almacen.current?.leerPreferencia<T>(clave)) ?? null, [])
   const guardarPreferencia = useCallback(async <T,>(clave: string, valor: T) => {
     await almacen.current?.guardarPreferencia(clave, valor)
@@ -380,6 +367,9 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
       const { error: e } = await supabase.rpc('fn_fert_corregir', llamada)
       if (e) {
         if (/fetch|network|Failed/i.test(e.message)) throw new Error('Necesitas señal para corregir.')
+        // sql/253: una corrección rechazada también queda guardada y avisa al administrador (antes no dejaba rastro)
+        const estacionId = typeof llamada.p_datos.estacion_id === 'string' ? llamada.p_datos.estacion_id : null
+        await supabase.rpc('fn_fert_corregir_rechazada', { p_llamada: llamada, p_estacion: estacionId, p_mensaje: e.message }).then(() => undefined, () => undefined)
         throw new Error(e.message)
       }
       pedidoViejo.current = { fechas: [], sinFecha: true } // B1: puede ser un registro viejo: se vuelve a pedir lo viejo que ya se tenía
@@ -414,7 +404,6 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     descartar,
     reintentar,
     descartarConConstancia,
-    pedirAyuda,
     sincronizarAhora,
     rechazos,
     avisos,

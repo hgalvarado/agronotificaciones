@@ -49,7 +49,6 @@ export function PanelEnvios({
           onSincronizar={() => void campo.sincronizarAhora()}
           onDescartar={(id) => void campo.descartarConConstancia(id)}
           onReintentar={(id) => void campo.reintentar(id)}
-          onAyuda={(id) => campo.pedirAyuda(id)}
           onCorregir={
             onCorregir
               ? (o) => {

@@ -2,14 +2,14 @@
 
 /**
  * «Envíos»: lo que está guardado en el teléfono esperando señal, lo que la base rechazó y lo que llegó con
- * observaciones (marcas para revisar). Un rechazo NUNCA deja el registro «guindado»: cada uno explica qué pasó, por qué
- * y qué hacer, y ofrece botones (Reintentar, Corregir y reenviar, Pedir ayuda al administrador, Descartar).
+ * observaciones (marcas para revisar). Un rechazo muestra UNA frase y sus botones (Corregir, Enviar otra vez, Quitar de mi
+ * lista). Al administrador le llega solo (sql/253): no hay que pedir ayuda.
  */
 
 import { useState } from 'react'
 import { Alerta, Boton, Insignia } from '@/components/ui/Primitivos'
 import { fechaDelHecho, fechaHoraHonduras } from '@/lib/campo/fechaHecho'
-import { explicarEnvio } from '@/lib/fertirriego/errorEnvio'
+import { explicarEnvio, fraseCorta } from '@/lib/fertirriego/errorEnvio'
 import { nombreObservacion, observacionesVisibles } from '@/lib/fertirriego/operaciones'
 import type { EstadoCampo, Operacion } from '@/lib/fertirriego/tipos'
 
@@ -22,6 +22,7 @@ export const NOMBRE_TIPO: Record<string, string> = {
   devolucion: 'Devolución',
   devolucion_bodega: 'Devolución a bodega',
   aplicacion_lote: 'Aplicación por lote',
+  correccion: 'Corrección',
   motor_asignar: 'Movimiento de motor',
   motor_retiro: 'Retiro de motor',
   motor_registro_diario: 'Registro diario del motor',
@@ -50,7 +51,6 @@ export function VistaEnvios({
   onSincronizar,
   onDescartar,
   onReintentar,
-  onAyuda,
   onCorregir,
 }: {
   estado: EstadoCampo | null
@@ -60,24 +60,13 @@ export function VistaEnvios({
   onSincronizar: () => void
   onDescartar: (id: string) => void
   onReintentar?: (id: string) => void
-  /** Devuelve true si la base recibió el aviso (hace falta señal). */
-  onAyuda?: (id: string) => Promise<boolean>
   /** Abre el formulario de ese tipo para volver a registrarlo bien. Si no se da, el botón no sale. */
   onCorregir?: (o: Operacion) => void
 }) {
   const [confirmando, setConfirmando] = useState<string | null>(null)
-  const [avisos, setAvisos] = useState<Record<string, string>>({})
   const pendientes = cola.filter((o) => o.estado_local === 'PENDIENTE')
   const rechazados = cola.filter((o) => o.estado_local === 'RECHAZADO')
   const observados = (estado?.mis_operaciones ?? []).filter((o) => o.resultado === 'ACEPTADO_CON_OBSERVACIONES').slice(0, 20)
-
-  async function pedirAyuda(id: string) {
-    const ok = onAyuda ? await onAyuda(id) : false
-    setAvisos((a) => ({
-      ...a,
-      [id]: ok ? 'Listo: el administrador ya lo ve en su computadora.' : 'No hay señal para avisar. Inténtalo cuando tengas señal; el registro sigue guardado.',
-    }))
-  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -115,7 +104,7 @@ export function VistaEnvios({
       {rechazados.length > 0 && (
         <div data-rechazados>
           <Alerta>
-            {rechazados.length === 1 ? 'Un registro no se aceptó.' : `${rechazados.length} registros no se aceptaron.`} Abajo dice por qué y qué hacer.
+            {rechazados.length === 1 ? '1 registro no se guardó.' : `${rechazados.length} registros no se guardaron.`}
           </Alerta>
           <ul className="mt-2 flex flex-col gap-2">
             {rechazados.map((o) => {
@@ -126,37 +115,13 @@ export function VistaEnvios({
                   <p className="break-words text-sm font-bold text-slate-900">
                     {NOMBRE_TIPO[o.tipo] ?? o.tipo} · {fechaDelHecho(o)}
                   </p>
-                  <p className="mt-1 break-words text-sm font-semibold text-red-800">{d.titulo}</p>
-                  <dl className="mt-1 flex flex-col gap-1 text-xs text-slate-700">
-                    <div>
-                      <dt className="inline font-bold">Qué pasó: </dt>
-                      <dd className="inline">{d.quePaso}</dd>
-                    </div>
-                    <div>
-                      <dt className="inline font-bold">Por qué: </dt>
-                      <dd className="inline">{d.porQue}</dd>
-                    </div>
-                    <div data-que-hacer>
-                      <dt className="inline font-bold">Qué hacer: </dt>
-                      <dd className="inline">{d.queHacer}</dd>
-                    </div>
-                    {o.mensaje && (
-                      <details className="text-slate-500" data-detalle-tecnico>
-                        <summary className="min-h-11 cursor-pointer py-2 font-bold">Detalle para el supervisor</summary>
-                        <p className="break-words">{o.mensaje}</p>
-                      </details>
-                    )}
-                  </dl>
-                  {o.ayuda_pedida && <p className="mt-1 text-xs font-semibold text-brand-700">Ya pediste ayuda: el administrador lo está viendo.</p>}
-                  {avisos[o.id] && (
-                    <p role="status" className="mt-1 text-xs font-semibold text-slate-700">
-                      {avisos[o.id]}
-                    </p>
-                  )}
+                  <p className="mt-0.5 break-words text-sm text-slate-700">{o.resumen}</p>
+                  <p className="mt-1 break-words text-base font-bold text-red-800" data-motivo>{fraseCorta(o.mensaje)}</p>
+                  <p className="mt-0.5 text-xs text-slate-500">El administrador ya lo puede ver.</p>
 
                   {confirmando === o.id ? (
                     <div className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-700" data-confirmar-descartar>
-                      <p className="font-semibold">¿Descartar? Se quita del teléfono y no se envía.</p>
+                      <p className="font-semibold">¿Quitar de tu lista? Este registro no queda guardado.</p>
                       <div className="mt-2 flex gap-2">
                         <Boton
                           tamano="sm"
@@ -168,7 +133,7 @@ export function VistaEnvios({
                           }}
                           data-descartar-si
                         >
-                          Descartar
+                          Quitar
                         </Boton>
                         <Boton tamano="sm" variante="secundario" className="min-h-11 flex-1" onClick={() => setConfirmando(null)}>
                           Regresar
@@ -176,24 +141,19 @@ export function VistaEnvios({
                       </div>
                     </div>
                   ) : (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {onReintentar && d.acciones.includes('reintentar') && (
-                        <Boton tamano="sm" className="min-h-11" onClick={() => onReintentar(o.id)} data-reintentar>
-                          Reintentar
-                        </Boton>
-                      )}
+                    <div className="mt-2 flex flex-col gap-2">
                       {puedeCorregir && (
-                        <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => onCorregir?.(o)} data-corregir>
-                          Corregir y reenviar
+                        <Boton className="min-h-12 w-full" onClick={() => onCorregir?.(o)} data-corregir>
+                          Corregir
                         </Boton>
                       )}
-                      {onAyuda && !o.ayuda_pedida && (
-                        <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => void pedirAyuda(o.id)} data-pedir-ayuda>
-                          Pedir ayuda al administrador
+                      {onReintentar && d.acciones.includes('reintentar') && (
+                        <Boton variante={puedeCorregir ? 'secundario' : 'primario'} className="min-h-12 w-full" onClick={() => onReintentar(o.id)} data-reintentar>
+                          Enviar otra vez
                         </Boton>
                       )}
                       <Boton tamano="sm" variante="secundario" className="min-h-11" onClick={() => setConfirmando(o.id)} data-descartar>
-                        Descartar
+                        Quitar de mi lista
                       </Boton>
                     </div>
                   )}

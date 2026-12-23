@@ -258,7 +258,8 @@ export function FormRegistroMotor({
         if (corregir && !motivoOpcional && contarLetras(motivo) < 10) return 'Escribe por qué se corrige (mínimo 10 letras).'
         if (esHistorico && fecha >= hoy) return 'Histórico: elige un día anterior a hoy.'
         if (!completo) return 'Escribe un número válido.'
-        const rpmNum = rpm.trim() ? num(rpm) : null
+        // El tacómetro marca en miles: «1.2» son 1200 RPM
+        const rpmNum = !rpm.trim() ? null : /^[0-9][.,][0-9]{1,3}$/.test(rpm.trim()) ? Math.round(Number(rpm.trim().replace(',', '.')) * 1000) : num(rpm)
         // Las revoluciones se anotan SIEMPRE (pedido 2026-12-20): sin ellas no se guarda el día
         if (!rpm.trim() && !corregir) return 'Anota las revoluciones del motor (RPM).'
         if (rpm.trim() && rpmNum === null) return 'Revoluciones entre 0 y 6000.'

@@ -13,7 +13,6 @@ import { createClient } from '@/lib/supabase/client'
 import { Alerta, AreaTexto, Boton, Campo, Entrada, Insignia, Tarjeta } from '@/components/ui/Primitivos'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { mensajeDeError } from '@/lib/errores'
-import { explicarEnvio } from '@/lib/fertirriego/errorEnvio'
 import { NOMBRE_TIPO } from './VistaEnvios'
 
 type Problema = {
@@ -31,6 +30,8 @@ type Problema = {
   revision_nota: string | null
   revision_en: string | null
   revision_por: string | null
+  detalle?: string | null
+  ya_guardado?: boolean
 }
 
 const ESTADOS = [
@@ -44,6 +45,7 @@ const NOMBRE_ACCION: Record<string, string> = {
   DESCARTADO_POR_USUARIO: 'Descartado por la persona',
   DESCARTADO: 'Descartado',
   RESUELTO: 'Resuelto',
+  REENVIADO: 'Ya entró después',
 }
 const fecha = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('es-HN', { timeZone: 'America/Tegucigalpa', dateStyle: 'medium', timeStyle: 'short' }) : '—'
@@ -145,7 +147,6 @@ export function EnviosConProblemasAdmin({ estaciones, sinMigracion }: { estacion
       {lista && lista.length === 0 && <Alerta tono="azul">No hay envíos con problemas con estos filtros.</Alerta>}
 
       {(lista ?? []).map((p) => {
-        const d = explicarEnvio({ mensaje: p.mensaje, tipo: p.tipo })
         const resuelto = p.revision_estado === 'RESUELTO'
         return (
           <Tarjeta key={p.id} className="flex flex-col gap-2 p-4">
@@ -153,21 +154,15 @@ export function EnviosConProblemasAdmin({ estaciones, sinMigracion }: { estacion
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-sm font-bold text-slate-900">{NOMBRE_TIPO[p.tipo] ?? p.tipo}</p>
                 {p.revision_estado === 'AYUDA' && <Insignia tono="ambar">pidió ayuda</Insignia>}
+                {!resuelto && p.revision_accion === 'DESCARTADO_POR_USUARIO' && <Insignia tono="gris">la persona lo quitó</Insignia>}
+                {!resuelto && p.ya_guardado && <Insignia tono="verde">parece que ya está guardado</Insignia>}
                 {resuelto && <Insignia tono="verde">{NOMBRE_ACCION[p.revision_accion ?? ''] ?? 'Resuelto'}</Insignia>}
               </div>
               <p className="text-xs text-slate-600">
                 {p.estacion ?? 'Sin estación'} · {p.quien ?? '—'} · {fecha(p.recibido_en)}
               </p>
-              <p className="text-sm font-semibold text-red-800">{d.titulo}</p>
-              <p className="text-xs text-slate-700">
-                <b>Qué pasó:</b> {d.quePaso}
-              </p>
-              <p className="text-xs text-slate-700">
-                <b>Por qué:</b> {d.porQue}
-              </p>
-              <p className="break-words text-xs text-slate-500">
-                <b>Mensaje del sistema:</b> {p.mensaje}
-              </p>
+              {p.detalle && <p className="break-words text-sm text-slate-800">{p.detalle}</p>}
+              <p className="break-words text-sm font-semibold text-red-800">{p.mensaje}</p>
               {resuelto && (
                 <p className="text-xs text-slate-600">
                   {p.revision_por ? `Por ${p.revision_por} · ` : ''}
@@ -187,9 +182,11 @@ export function EnviosConProblemasAdmin({ estaciones, sinMigracion }: { estacion
                   <AreaTexto rows={2} value={notas[p.id] ?? ''} onChange={(e) => setNotas((n) => ({ ...n, [p.id]: e.target.value }))} />
                 </Campo>
                 <div className="flex flex-wrap gap-2">
-                  <Boton className="min-h-11" disabled={trabajando === p.id} onClick={() => void actuar(p, 'aceptar')} data-aceptar-de-todos-modos>
-                    Aceptar de todos modos
-                  </Boton>
+                  {p.tipo !== 'correccion' && (
+                    <Boton className="min-h-11" disabled={trabajando === p.id} onClick={() => void actuar(p, 'aceptar')} data-aceptar-de-todos-modos>
+                      Aceptar de todos modos
+                    </Boton>
+                  )}
                   <Boton variante="secundario" className="min-h-11" disabled={trabajando === p.id} onClick={() => void actuar(p, 'RESUELTO')} data-marcar-resuelto>
                     Marcar resuelto
                   </Boton>

@@ -4,7 +4,7 @@
  * desde `destino` para la pantalla, y se leen los parámetros al abrir cada módulo (`leerDestino`).
  */
 
-export type TipoAlerta = 'cuadre_combustible' | 'descuadre_combustible' | 'aplicacion_pendiente' | 'mantenimiento_vencido' | 'saldo_negativo' | 'capacidad_llena' | 'otro'
+export type TipoAlerta = 'cuadre_combustible' | 'descuadre_combustible' | 'aplicacion_pendiente' | 'mantenimiento_vencido' | 'saldo_negativo' | 'capacidad_llena' | 'envio_rechazado' | 'otro'
 export type Gravedad = 'alta' | 'media' | 'baja'
 
 /** Tipos que se pueden filtrar y activar. «aplicacion_pendiente» y «capacidad_llena» ya no se generan (sql/229). */
@@ -13,6 +13,7 @@ export const TIPOS_ALERTA: { id: TipoAlerta; nombre: string }[] = [
   { id: 'descuadre_combustible', nombre: 'Descuadre del tanque' },
   { id: 'mantenimiento_vencido', nombre: 'Mantenimiento' },
   { id: 'saldo_negativo', nombre: 'Saldo negativo' },
+  { id: 'envio_rechazado', nombre: 'No se guardó' },
   { id: 'otro', nombre: 'Otros' },
 ]
 

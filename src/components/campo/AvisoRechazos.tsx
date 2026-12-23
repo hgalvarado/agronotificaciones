@@ -1,8 +1,10 @@
 'use client'
 
+import { fraseCorta } from '@/lib/fertirriego/errorEnvio'
+
 /**
  * Aviso fijo cuando la base RECHAZÓ un registro al sincronizar (antes solo quedaba «1 con error» en la cabecera y el saldo
- * volvía sin explicación). Dice qué fue y por qué; el registro queda en «Envíos» para reintentarlo o pedir ayuda.
+ * volvía sin explicación). Dice qué fue y por qué en una frase; el registro queda en «Envíos» y el administrador lo ve.
  */
 
 export function AvisoRechazos({
@@ -30,9 +32,9 @@ export function AvisoRechazos({
       ))}
       {rechazos.map((r) => (
         <div key={r.id} role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-600/20" data-rechazo={r.id}>
-          <p className="font-semibold">No se aceptó: {r.resumen}</p>
-          <p className="mt-0.5 text-xs">{r.mensaje}</p>
-          <p className="mt-0.5 text-xs">Toca el botón rojo «Envíos» de arriba para corregirlo o pedir ayuda.</p>
+          <p className="font-semibold">No se guardó: {r.resumen}</p>
+          <p className="mt-0.5 text-base font-bold">{fraseCorta(r.mensaje)}</p>
+          <p className="mt-0.5 text-xs">Corrígelo en «Envíos».</p>
           <button type="button" className="mt-2 min-h-11 w-full rounded-xl border border-red-300 bg-white px-4 text-sm font-semibold text-red-800" onClick={() => onCerrar(r.id)}>
             Entendido
           </button>
