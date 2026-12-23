@@ -218,6 +218,8 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
   /** «Corregir y reenviar» (Envíos): abre el formulario del motor de ese envío. */
   function corregirEnvio(o: Operacion) {
     const equipoId = typeof o.datos.equipo_id === 'string' ? o.datos.equipo_id : ''
+    const est = typeof o.datos.estacion_id === 'string' ? o.datos.estacion_id : ''
+    if (est && estaciones.some((e) => e.id === est)) setEstacionId(est)
     const tanqueId = typeof o.datos.tanque_id === 'string' ? o.datos.tanque_id : undefined
     const tipo: Ventana['tipo'] | null =
       o.tipo === 'motor_registro_diario' ? 'registro'

@@ -9,6 +9,7 @@
  * (operación `motor_registro_diario`). Se registran jornadas de ayer o anteriores: nunca se asume «hoy».
  */
 
+import { useReenvio } from '@/lib/fertirriego/reenvio'
 import { useEffect, useMemo, useState } from 'react'
 import { AreaTexto, Campo, Insignia } from '@/components/ui/Primitivos'
 import { ayerIso, deEntradaLocal, ahoraIso, hoyIso } from '@/lib/fechas/zona'
@@ -134,7 +135,8 @@ export function FormRegistroMotor({
   const [caudalIni, setCaudalIni] = useState(b?.caudalIni ?? (c0 ? t0(c0.caudal_ini) : ''))
   const [caudalFin, setCaudalFin] = useState(b?.caudalFin ?? (c0 ? t0(c0.caudal_fin) : ''))
   // sql/140 · Registro histórico: día pasado, sin custodia y SIN mover el diésel del tanque (la base lo vuelve a validar)
-  const [esHistorico, setEsHistorico] = useState(false)
+  const rechazado = useReenvio()
+  const [esHistorico, setEsHistorico] = useState(rechazado?.op.datos.historica === true)
   useAutoguardado(borrador, { fecha, horoIni, horoFin, visorIni, visorFin, rpm, horoCambiado, visorCambiado, horoMalo, comentario, caudalIni, caudalFin })
 
   // 231: un día cerca del borde de lo bajado (o más viejo) necesita lo anterior para validar. Una sola vez por fecha: si no avanza, no se insiste.

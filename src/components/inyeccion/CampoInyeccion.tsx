@@ -201,6 +201,7 @@ export function CampoInyeccion({ usuarioId, acceso, modulos }: { usuarioId: stri
   function corregirEnvio(o: Operacion) {
     const lote = typeof o.datos.lote === 'string' ? o.datos.lote : undefined
     const categoria = typeof o.datos.categoria_clave === 'string' ? o.datos.categoria_clave : undefined
+    if (typeof o.datos.zona_id === 'string') elegirZona(o.datos.zona_id)
     setReenvio(o)
     setVentana({ lote, categoria })
   }

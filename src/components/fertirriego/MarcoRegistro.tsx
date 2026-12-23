@@ -99,14 +99,17 @@ const CAMPO_DEL_ERROR: [RegExp, string][] = [
   [/saldo|alcanza|inventario|bodega/i, '[data-cantidad]'],
 ]
 
-function marcarLoQueFallo(mensaje: string | null | undefined) {
+function marcarLoQueFallo(mensaje: string | null | undefined, alMarcar: (si: boolean) => void) {
   const selector = CAMPO_DEL_ERROR.find(([r]) => r.test(mensaje ?? ''))?.[1]
   if (!selector) return
   // El formulario termina de pintarse (y el modal de acomodar el foco) antes de desplazar
   const t = window.setTimeout(() => {
     const campos = document.querySelectorAll<HTMLElement>(selector)
-    campos.forEach((c) => c.classList.add('!ring-4', '!ring-red-500', '!bg-red-50'))
-    campos[0]?.scrollIntoView({ block: 'center' })
+    // Con varios productos no se sabe cuál fue: no se marca ninguno
+    if (campos.length !== 1) return
+    campos[0].classList.add('!ring-4', '!ring-red-500', '!bg-red-50')
+    campos[0].scrollIntoView({ block: 'center' })
+    alMarcar(true)
   }, 600)
   return () => window.clearTimeout(t)
 }
@@ -195,13 +198,15 @@ export function MarcoRegistro({
       ? { si: true, porOtro: false, motivo: null }
       : { si: false, porOtro: false, motivo: `Tu rol no tiene «${NOMBRE_PERMISO[permiso]}» en esta estación.` }
     : puedeRegistrar(estacion, yo, modoAcceso)
-  const [porQuien, setPorQuien] = useState<string>(regla.porOtro ? (estacion.custodio_id ?? '') : yo.id)
-  const [guardando, setGuardando] = useState(false)
   const pedido = useReenvio()
   const reenvio = borrador?.clave.includes(':reenvio@') ? pedido : null
+  // Al corregir, a nombre de quién se había registrado
+  const [porQuien, setPorQuien] = useState<string>(reenvio?.op.en_nombre_de ?? (regla.porOtro ? (estacion.custodio_id ?? '') : yo.id))
+  const [guardando, setGuardando] = useState(false)
   // Corrigiendo: se lleva a la persona al campo que falló y se marca en rojo
   const mensajeRechazo = reenvio?.op.mensaje
-  useEffect(() => marcarLoQueFallo(mensajeRechazo), [mensajeRechazo])
+  const [marcado, setMarcado] = useState(false)
+  useEffect(() => marcarLoQueFallo(mensajeRechazo, setMarcado), [mensajeRechazo])
   const [error, setError] = useState<string | null>(null)
   // El aviso sale ARRIBA y fijo, y la pantalla sube hasta él (antes quedaba al final y nadie lo veía)
   const refError = useRef<HTMLDivElement>(null)
@@ -386,7 +391,7 @@ export function MarcoRegistro({
         {reenvio && (
           <div className="sticky top-0 z-20 rounded-xl bg-red-50 px-3 py-3 shadow-md ring-2 ring-inset ring-red-400" role="alert" data-arregla>
             <p className="break-words text-base font-bold text-red-800">{fraseCorta(reenvio.op.mensaje)}</p>
-            <p className="mt-0.5 text-sm text-red-900">Arregla lo que está en rojo y guarda.</p>
+            <p className="mt-0.5 text-sm text-red-900">{marcado ? 'Arregla lo que está en rojo y guarda.' : 'Revisa, arregla y guarda.'}</p>
           </div>
         )}
         {borrador?.recuperado && (
