@@ -179,8 +179,8 @@ begin
     perform public._alerta_emitir(jsonb_build_object(
         'clave', case when p_ayuda then 'ayuda|' || o.id else public._alerta_clave_rechazo(o) end,
         'tipo', 'envio_rechazado', 'gravedad', 'alta',
-        'titulo', left(case when p_ayuda then 'Pide ayuda: ' else 'No se guardó: ' end || v_que || coalesce(' · ' || v_est.nombre, ''), 60),
-        'cuerpo', left(coalesce(v_quien, '—') || ' · ' || public._fert_problema_detalle(o.tipo, o.datos) || ' · ' || coalesce(o.mensaje, ''), 140),
+        'titulo', left(case when p_ayuda then 'Pide ayuda: ' else 'No se guardó: ' end || v_que || coalesce(' · ' || coalesce(v_est.nombre, (select z.nombre from public.zonas z where z.id::text = o.datos->>'zona_id')), ''), 60),
+        'cuerpo', left(coalesce(v_quien, '—') || ' · ' || coalesce(o.mensaje || ' · ', '') || public._fert_problema_detalle(o.tipo, o.datos), 140),
         'url', '/admin/fertirriego-problemas'));
 end $$;
 revoke execute on function public._alerta_rechazo(public.fert_operaciones, boolean) from public, anon, authenticated;

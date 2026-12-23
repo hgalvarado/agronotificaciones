@@ -6,6 +6,7 @@
  */
 
 import { useState } from 'react'
+import { OrigenEnvio } from '@/components/campo/OrigenEnvio'
 import { Alerta, Boton, Insignia } from '@/components/ui/Primitivos'
 import { fechaDelHecho } from '@/lib/campo/fechaHecho'
 import { explicarEnvio, fraseCorta } from '@/lib/fertirriego/errorEnvio'
@@ -43,6 +44,7 @@ export const NOMBRE_TIPO: Record<string, string> = {
 }
 
 export function VistaEnvios({
+  estado,
   cola,
   enLinea,
   sincronizando,
@@ -110,9 +112,9 @@ export function VistaEnvios({
               return (
                 <li key={o.id} className="rounded-xl bg-white px-3 py-3 ring-1 ring-inset ring-red-200" data-envio-rechazado={o.tipo}>
                   <p className="break-words text-sm font-bold text-slate-900">
-                    {NOMBRE_TIPO[o.tipo] ?? o.tipo} · {fechaDelHecho(o)}
+                    {NOMBRE_TIPO[o.tipo] ?? o.tipo}
                   </p>
-                  <p className="mt-0.5 break-words text-sm text-slate-700">{o.resumen}</p>
+                  <OrigenEnvio op={o} estado={estado} />
                   <p className="mt-1 break-words text-base font-bold text-red-800" data-motivo>{fraseCorta(o.mensaje)}</p>
                   <p className="mt-0.5 text-xs text-slate-500">El administrador ya lo puede ver.</p>
 

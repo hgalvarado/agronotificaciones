@@ -2,6 +2,8 @@
 
 import { EVENTO_ABRIR_ENVIOS } from '@/lib/campo/eventos'
 import { fraseCorta } from '@/lib/fertirriego/errorEnvio'
+import type { EstadoCampo, Operacion } from '@/lib/fertirriego/tipos'
+import { OrigenEnvio } from './OrigenEnvio'
 
 /**
  * Aviso fijo cuando la base RECHAZÓ un registro al sincronizar (antes solo quedaba «1 con error» en la cabecera y el saldo
@@ -10,11 +12,15 @@ import { fraseCorta } from '@/lib/fertirriego/errorEnvio'
 
 export function AvisoRechazos({
   rechazos,
+  cola,
+  estado,
   onCerrar,
   avisos = [],
   onCerrarAviso,
 }: {
   rechazos: { id: string; resumen: string; mensaje: string }[]
+  cola: Operacion[]
+  estado: EstadoCampo | null | undefined
   onCerrar: (id: string) => void
   /** 190: avisos informativos (no son error): p. ej. «Se ajustó el tanque X: −N gal.» */
   avisos?: { id: string; texto: string }[]
@@ -33,7 +39,11 @@ export function AvisoRechazos({
       ))}
       {rechazos.map((r) => (
         <div key={r.id} role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-600/20" data-rechazo={r.id}>
-          <p className="font-semibold">No se guardó: {r.resumen}</p>
+          <p className="font-semibold">No se guardó</p>
+          {(() => {
+            const op = cola.find((o) => o.id === r.id)
+            return op ? <OrigenEnvio op={op} estado={estado} /> : <p>{r.resumen}</p>
+          })()}
           <p className="mt-0.5 text-base font-bold">{fraseCorta(r.mensaje)}</p>
           <div className="mt-2 flex gap-2">
             <button type="button" className="min-h-12 flex-1 rounded-xl bg-red-800 px-4 text-base font-bold text-white" onClick={() => { onCerrar(r.id); window.dispatchEvent(new Event(EVENTO_ABRIR_ENVIOS, { cancelable: true })) }} data-ver-rechazo>

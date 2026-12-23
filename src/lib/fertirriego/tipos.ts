@@ -452,6 +452,8 @@ export type Operacion = {
   ayuda_pedida?: boolean
   /** Lo que la persona había llenado, para poder corregirlo si la base lo rechaza. */
   formulario?: unknown
+  /** Estación o zona donde se registró (solo en el teléfono). */
+  lugar?: string
   /** Texto corto para listas: «Recepción · 3 productos». */
   resumen: string
 }

@@ -10,6 +10,7 @@
  *   - Sin una de las dos, no se registra (se explica por qué).
  */
 
+import { OrigenEnvio } from '@/components/campo/OrigenEnvio'
 import { GuiaPaso } from '@/components/ayuda/GuiaPaso'
 import { crearAccionUnica } from '@/lib/ui/accionUnica'
 import { useEffect, useRef, useState } from 'react'
@@ -261,6 +262,7 @@ export function MarcoRegistro({
       const marcar = (ops: Operacion[]) =>
         ops.map((o) => ({
           ...o,
+          lugar: estacion.nombre,
           ...(moduloDe(o.tipo) ? { formulario: foto } : {}),
           ...(reenvio && o.tipo === reenvio.op.tipo ? { datos: { ...o.datos, reemplaza: reenvio.op.id } } : {}),
         }))
@@ -391,6 +393,7 @@ export function MarcoRegistro({
         {reenvio && (
           <div className="sticky top-0 z-20 rounded-xl bg-red-50 px-3 py-3 shadow-md ring-2 ring-inset ring-red-400" role="alert" data-arregla>
             <p className="break-words text-base font-bold text-red-800">{fraseCorta(reenvio.op.mensaje)}</p>
+            <OrigenEnvio op={reenvio.op} estado={{ yo, estaciones: [estacion], materiales: [] }} sinQue />
             <p className="mt-0.5 text-sm text-red-900">{marcado ? 'Arregla lo que está en rojo y guarda.' : 'Revisa, arregla y guarda.'}</p>
           </div>
         )}
