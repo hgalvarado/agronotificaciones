@@ -13,7 +13,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Alerta, Boton, Entrada, Insignia, Tarjeta } from '@/components/ui/Primitivos'
 import { SelectorBuscable } from '@/components/ui/SelectorBuscable'
 import { mensajeDeError } from '@/lib/errores'
-import { crearOperacion } from '@/lib/fertirriego/operaciones'
+import { crearOperacion, nuevoId } from '@/lib/fertirriego/operaciones'
 
 type Chofer = { id: string; nombre: string; identidad: string | null; telefono: string | null; validado: boolean; activo: boolean; recepciones: number; ultima_vez: string | null }
 type Vehiculo = { id: string; placa: string; tipo: string | null; marca: string | null; color: string | null; validado: boolean; activo: boolean; recepciones: number; ultima_vez: string | null }
@@ -52,6 +52,8 @@ const CAMPOS: Record<Pestana, CampoEdit[]> = {
 }
 const TIPO_OP = { choferes: 'chofer', vehiculos: 'vehiculo', envases: 'envase_tipo', productos: 'producto' } as const
 const LLAVE_ID = { choferes: 'chofer_id', vehiculos: 'vehiculo_id', envases: 'envase_id', productos: 'material_id' } as const
+/** Lo que se puede dar de alta aquí (los productos se crean desde el campo). */
+const AGREGAR: Partial<Record<Pestana, string>> = { choferes: 'Agregar chofer', vehiculos: 'Agregar vehículo', envases: 'Agregar envase' }
 const UNIR = { choferes: 'fn_fert_unir_chofer', vehiculos: 'fn_fert_unir_vehiculo', envases: 'fn_fert_unir_envase' } as const
 
 type Fila = { id: string; titulo: string; detalle: string; validado: boolean; activo: boolean; valores: Record<string, string> }
@@ -175,6 +177,51 @@ export function CatalogosCampo() {
     )
   }, [datos, pestana, buscar, soloPorValidar, verInactivos])
 
+  /** Formulario de una fila: la que se edita o una nueva. */
+  function formulario(id: string) {
+    if (!editando || !datos) return null
+    return (
+      <div className="flex flex-col gap-2">
+        {CAMPOS[pestana].map((c) => (
+          <label key={c.key} className="flex flex-col gap-0.5 text-xs font-semibold text-slate-600">
+            {c.label}
+            <Entrada
+              value={editando.valores[c.key] ?? ''}
+              onChange={(e) => setEditando({ ...editando, valores: { ...editando.valores, [c.key]: e.target.value } })}
+              list={pestana === 'productos' && c.key === 'grupo' ? 'clases-campo' : undefined}
+              data-editar-campo={c.key}
+            />
+          </label>
+        ))}
+        <datalist id="clases-campo">
+          {[...new Set(['Otros insumos', 'Otros objetos', ...datos.clases])].map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
+        <div className="flex gap-2">
+          <Boton
+            disabled={trabajando}
+            data-guardar-edicion
+            onClick={() => {
+              const falta = CAMPOS[pestana].find((c) => c.requerido && !editando.valores[c.key]?.trim())
+              if (falta) return setError(`Escribe ${falta.label.toLowerCase()}.`)
+              const clave = CAMPOS[pestana][0].key
+              const igual = (s: string) => s.replace(/\s+/g, '').toLowerCase()
+              if (!id && filas(datos, pestana).some((f) => igual(f.valores[clave] ?? '') === igual(editando.valores[clave] ?? '')))
+                return setError('Ya existe en la lista. Búscalo; si está quitado, marca «Ver quitados».')
+              void guardar(id || nuevoId(), { ...editando.valores, validado: true }, `Guardado: ${editando.valores[CAMPOS[pestana][0].key]}.`)
+            }}
+          >
+            Guardar
+          </Boton>
+          <Boton variante="secundario" onClick={() => setEditando(null)}>
+            Cancelar
+          </Boton>
+        </div>
+      </div>
+    )
+  }
+
   if (!datos) return error ? <Alerta>{error}</Alerta> : <p className="text-sm text-slate-400">Cargando…</p>
 
   const porValidar = (p: Pestana) => filas(datos, p).filter((f) => f.activo && !f.validado).length
@@ -225,45 +272,21 @@ export function CatalogosCampo() {
       {aviso && <Alerta tono="azul">{aviso}</Alerta>}
       {error && <Alerta>{error}</Alerta>}
 
+      {AGREGAR[pestana] &&
+        (editando?.id === '' ? (
+          <Tarjeta className="flex flex-col gap-2 p-3">{formulario('')}</Tarjeta>
+        ) : (
+          <Boton className="self-start" data-agregar-catalogo onClick={() => { setAviso(null); setUniendo(null); setEditando({ id: '', valores: {} }) }}>
+            {AGREGAR[pestana]}
+          </Boton>
+        ))}
+
       {lista.length === 0 && <p className="text-sm text-slate-400">No hay nada que mostrar.</p>}
       {lista.map((f) => (
         <div key={f.id} data-fila-catalogo={f.titulo}>
         <Tarjeta className="flex flex-col gap-2 p-3">
           {editando?.id === f.id ? (
-            <div className="flex flex-col gap-2">
-              {CAMPOS[pestana].map((c) => (
-                <label key={c.key} className="flex flex-col gap-0.5 text-xs font-semibold text-slate-600">
-                  {c.label}
-                  <Entrada
-                    value={editando.valores[c.key] ?? ''}
-                    onChange={(e) => setEditando({ ...editando, valores: { ...editando.valores, [c.key]: e.target.value } })}
-                    list={pestana === 'productos' && c.key === 'grupo' ? 'clases-campo' : undefined}
-                    data-editar-campo={c.key}
-                  />
-                </label>
-              ))}
-              <datalist id="clases-campo">
-                {[...new Set(['Otros insumos', 'Otros objetos', ...datos.clases])].map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
-              <div className="flex gap-2">
-                <Boton
-                  disabled={trabajando}
-                  data-guardar-edicion
-                  onClick={() => {
-                    const falta = CAMPOS[pestana].find((c) => c.requerido && !editando.valores[c.key]?.trim())
-                    if (falta) return setError(`Escribe ${falta.label.toLowerCase()}.`)
-                    void guardar(f.id, { ...editando.valores, validado: true }, `Guardado: ${editando.valores[CAMPOS[pestana][0].key]}.`)
-                  }}
-                >
-                  Guardar
-                </Boton>
-                <Boton variante="secundario" onClick={() => setEditando(null)}>
-                  Cancelar
-                </Boton>
-              </div>
-            </div>
+            formulario(f.id)
           ) : (
             <div className="flex flex-wrap items-start gap-2">
               <div className="min-w-0 flex-1">
