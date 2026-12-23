@@ -2,7 +2,7 @@
 
 /**
  * AgroMétricas › Análisis de extractor y savia. Pestañas según la matriz de permisos (la base vuelve a decidir todo):
- * Seguimiento («Ver»), Muestras («Registrar»), Resultados («Ver resultados») y Configuración («Configurar»).
+ * Seguimiento («Ver»; con «Mi agenda de análisis» esa pestaña ES la agenda), Muestras («Registrar»), Resultados («Ver resultados») y Configuración («Configurar»).
  * En línea: sin señal, «Necesitas señal».
  */
 
@@ -16,10 +16,11 @@ import { FormMuestra, type Prefill } from './FormMuestra'
 import { ListaMuestras } from './ListaMuestras'
 import { ConfigAnalisis } from './ConfigAnalisis'
 import { Seguimiento } from './Seguimiento'
+import { PantallaAgenda } from '../agenda/PantallaAgenda'
 import { Resultados } from './Resultados'
 
 export type Pestana = 'seguimiento' | 'muestras' | 'resultados' | 'configuracion'
-export interface Puede { ver: boolean; registrar: boolean; verResultados: boolean; configurar: boolean }
+export interface Puede { ver: boolean; registrar: boolean; verResultados: boolean; configurar: boolean; agenda: boolean }
 
 const PESTANAS: { clave: Pestana; texto: string; permiso: keyof Puede }[] = [
   { clave: 'seguimiento', texto: 'Seguimiento', permiso: 'ver' },
@@ -28,8 +29,8 @@ const PESTANAS: { clave: Pestana; texto: string; permiso: keyof Puede }[] = [
   { clave: 'configuracion', texto: 'Configuración', permiso: 'configurar' },
 ]
 
-export function PantallaAnalisis({ puede }: { puede: Puede }) {
-  const visibles = PESTANAS.filter((p) => puede[p.permiso])
+export function PantallaAnalisis({ puede, perfilId }: { puede: Puede; perfilId: string }) {
+  const visibles = PESTANAS.filter((p) => puede[p.permiso] || (p.clave === 'seguimiento' && puede.agenda))
   const [guardada, setPestana] = useMemoria<Pestana>('agrometricas:analisis:pestana', visibles[0]?.clave ?? 'seguimiento')
   const pestana: Pestana = visibles.some((p) => p.clave === guardada) ? guardada : visibles[0]?.clave ?? 'seguimiento'
   const [config, setConfig] = useState<Config | null>(null)
@@ -58,6 +59,16 @@ export function PantallaAnalisis({ puede }: { puede: Puede }) {
     return () => { clearTimeout(t); window.removeEventListener('online', alVolver) }
   }, [cargar])
 
+  // El aviso del teléfono llega con ?avisos=1: tiene que caer en la agenda aunque la última pestaña fuera otra.
+  useEffect(() => {
+    if (!puede.agenda || new URLSearchParams(window.location.search).get('avisos') !== '1') return
+    const t = setTimeout(() => setPestana('seguimiento'), 0)
+    return () => clearTimeout(t)
+  }, [puede.agenda, setPestana])
+
+  // La agenda trae sus propios datos y funciona sin señal: no espera a la configuración ni muestra sus errores.
+  const enAgenda = puede.agenda && pestana === 'seguimiento'
+
   const abrirMuestras = (p: Prefill) => {
     setEditando(null); setPrefill(p); setFormClave((n) => n + 1); setPestana('muestras')
   }
@@ -69,7 +80,7 @@ export function PantallaAnalisis({ puede }: { puede: Puede }) {
   return (
     <div className="campo-legible flex flex-col gap-3" data-analisis>
       <BotonLink href="/campo" variante="secundario" tamano="md" className="self-start">← Regresar a Campo</BotonLink>
-      <EncabezadoModulo titulo="Análisis de extractor y savia" icono="gauge" subtitulo="Ca, K, Na, NO3, pH, CE y P por turno" />
+      <EncabezadoModulo compacto={enAgenda} titulo="Análisis de extractor y savia" icono="gauge" subtitulo="Ca, K, Na, NO3, pH, CE y P por turno" />
 
       {visibles.length > 1 && (
         <div role="tablist" aria-label="Pestañas" className="flex flex-wrap gap-1 self-start rounded-xl bg-slate-100 p-1" data-pestanas>
@@ -82,15 +93,17 @@ export function PantallaAnalisis({ puede }: { puede: Puede }) {
         </div>
       )}
 
-      {error && (
+      {enAgenda && <PantallaAgenda perfilId={perfilId} />}
+
+      {!enAgenda && error && (
         <div className="flex flex-col gap-2" data-error>
           <Alerta tono="rojo">{error}</Alerta>
           <Boton type="button" variante="secundario" className="self-start" onClick={cargar}>Reintentar</Boton>
         </div>
       )}
-      {!error && !config && <ListaEsqueleto filas={4} />}
+      {!enAgenda && !error && !config && <ListaEsqueleto filas={4} />}
 
-      {config && pestana === 'seguimiento' && (
+      {config && !enAgenda && pestana === 'seguimiento' && (
         <Seguimiento config={config} puedeRegistrar={puede.registrar} onAbrir={abrirMuestras} />
       )}
 

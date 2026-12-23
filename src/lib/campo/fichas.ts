@@ -61,17 +61,7 @@ const FICHAS: FichaConPantalla[] = [
     descripcion: 'Ca, K, Na, NO3, pH, CE y P por turno: seguimiento, muestras y resultados.',
     ruta: '/agrometricas/analisis',
     icono: 'gauge',
-    tambien: ['ver_resultados', 'registrar', 'configurar'],
-  },
-  {
-    codigo: 'agenda_analisis',
-    // sql/251: la bitácora personal de la laboratorista, con su propio permiso
-    pantalla: 'agrometricas_analisis',
-    accion: 'mi_agenda',
-    nombre: 'Mi agenda de análisis',
-    descripcion: 'Qué turnos toca analizar cada día, marcar lo hecho y recibir el aviso.',
-    ruta: '/agrometricas/agenda',
-    icono: 'gauge',
+    tambien: ['ver_resultados', 'registrar', 'configurar', 'mi_agenda'],
   },
   {
     codigo: 'labores_culturales',
