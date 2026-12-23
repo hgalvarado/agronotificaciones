@@ -64,6 +64,16 @@ const FICHAS: FichaConPantalla[] = [
     tambien: ['ver_resultados', 'registrar', 'configurar'],
   },
   {
+    codigo: 'agenda_analisis',
+    // sql/251: la bitácora personal de la laboratorista, con su propio permiso
+    pantalla: 'agrometricas_analisis',
+    accion: 'mi_agenda',
+    nombre: 'Mi agenda de análisis',
+    descripcion: 'Qué turnos toca analizar cada día, marcar lo hecho y recibir el aviso.',
+    ruta: '/agrometricas/agenda',
+    icono: 'gauge',
+  },
+  {
     codigo: 'labores_culturales',
     // sql/199: pantalla propia, alcance por zona
     pantalla: 'labores_culturales',
