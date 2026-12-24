@@ -369,8 +369,8 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
         if (/fetch|network|Failed/i.test(e.message)) throw new Error('Necesitas señal para corregir.')
         // sql/253: una corrección rechazada también queda guardada y avisa al administrador (antes no dejaba rastro)
         const estacionId = typeof llamada.p_datos.estacion_id === 'string' ? llamada.p_datos.estacion_id : null
-        await supabase.rpc('fn_fert_corregir_rechazada', { p_llamada: llamada, p_estacion: estacionId, p_mensaje: e.message }).then(() => undefined, () => undefined)
-        throw new Error(e.message)
+        const avisado = await supabase.rpc('fn_fert_corregir_rechazada', { p_llamada: llamada, p_estacion: estacionId, p_mensaje: e.message }).then((r) => !r.error, () => false)
+        throw new Error(avisado ? `NO SE CORRIGIÓ. Quedó enviado al administrador para que lo revise. Motivo: ${e.message}` : e.message)
       }
       pedidoViejo.current = { fechas: [], sinFecha: true } // B1: puede ser un registro viejo: se vuelve a pedir lo viejo que ya se tenía
       await sincronizarAhora()

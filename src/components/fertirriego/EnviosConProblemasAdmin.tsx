@@ -5,6 +5,8 @@
  * estaciones, para resolverlos desde la computadora sin ir donde está la persona: «Aceptar de todos modos» (se vuelve a
  * procesar como la persona que lo hizo), «Marcar resuelto» y «Descartar», con una nota que queda guardada.
  * Los que la persona marcó con «Pedir ayuda» salen primero.
+ * Una CORRECCIÓN rechazada muestra antes → después y «Aplicar corrección»: se ejecuta con la sesión del administrador
+ * (que no tiene el freno de saldos negativos) usando exactamente lo que la persona escribió.
  */
 
 import { useCallback, useEffect, useState } from 'react'
@@ -33,6 +35,8 @@ type Problema = {
   detalle?: string | null
   ya_guardado?: boolean
   posible_duplicado?: boolean
+  /** 256: corrección rechazada: qué tiene hoy el registro y qué quería dejar la persona */
+  cambio?: { turno: string | null; lineas: { producto: string; antes: number; despues: number }[] } | null
 }
 
 const ESTADOS = [
@@ -83,6 +87,23 @@ export function EnviosConProblemasAdmin({ estaciones, sinMigracion }: { estacion
   }, [sinMigracion, cargar])
 
   const personas = [...new Map((lista ?? []).filter((f) => f.quien).map((f) => [f.quien_id, f.quien as string])).entries()]
+
+  async function aplicarCorreccion(p: Problema) {
+    setError(null)
+    setAviso(null)
+    setTrabajando(p.id)
+    const sb = createClient()
+    const { error: e } = await sb.rpc('fn_fert_corregir', p.datos)
+    if (e) setError(`No se pudo aplicar: ${mensajeDeError(e, 'la base la rechazó.').replace(/\.+$/, '')}.`)
+    else {
+      // los otros intentos de la misma persona sobre el mismo registro quedan resueltos con este
+      const iguales = (lista ?? []).filter((x) => x.tipo === 'correccion' && x.revision_estado !== 'RESUELTO' && x.quien_id === p.quien_id && x.datos.p_documento === p.datos.p_documento)
+      for (const x of iguales) await sb.rpc('fn_fert_problema_resolver', { p_id: x.id, p_accion: 'RESUELTO', p_nota: notas[p.id]?.trim() || 'Corrección aplicada por el administrador' })
+      setAviso('Corrección aplicada.')
+    }
+    setTrabajando(null)
+    await cargar()
+  }
 
   async function actuar(p: Problema, accion: 'aceptar' | 'RESUELTO' | 'DESCARTADO') {
     setError(null)
@@ -164,6 +185,17 @@ export function EnviosConProblemasAdmin({ estaciones, sinMigracion }: { estacion
                 {p.estacion ?? 'Sin estación'} · {p.quien ?? '—'} · {fecha(p.recibido_en)}
               </p>
               {p.detalle && <p className="break-words text-sm text-slate-800">{p.detalle}</p>}
+              {!resuelto && p.cambio && (
+                <div className="rounded-lg border border-slate-200 p-3 text-sm text-slate-900" data-cambio-pedido>
+                  <p className="font-bold">Quiere cambiar{p.cambio.turno ? ` · ${p.cambio.turno}` : ''}</p>
+                  {p.cambio.lineas.length === 0 && <p>Las cantidades son iguales: cambia otro dato.</p>}
+                  {p.cambio.lineas.map((l) => (
+                    <p key={l.producto} className="tabular-nums">
+                      {l.producto}: {l.antes} → <b>{l.despues}</b>
+                    </p>
+                  ))}
+                </div>
+              )}
               <p className="break-words text-sm font-semibold text-red-800">{p.mensaje}</p>
               {resuelto && (
                 <p className="text-xs text-slate-600">
@@ -184,6 +216,11 @@ export function EnviosConProblemasAdmin({ estaciones, sinMigracion }: { estacion
                   <AreaTexto rows={2} value={notas[p.id] ?? ''} onChange={(e) => setNotas((n) => ({ ...n, [p.id]: e.target.value }))} />
                 </Campo>
                 <div className="flex flex-wrap gap-2">
+                  {p.tipo === 'correccion' && (
+                    <Boton className="min-h-11" disabled={trabajando !== null} onClick={() => void aplicarCorreccion(p)} data-aplicar-correccion>
+                      {/quedaría en/.test(p.mensaje ?? '') ? 'Aceptar el negativo y corregir' : 'Aplicar corrección'}
+                    </Boton>
+                  )}
                   {p.tipo !== 'correccion' && (
                     <Boton className="min-h-11" disabled={trabajando === p.id} onClick={() => void actuar(p, 'aceptar')} data-aceptar-de-todos-modos>
                       Aceptar de todos modos

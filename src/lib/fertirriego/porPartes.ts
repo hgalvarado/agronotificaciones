@@ -146,6 +146,18 @@ export function movimientosConocidos(estado: Pick<EstadoCampo, 'movimientos' | '
 }
 
 /**
+ * ¿Hay en lo guardado un registro que ya fue corregido pero que aquí sigue como vigente? Pasa con lo anterior a la ventana: el núcleo
+ * solo avisa que se corrigió (y se oculta), pero el corregido no viene en él. Esa copia no sirve: se suelta y se vuelve a pedir.
+ * Al volver a pedirla el original llega anulado, así que no se repite.
+ */
+export function hayCopiaVieja(guardado: EstadoCampo | null, corregidos: EstadoCampo['correcciones'] = guardado?.correcciones): boolean {
+  const ids = new Set([...(corregidos?.ocultos ?? []), ...(corregidos?.visibles ?? []).map((c) => c.documento_original)])
+  if (!guardado || ids.size === 0) return false
+  const vigente = (lista?: { id: string; anulado_at?: string | null }[]) => (lista ?? []).some((d) => !d.anulado_at && ids.has(d.id))
+  return vigente(guardado.aplicaciones) || vigente(guardado.recepciones) || vigente(guardado.conteos) || vigente(guardado.devoluciones_bodega)
+}
+
+/**
  * Cada bajada del núcleo: lo nuevo manda en su ventana y lo MÁS VIEJO ya bajado se conserva mientras no haya caducado.
  * Un guardado de antes de la 232 (sin `plan_desde`) se suelta: era el estado completo viejo (4.5 MB) y se vuelve a pedir por partes.
  */
@@ -153,7 +165,7 @@ export function fusionarNucleo(anterior: EstadoCampo | null, nuevo: EstadoCampo,
   if (!nuevo.plan_desde) return nuevo // base sin la 232: baja todo como siempre
   const desdeDia = diaLocal(nuevo.desde)
   const base: EstadoCampo = { ...nuevo, cubierto_desde: desdeDia, hay_mas: true, historial_en: undefined, turnos_completos: {}, movimientos_doc: [] }
-  if (!anterior || !anterior.plan_desde) return base
+  if (!anterior || !anterior.plan_desde || hayCopiaVieja(anterior, nuevo.correcciones)) return base
 
   const edadDe = anterior.historial_en ?? anterior.servidor_en
   const tramosVivos = Boolean(edadDe) && ahora - Date.parse(edadDe) <= VIDA_MS

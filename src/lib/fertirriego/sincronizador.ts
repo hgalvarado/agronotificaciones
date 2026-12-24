@@ -18,7 +18,7 @@ import { leerCuadreAjustado, textoCuadreAjustado } from '@/lib/campo/cuadreAjust
 import { importarLlave, type LlavePersona } from './codigo'
 import type { EstadoCampo, Operacion } from './tipos'
 import { faltaFuncion, fusionarLiviano, liviandadPosible, type ModuloLiviano } from './liviano'
-import { diaLocal, fusionarNucleo } from './porPartes'
+import { diaLocal, fusionarNucleo, hayCopiaVieja } from './porPartes'
 import { diaDeOperacion, hastaDondeRefrescar } from '@/lib/campo/refrescoViejo'
 import { pedirCondicional } from '@/lib/campo/condicional'
 
@@ -162,7 +162,7 @@ async function sincronizarUnaVez(
   const estadoPrevio = estadoEnPantalla?.() ?? (await almacen.leerEstado()).estado
   const pedidoPrevio = pedidoViejo?.() ?? null
   const hayPorSacar = (await almacen.listarCola()).some((o) => o.estado_local === 'ACEPTADO' || o.estado_local === 'OBSERVADO')
-  const puedeHuella = Boolean(estadoPrevio) && r.enviados === 0 && r.rechazados === 0 && !hayPorSacar && !(pedidoPrevio && (pedidoPrevio.fechas.length > 0 || pedidoPrevio.sinFecha))
+  const puedeHuella = Boolean(estadoPrevio) && !hayCopiaVieja(estadoPrevio) && r.enviados === 0 && r.rechazados === 0 && !hayPorSacar && !(pedidoPrevio && (pedidoPrevio.fechas.length > 0 || pedidoPrevio.sinFecha))
   let estado: EstadoCampo | null = null
   let guardarHuellaEstado: (() => Promise<void>) | null = null
   let pantallaAlArmar: EstadoCampo | null = null
@@ -218,8 +218,8 @@ async function sincronizarUnaVez(
       }
       const hasta = nucleo.plan_desde ? hastaDondeRefrescar({ ventana: diaLocal(nucleo.desde), cubierto: previo?.cubierto_desde ?? null, fechas, sinFecha }) : null
       estado = fusionarNucleo(hasta ? null : previo, nucleo)
-      if (hasta) {
-        r.refrescarDesde = hasta
+      if (hasta) r.refrescarDesde = hasta
+      if (hasta || hayCopiaVieja(previo, nucleo.correcciones)) {
         r.turnosPrevios = Object.keys(previo?.turnos_completos ?? {})
       }
       // B2 (QA 2026-12-18): entre armar el estado y ponerlo en pantalla hay esperas de red; si en ese rato llegó un tramo o un turno,

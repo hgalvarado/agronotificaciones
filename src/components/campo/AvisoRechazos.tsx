@@ -39,7 +39,7 @@ export function AvisoRechazos({
       ))}
       {rechazos.map((r) => (
         <div key={r.id} role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-900 ring-1 ring-inset ring-red-600/20" data-rechazo={r.id}>
-          <p className="font-semibold">No se guardó</p>
+          <p className="text-base font-extrabold">NO ENTRÓ. Todavía no está registrado.</p>
           {(() => {
             const op = cola.find((o) => o.id === r.id)
             return op ? <OrigenEnvio op={op} estado={estado} /> : <p>{r.resumen}</p>

@@ -236,7 +236,7 @@ export function MarcoRegistro({
   }
 
   // con señal se envía ya; sin señal queda en el teléfono (antes decía siempre «Se envía solo cuando haya señal»)
-  const mensajeGuardado = () => (typeof navigator !== 'undefined' && navigator.onLine === false ? 'Guardado en el teléfono. Se envía solo cuando haya señal.' : 'Guardado. Se está enviando.')
+  const mensajeGuardado = () => (typeof navigator !== 'undefined' && navigator.onLine === false ? 'Sin señal: TODAVÍA NO está registrado. Se envía solo cuando haya señal.' : 'Enviando… Si no entra, te sale un aviso rojo.')
 
   // 194: un clic = un registro. La guarda es síncrona: un doble clic ya no arma dos operaciones con UUID distintos (F10)
   const [accion] = useState(() => crearAccionUnica())

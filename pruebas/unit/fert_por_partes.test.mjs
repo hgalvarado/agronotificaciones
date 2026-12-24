@@ -1,7 +1,7 @@
 // Pruebas de src/lib/fertirriego/porPartes.ts (232). Correr: node --test pruebas/unit/fert_por_partes.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fusionarNucleo, fusionarTramo, fusionarTurno, turnoCompleto, movimientosConocidos, siguienteTramo, sumarDias, VIDA_MS } from '../../src/lib/fertirriego/porPartes.ts'
+import { fusionarNucleo, fusionarTramo, fusionarTurno, turnoCompleto, movimientosConocidos, siguienteTramo, sumarDias, VIDA_MS, hayCopiaVieja } from '../../src/lib/fertirriego/porPartes.ts'
 
 const AHORA = Date.parse('2026-12-18T14:00:00Z')
 // «hoy» = 2026-12-18 → ventana desde 2026-11-03 (medianoche de Honduras = 06:00 UTC)
@@ -101,4 +101,38 @@ test('fusionarTramo: un tramo que llega tarde y dejaría un hueco se descarta (s
   assert.equal(r, e, 'queda igual: ni movimientos ni cubierto_desde cambian')
   const justo = { desde: '2026-10-04', hasta: '2026-11-02', hay_mas: true, movimientos: [mov('m8', '2026-10-20', 7)], recepciones: [], aplicaciones: [], bitacora_riego: [] }
   assert.equal(fusionarTramo(e, justo, AHORA).cubierto_desde, '2026-10-04', 'el contiguo sí entra')
+})
+
+// 2026-12-24 (producción): al corregir un registro anterior a la ventana «desaparecía» de la Bitácora: la copia guardada seguía
+// teniendo el original (que se oculta) y no el corregido.
+const correcciones = (ocultos = [], visibles = []) => ({ ocultos, visibles })
+const conCopiaVieja = () => fusionarTurno(
+  nucleo(),
+  { turno_ciclo_id: 't1', plan: [], aplicaciones: [apl('viejo', '2026-10-21', 't1')], movimientos: [mov('m5', '2026-10-21', -275, { documento_id: 'viejo', turno_ciclo_id: 't1' })], bitacora_riego: [] },
+  AHORA,
+)
+
+for (const [como, corr] of [['en silencio (administrador)', correcciones(['viejo'])], ['visible', correcciones([], [{ id: 'c1', documento_original: 'viejo', documento_nuevo: 'nuevo' }])]]) {
+  test(`corregido ${como} algo anterior a la ventana: la copia guardada se suelta y el turno se vuelve a pedir`, () => {
+    const antes = conCopiaVieja()
+    const r = fusionarNucleo(antes, nucleo({ correcciones: corr }), AHORA + 1000)
+    assert.equal(r.aplicaciones.some((a) => a.id === 'viejo'), false)
+    assert.equal(turnoCompleto(r, 't1', AHORA + 1000), false, 'al no estar completo, la pantalla lo vuelve a bajar y llega el corregido')
+  })
+}
+
+test('una copia ya marcada como corregida en el teléfono (antes de este arreglo) se detecta', () => {
+  assert.equal(hayCopiaVieja({ ...conCopiaVieja(), correcciones: correcciones(['viejo']) }), true)
+})
+
+test('lo vuelto a bajar trae el original ANULADO: ya no cuenta como copia vieja (no se repite sin fin)', () => {
+  const corr = correcciones(['viejo'])
+  const fresco = fusionarTurno(
+    nucleo({ correcciones: corr }),
+    { turno_ciclo_id: 't1', plan: [], aplicaciones: [apl('viejo', '2026-10-21', 't1', { anulado_at: '2026-12-18T13:00:00Z' }), apl('nuevo', '2026-10-21', 't1')], movimientos: [], bitacora_riego: [] },
+    AHORA,
+  )
+  assert.equal(hayCopiaVieja(fresco), false)
+  const r = fusionarNucleo(fresco, nucleo({ correcciones: corr }), AHORA + 1000)
+  assert.equal(r.aplicaciones.some((a) => a.id === 'nuevo'), true)
 })
