@@ -480,7 +480,7 @@ export function FormAplicacionLote({
             )}
             {avisoArea && (
               <span className="text-xs font-semibold text-amber-700" data-aviso-area>
-                Es mayor que el lote ({cantidad(areaLote!)} mz): la base puede rechazarla.
+                Es mayor que el lote ({cantidad(areaLote!)} mz). Se guarda igual.
               </span>
             )}
           </div>
