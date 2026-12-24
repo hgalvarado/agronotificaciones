@@ -107,6 +107,8 @@ export function filasEnvases(
   })
 
   if (Array.isArray(estado.envases_movimientos)) {
+    // Un registro anulado (recepción o conteo) trae su movimiento inverso con el mismo documento
+    const reversados = new Set(estado.envases_movimientos.filter((m) => m.motivo === 'ANULACION').map((m) => m.documento_id))
     for (const m of estado.envases_movimientos) {
       if (m.estacion_id !== estacionId || !m.cantidad) continue
       const rec = m.documento_id ? recepciones.get(m.documento_id) : undefined
@@ -122,7 +124,7 @@ export function filasEnvases(
           documento_tipo: m.documento_tipo ?? 'recepcion',
           documento_id: m.documento_id ?? m.id,
           pendiente: false,
-          anulado: m.motivo !== 'ANULACION' && Boolean(rec?.anulado_at),
+          anulado: m.motivo !== 'ANULACION' && (Boolean(rec?.anulado_at) || reversados.has(m.documento_id)),
           registrado_por: m.registrado_por,
           motivo: m.motivo,
         })

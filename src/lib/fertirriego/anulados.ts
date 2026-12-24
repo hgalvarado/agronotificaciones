@@ -16,6 +16,8 @@ export function sinParejasAnuladas<T extends { id: string; anula_id?: string | n
 }
 
 /** ¿La fila es de algo anulado (el original tachado, o el asiento «Anulación»)? */
-export function esFilaAnulada(f: { anulado: boolean; tipo: string; motivo?: string | null }): boolean {
+export function esFilaAnulada(f: { anulado: boolean; tipo: string; motivo?: string | null; pendiente?: boolean }): boolean {
+  // Una anulación que todavía no se envió se VE: su original aún aparece como bueno y el saldo no debe saltar sin explicación
+  if (f.pendiente) return false
   return f.anulado || f.tipo === 'ANULACION' || f.motivo === 'ANULACION'
 }
