@@ -37,6 +37,7 @@ import { detalleAplicacion, indiceDeCumplimiento } from '@/lib/inyeccion/detalle
 import type { EstadoInyeccion } from '@/lib/inyeccion/estado'
 import { InsigniaMovimiento } from './InsigniaMovimiento'
 import { Segmentos } from '@/components/campo/kit'
+import { esFilaAnulada, sinParejasAnuladas } from '@/lib/fertirriego/anulados'
 import { EncabezadoDia } from '@/components/campo/EncabezadoDia'
 import { cumplimientoPorAplicacion } from '@/lib/fertirriego/cumplimiento'
 import { CumplimientoAplicacion } from './CumplimientoAplicacion'
@@ -104,7 +105,9 @@ export function VistaBitacora({
   const [modoCantidad, setModoCantidad] = useState<'exacta' | 'entre'>('entre')
   // Bloques contraídos (varios productos hechos en un mismo registro): por defecto todos expandidos
   const [cerrados, setCerrados] = useState<Set<string>>(new Set())
-  const todos = useMemo(
+  // Lo anulado o corregido va oculto: se ve con su casilla
+  const [verAnulados, setVerAnulados] = useState(false)
+  const completas = useMemo(
     () =>
       ordenarRecientes([
         ...filasDeKardex(estado, kardex(estado, cola, estacionId)),
@@ -113,6 +116,19 @@ export function VistaBitacora({
       ]),
     [estado, cola, estacionId]
   )
+  const nAnulados = useMemo(
+    () => new Set(completas.filter(esFilaAnulada).filter((x) => x.tipo !== 'ANULACION').map((x) => x.documento_id ?? x.clave)).size,
+    [completas]
+  )
+  const todos = useMemo(() => {
+    if (verAnulados) return completas
+    const limpio = { ...estado, movimientos: sinParejasAnuladas(estado.movimientos) }
+    return ordenarRecientes([
+      ...filasDeKardex(limpio, kardex(limpio, cola, estacionId)),
+      ...filasEnvases(estado, cola, estacionId),
+      ...filasHistoricas(estado, cola, estacionId),
+    ]).filter((x) => !esFilaAnulada(x))
+  }, [verAnulados, completas, estado, cola, estacionId])
   // sql/170: registros corregidos por alguien que no es el administrador (lo del administrador no deja huella aquí)
   const corregidos = useMemo(() => idsCorregidos(estado), [estado])
   const [origen, setOrigen] = useState<Origen>('todo')
@@ -293,6 +309,13 @@ export function VistaBitacora({
         <div data-origen-bitacora>
           <Segmentos etiqueta="Origen del movimiento" valor={origen} onCambiar={setOrigen} opciones={[['todo', `Todo (${cuentaDe('todo')})`], ['fert', `Fertirriego (${cuentaDe('fert')})`], ['iny', `Inyección (${cuentaDe('iny')})`]]} />
         </div>
+      )}
+
+      {(nAnulados > 0 || verAnulados) && (
+        <label className="flex min-h-11 items-center gap-2 self-start text-sm font-semibold text-slate-700" data-ver-anulados>
+          <input type="checkbox" className="h-5 w-5" checked={verAnulados} onChange={(e) => setVerAnulados(e.target.checked)} />
+          Ver anulados y corregidos ({nAnulados})
+        </label>
       )}
 
       <div data-hojas>
