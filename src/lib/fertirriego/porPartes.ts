@@ -149,12 +149,20 @@ export function movimientosConocidos(estado: Pick<EstadoCampo, 'movimientos' | '
  * ¿Hay en lo guardado un registro que ya fue corregido pero que aquí sigue como vigente? Pasa con lo anterior a la ventana: el núcleo
  * solo avisa que se corrigió (y se oculta), pero el corregido no viene en él. Esa copia no sirve: se suelta y se vuelve a pedir.
  * Al volver a pedirla el original llega anulado, así que no se repite.
+ * Solo cuenta lo anterior a `antesDe` (inicio de la ventana): lo reciente ya lo reemplaza el núcleo.
  */
-export function hayCopiaVieja(guardado: EstadoCampo | null, corregidos: EstadoCampo['correcciones'] = guardado?.correcciones): boolean {
+export function hayCopiaVieja(guardado: EstadoCampo | null, corregidos: EstadoCampo['correcciones'] = guardado?.correcciones, antesDe = '9999-12-31'): boolean {
+  return turnosConCopiaVieja(guardado, corregidos, antesDe) !== null
+}
+
+/** `null` = no hay copia vieja. Si la hay, los turnos afectados (puede venir vacío: recepción, conteo o devolución). */
+export function turnosConCopiaVieja(guardado: EstadoCampo | null, corregidos: EstadoCampo['correcciones'], antesDe: string): string[] | null {
   const ids = new Set([...(corregidos?.ocultos ?? []), ...(corregidos?.visibles ?? []).map((c) => c.documento_original)])
-  if (!guardado || ids.size === 0) return false
-  const vigente = (lista?: { id: string; anulado_at?: string | null }[]) => (lista ?? []).some((d) => !d.anulado_at && ids.has(d.id))
-  return vigente(guardado.aplicaciones) || vigente(guardado.recepciones) || vigente(guardado.conteos) || vigente(guardado.devoluciones_bodega)
+  if (!guardado || ids.size === 0) return null
+  const vieja = (d: { id: string; anulado_at?: string | null; fecha_hora: string }) => !d.anulado_at && ids.has(d.id) && diaLocal(d.fecha_hora) < antesDe
+  const aplicaciones = (guardado.aplicaciones ?? []).filter(vieja)
+  const otros = [guardado.recepciones, guardado.conteos, guardado.devoluciones_bodega].some((l) => (l ?? []).some(vieja))
+  return aplicaciones.length > 0 || otros ? [...new Set(aplicaciones.map((a) => a.turno_ciclo_id))] : null
 }
 
 /**
@@ -165,7 +173,7 @@ export function fusionarNucleo(anterior: EstadoCampo | null, nuevo: EstadoCampo,
   if (!nuevo.plan_desde) return nuevo // base sin la 232: baja todo como siempre
   const desdeDia = diaLocal(nuevo.desde)
   const base: EstadoCampo = { ...nuevo, cubierto_desde: desdeDia, hay_mas: true, historial_en: undefined, turnos_completos: {}, movimientos_doc: [] }
-  if (!anterior || !anterior.plan_desde || hayCopiaVieja(anterior, nuevo.correcciones)) return base
+  if (!anterior || !anterior.plan_desde || hayCopiaVieja(anterior, nuevo.correcciones, desdeDia)) return base
 
   const edadDe = anterior.historial_en ?? anterior.servidor_en
   const tramosVivos = Boolean(edadDe) && ahora - Date.parse(edadDe) <= VIDA_MS

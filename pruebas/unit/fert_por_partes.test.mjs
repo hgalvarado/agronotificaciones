@@ -1,7 +1,7 @@
 // Pruebas de src/lib/fertirriego/porPartes.ts (232). Correr: node --test pruebas/unit/fert_por_partes.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fusionarNucleo, fusionarTramo, fusionarTurno, turnoCompleto, movimientosConocidos, siguienteTramo, sumarDias, VIDA_MS, hayCopiaVieja } from '../../src/lib/fertirriego/porPartes.ts'
+import { fusionarNucleo, fusionarTramo, fusionarTurno, turnoCompleto, movimientosConocidos, siguienteTramo, sumarDias, VIDA_MS, hayCopiaVieja, turnosConCopiaVieja } from '../../src/lib/fertirriego/porPartes.ts'
 
 const AHORA = Date.parse('2026-12-18T14:00:00Z')
 // «hoy» = 2026-12-18 → ventana desde 2026-11-03 (medianoche de Honduras = 06:00 UTC)
@@ -135,4 +135,16 @@ test('lo vuelto a bajar trae el original ANULADO: ya no cuenta como copia vieja 
   assert.equal(hayCopiaVieja(fresco), false)
   const r = fusionarNucleo(fresco, nucleo({ correcciones: corr }), AHORA + 1000)
   assert.equal(r.aplicaciones.some((a) => a.id === 'nuevo'), true)
+})
+
+test('corregir algo RECIENTE no suelta los turnos viejos que ya se tenían', () => {
+  const antes = fusionarNucleo(conCopiaVieja(), nucleo({ aplicaciones: [apl('hoy', '2026-12-18', 't2')] }), AHORA)
+  const r = fusionarNucleo(antes, nucleo({ correcciones: correcciones(['hoy']) }), AHORA + 1000)
+  assert.equal(turnoCompleto(r, 't1', AHORA + 1000), true)
+  assert.equal(r.aplicaciones.some((a) => a.id === 'viejo'), true)
+})
+
+test('se sabe qué turno quedó con la copia vieja', () => {
+  assert.deepEqual(turnosConCopiaVieja(conCopiaVieja(), correcciones(['viejo']), '2026-11-03'), ['t1'])
+  assert.equal(turnosConCopiaVieja(conCopiaVieja(), correcciones(['otro']), '2026-11-03'), null)
 })
