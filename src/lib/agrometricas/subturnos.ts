@@ -19,6 +19,11 @@ export function conSubturno<T extends ConTurno>(registros: T[]): T[] {
 export const esDeTurno = (seleccion: string[], r: ConTurno) =>
   !seleccion.length || seleccion.includes(r.turno) || (r.turno_base != null && seleccion.includes(r.turno_base))
 
+/** Una fila por turno y día: las horas de riego son del turno y no se suman una vez por cada subturno. */
+export function unaPorTurnoYDia<T extends ConTurno & { fecha: string }>(registros: T[]): T[] {
+  return [...new Map(registros.map((r) => [`${r.turno_base ?? r.turno}|${r.fecha}`, r])).values()]
+}
+
 /** Cambia cada turno principal elegido por los nombres de sus subturnos presentes (para tablas que comparan por nombre). */
 export function turnosElegidos(seleccion: string[], registros: ConTurno[]): string[] {
   return seleccion.flatMap((s) => {

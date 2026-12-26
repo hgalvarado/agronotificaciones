@@ -11,6 +11,7 @@ import { GRUPOS, horaHonduras, nombreZona, type GrupoParametro, type Registro } 
 import {
   escalaFecha, estadistica, etiquetaDiaCorta, fmt, num, porTurno, seriesPorFecha, type FiltrosInforme, type SerieFecha,
 } from '@/lib/agrometricas/informeRegistros'
+import { unaPorTurnoYDia } from '@/lib/agrometricas/subturnos'
 
 /** Paleta de series (orden fijo; validada: daltonismo y contraste sobre blanco). La 24 cm va además punteada. */
 const SERIES = ['#2E7D32', '#7C4DCC', '#E8621A', '#1E6FB8']
@@ -55,8 +56,9 @@ export function InformeRegistros({ registros, filtros, total, generado, zonas }:
   ].filter(Boolean)
   const dias = new Set(registros.map((r) => r.fecha)).size
   const fuera = registros.filter((r) => (r.fuera_rango ?? []).length > 0).length
-  const hRiego = estadistica(registros, 'horas_riego')
-  const pctF = estadistica(registros, 'pct_fertilizacion')
+  const delTurno = unaPorTurnoYDia(registros)   // horas y % son del turno: no se cuentan una vez por subturno
+  const hRiego = estadistica(delTurno, 'horas_riego')
+  const pctF = estadistica(delTurno, 'pct_fertilizacion')
 
   return (
     <article className="hoja-informe mx-auto flex max-w-[1100px] flex-col gap-4 rounded-xl p-4 sm:p-6 print:max-w-none print:rounded-none print:p-0"

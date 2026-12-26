@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { conSubturno, esDeTurno, nombreSub, turnosElegidos } from '../../src/lib/agrometricas/subturnos.ts'
+import { conSubturno, esDeTurno, nombreSub, turnosElegidos, unaPorTurnoYDia } from '../../src/lib/agrometricas/subturnos.ts'
 
 const regs = conSubturno([
   { turno: 'T1003-T11', sub: 'ST3', lote: '1003-030' },
@@ -18,6 +18,11 @@ test('nombra cada subturno y conserva el principal', () => {
 
 test('lote quitado del turno: se ve con su código', () => {
   assert.equal(conSubturno([{ turno: 'T1', sub: null, lote: '1003-030' }])[0].turno, 'T1-1003-030')
+})
+
+test('las horas del turno cuentan una vez por día', () => {
+  const dia = regs.map((r) => ({ ...r, fecha: '2026-12-26' }))
+  assert.equal(unaPorTurnoYDia(dia).length, 2)   // T1003-T11 (tres filas) y T1003-T12
 })
 
 test('elegir el turno principal incluye sus subturnos', () => {
