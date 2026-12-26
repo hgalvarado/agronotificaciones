@@ -30,12 +30,13 @@ import * as Cola from '@/lib/agrometricas/cola'
 import { RUTAS_SIN_SENAL } from '@/lib/agrometricas/colaPura'
 import { resumirRegistro, unirItems, type EntradaHistorial } from '@/lib/agrometricas/historialPura'
 import { armarDatosIC, ddtEnRangoIC, normalizarVersiones, resultadoIC, validarHojas, type VersionFormula } from '@/lib/agrometricas/indicePura'
+import { nombreSub, type LoteSub } from '@/lib/agrometricas/subturnos'
 import { MisRegistros } from './MisRegistros'
 import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
 import { RegistroServiceWorker } from '@/components/fertirriego/RegistroServiceWorker'
 
 type Turno = { id: string; turno: string; temporada: string; ciclo: string | null; fecha_siembra: string | null;
-  estacion: string | null; zona_id: string | null; zona: string | null }
+  estacion: string | null; zona_id: string | null; zona: string | null; lotes?: LoteSub[] }
 type Datos = { turnos: Turno[]; rangos: Rango[]; bajado: string }
 type Calicata = { latitud: number; longitud: number; precision_m: number; lecturas: number; medido_en?: string }
 
@@ -48,6 +49,7 @@ export function FormParametros({ usuarioId, puedeRegistrar }: { usuarioId: strin
   const [datos, setDatos] = useState<Datos | null>(null)
   const [fecha, setFecha] = useState(hoyIso())
   const [turnoId, setTurnoId] = useState('')
+  const [loteElegido, setLoteElegido] = useState('')   // solo en turnos «por lote»
   const [valores, setValores] = useState<Record<string, string>>({})
   const [guardados, setGuardados] = useState<Record<string, string>>({})   // lo que ya está en la base ese día
   const [comentario, setComentario] = useState('')
@@ -115,40 +117,48 @@ export function FormParametros({ usuarioId, puedeRegistrar }: { usuarioId: strin
   }, [usuarioId, refrescarCola, enviar])
 
   const turno = datos?.turnos.find((t) => t.id === turnoId) ?? null
+  const subturnos = turno?.lotes && turno.lotes.length > 1 ? turno.lotes : null
+  const sub = subturnos?.find((l) => l.lote === loteElegido) ?? null
+  const lote = sub?.lote ?? ''
+  const nombreTurno = turno ? nombreSub(turno.turno, sub?.sub) : ''
 
   // Lo ya registrado ese turno y día (y el clima de su zona, y la calicata del ciclo): se carga para ver y editar
   useEffect(() => {
-    if (!turno) return
+    if (!turno || (subturnos && !lote)) return
     let vigente = true
     const supabase = createClient()
+    // Se traen todas las del turno y se toma la del lote (vacío = turno completo); así sirve con o sin sql/259
+    const delLote = (filas: unknown) => (filas as { lote?: string | null }[] | null)?.find((f) => (f.lote ?? '') === lote) ?? null
     Promise.all([
-      supabase.from('agm_parametros').select('*').eq('turno_ciclo_id', turno.id).eq('fecha', fecha).maybeSingle(),
+      supabase.from('agm_parametros').select('*').eq('turno_ciclo_id', turno.id).eq('fecha', fecha),
       turno.zona_id ? supabase.from('agm_clima').select('eto,dpv,viento').eq('zona_id', turno.zona_id).eq('fecha', fecha).maybeSingle()
         : Promise.resolve({ data: null }),
-      supabase.from('agm_calicatas').select('*').eq('turno_ciclo_id', turno.id).maybeSingle(),
-      supabase.from('agm_ic_registros').select('hojas').eq('turno_ciclo_id', turno.id).eq('fecha', fecha).is('eliminado_en', null).maybeSingle(),
+      supabase.from('agm_calicatas').select('*').eq('turno_ciclo_id', turno.id),
+      supabase.from('agm_ic_registros').select('*').eq('turno_ciclo_id', turno.id).eq('fecha', fecha).is('eliminado_en', null),
     ]).then(([p, c, k, ic]) => {
       if (!vigente) return
-      const fila = { ...(p.data ?? {}), ...(c.data ?? {}) } as Record<string, unknown>
+      const fila = { ...(delLote(p.data) ?? {}), ...(c.data ?? {}) } as Record<string, unknown>
       const previos = Object.fromEntries(CAMPOS.map((x) => [x.clave, texto(fila[x.clave])]).filter(([, v]) => v !== ''))
       setGuardados(previos)
       setValores(previos)
       setComentario(texto(fila.comentario))
       setComentarioGuardado(texto(fila.comentario))
       setFotoGuardada(Boolean(fila.foto_calicata))
-      setCalicata((k.data as Calicata | null) ?? null)
-      const h = (ic.data as { hojas: number | string } | null)?.hojas
+      setCalicata(delLote(k.data) as Calicata | null)
+      const h = (delLote(ic.data) as { hojas: number | string } | null)?.hojas
       setHojasICGuardadas(h == null ? '' : String(Number(h)))
       setHojasIC(h == null ? '' : String(Number(h)))
       setCorregirIC(false)
     }, () => {})   // sin señal: se trabaja con lo que hay; la base completa sin borrar
     return () => { vigente = false }
-  }, [turno, fecha])
+  }, [turno, fecha, lote, subturnos])
 
-  const elegirTurno = (id: string) => {
-    setTurnoId(id); setValores({}); setGuardados({}); setComentario(''); setComentarioGuardado(''); setFoto(null); setFotoGuardada(false); setCalicata(null)
+  const limpiar = () => {
+    setValores({}); setGuardados({}); setComentario(''); setComentarioGuardado(''); setFoto(null); setFotoGuardada(false); setCalicata(null)
     setHojasIC(''); setHojasICGuardadas(''); setCorregirIC(false); setIcAbierto(null)
   }
+  const elegirTurno = (id: string) => { setTurnoId(id); setLoteElegido(''); limpiar() }
+  const elegirLote = (l: string) => { if (l !== loteElegido) { setLoteElegido(l); limpiar() } }
   const cambiarFecha = (f: string) => {
     setFecha(f); setValores({}); setGuardados({}); setComentario(''); setComentarioGuardado(''); setFoto(null); setFotoGuardada(false)
     setHojasIC(''); setHojasICGuardadas(''); setCorregirIC(false); setIcAbierto(null)
@@ -162,9 +172,9 @@ export function FormParametros({ usuarioId, puedeRegistrar }: { usuarioId: strin
   const misRegistros = useMemo(() => unirItems(pendientes, rechazados, historial, new Date().toISOString()), [pendientes, rechazados, historial])
   /** Resumen corto del registro (se guarda con él en la cola y luego en el historial local). */
   const vistaDe = (tipo: 'parametros' | 'clima' | 'calicata' | 'indice', d: Record<string, unknown>, t: Turno) =>
-    resumirRegistro(tipo, d, { turno: tipo === 'clima' ? `Clima ${t.zona ?? ''}`.trim() : t.turno, lugar: (tipo === 'clima' ? t.zona : t.estacion ?? t.zona) ?? '', ddt: dias, fecha }, CAMPOS)
+    resumirRegistro(tipo, d, { turno: tipo === 'clima' ? `Clima ${t.zona ?? ''}`.trim() : nombreTurno || t.turno, lugar: (tipo === 'clima' ? t.zona : t.estacion ?? t.zona) ?? '', ddt: dias, fecha }, CAMPOS)
   // Índice de crecimiento: lo ya enviado (base) o guardado en el teléfono para ese turno y día
-  const icPendiente = Boolean(turno) && pendientes.some((x) => x.tipo === 'indice' && x.datos.turno_ciclo_id === turno?.id && x.datos.fecha === fecha)
+  const icPendiente = Boolean(turno) && pendientes.some((x) => x.tipo === 'indice' && x.datos.turno_ciclo_id === turno?.id && x.datos.fecha === fecha && (x.datos.lote ?? '') === lote)
   const hayIC = hojasICGuardadas !== '' || icPendiente
   const hojasLeidas = validarHojas(hojasIC)
   const hojasNum = 'valor' in hojasLeidas ? hojasLeidas.valor : null
@@ -178,7 +188,7 @@ export function FormParametros({ usuarioId, puedeRegistrar }: { usuarioId: strin
   const fueraEn = (seccion: string) => CAMPOS.filter((c) => c.seccion === seccion && revisar(leerNumero(valores[c.clave]), rangos.get(c.clave), c).fuera).length
 
   async function medir() {
-    if (!turno) return
+    if (!turno || (subturnos && !lote)) return
     setMidiendo('iniciando')
     try {
       const m = await medirCalicata({ alAvanzar: (x) => setMidiendo(x) })
@@ -186,8 +196,8 @@ export function FormParametros({ usuarioId, puedeRegistrar }: { usuarioId: strin
         mostrar(`La ubicación guardada (±${calicata.precision_m} m) es igual o más precisa. Se queda.`, 'info')
         return
       }
-      const datosCal = { turno_ciclo_id: turno.id, ...m }
-      const guardada = await Cola.encolar(usuarioId, { id: uuid(), tipo: 'calicata', resumen: `Calicata ${turno.turno}`, datos: datosCal, vista: vistaDe('calicata', datosCal, turno) })
+      const datosCal = { turno_ciclo_id: turno.id, ...(lote ? { lote } : {}), ...m }
+      const guardada = await Cola.encolar(usuarioId, { id: uuid(), tipo: 'calicata', resumen: `Calicata ${nombreTurno}`, datos: datosCal, vista: vistaDe('calicata', datosCal, turno) })
       if (!guardada) { mostrar('El teléfono no pudo guardar la ubicación. Libera espacio e intenta otra vez.', 'error'); return }
       setCalicata(m)
       mostrar(`${calicata ? 'Calicata mejorada' : 'Calicata ubicada'}: ±${m.precision_m} m (${calidad(m.precision_m).texto.toLowerCase()}).`)
@@ -208,6 +218,8 @@ export function FormParametros({ usuarioId, puedeRegistrar }: { usuarioId: strin
   async function guardar() {
     setError(null)
     if (!turno) { setError('Elige el turno.'); return }
+    if (subturnos && !lote) { setError('Este turno se mide por lote: elige el subturno.'); return }
+    const porLote = lote ? { lote } : {}
     const cambiados = (deClima: boolean) => Object.fromEntries(CAMPOS
       .filter((c) => (c.seccion === 'clima') === deClima)
       .map((c) => [c.clave, leerNumero(valores[c.clave])] as const)
@@ -238,8 +250,8 @@ export function FormParametros({ usuarioId, puedeRegistrar }: { usuarioId: strin
     let cupo = true
     if (Object.keys(numeros).length || foto || nota) {
       const id = uuid()
-      const datosP = { id, turno_ciclo_id: turno.id, fecha, ...numeros, comentario: nota || null }
-      cupo = await Cola.encolar(usuarioId, { id, tipo: 'parametros', resumen: `${turno.turno} · ${fecha}`,
+      const datosP = { id, turno_ciclo_id: turno.id, fecha, ...porLote, ...numeros, comentario: nota || null }
+      cupo = await Cola.encolar(usuarioId, { id, tipo: 'parametros', resumen: `${nombreTurno} · ${fecha}`,
         datos: datosP, vista: vistaDe('parametros', datosP, turno) }, foto)
     }
     if (cupo && Object.keys(clima).length && turno.zona_id) {
@@ -250,8 +262,8 @@ export function FormParametros({ usuarioId, puedeRegistrar }: { usuarioId: strin
     }
     if (cupo && hojasNuevas != null) {
       const id = uuid()
-      const datosI = armarDatosIC({ id, turnoId: turno.id, fecha, hojas: hojasNuevas, correccion: hayIC })
-      cupo = await Cola.encolar(usuarioId, { id, tipo: 'indice', resumen: `IC ${turno.turno} · ${fecha}`, datos: datosI, vista: vistaDe('indice', datosI, turno) })
+      const datosI = { ...armarDatosIC({ id, turnoId: turno.id, fecha, hojas: hojasNuevas, correccion: hayIC }), ...porLote }
+      cupo = await Cola.encolar(usuarioId, { id, tipo: 'indice', resumen: `IC ${nombreTurno} · ${fecha}`, datos: datosI, vista: vistaDe('indice', datosI, turno) })
     }
     if (!cupo) {
       mostrar('El teléfono no tiene espacio para guardar (¿muchas fotos sin enviar?). Busca señal para enviar.', 'error')
@@ -264,7 +276,7 @@ export function FormParametros({ usuarioId, puedeRegistrar }: { usuarioId: strin
     if (nota) setComentarioGuardado(nota)
     if (hojasNuevas != null) { setHojasICGuardadas(String(hojasNuevas)); setHojasIC(''); setCorregirIC(false) }
     if (foto) { setFoto(null); setFotoGuardada(true) }
-    mostrar(navigator.onLine ? `Registrado: ${turno.turno} · ${fecha}` : 'Registrado en el teléfono. Se enviará al volver la señal.')
+    mostrar(navigator.onLine ? `Registrado: ${nombreTurno} · ${fecha}` : 'Registrado en el teléfono. Se enviará al volver la señal.')
     refrescarCola()
     enviar()
   }
@@ -332,6 +344,19 @@ export function FormParametros({ usuarioId, puedeRegistrar }: { usuarioId: strin
             <SelectorBuscable valor={turnoId} opciones={opciones} onCambiar={elegirTurno} placeholder="Elige el turno…"
               etiquetaBusqueda="Buscar turno o estación…" permitirVacio={false} />
           </Campo>
+          {subturnos && turno && (
+            <Campo etiqueta="Subturno (lote)" requerido>
+              <div className="grid grid-cols-2 gap-2" data-subturnos>
+                {subturnos.map((l) => (
+                  <Boton key={l.lote} type="button" tamano="lg" variante={l.lote === lote ? 'primario' : 'secundario'} aria-pressed={l.lote === lote}
+                    className="h-auto flex-col gap-0 py-2" onClick={() => elegirLote(l.lote)}>
+                    <span>{nombreSub(turno.turno, l.sub)}</span>
+                    <span className="text-xs font-normal">{[l.nombre ?? l.lote, l.variedad, l.area_mz != null ? `${Number(l.area_mz)} mz` : null].filter(Boolean).join(' · ')}</span>
+                  </Boton>
+                ))}
+              </div>
+            </Campo>
+          )}
           {turno && (
             <div className="flex flex-wrap items-center gap-2" data-ddt>
               <Insignia tono="verde">DDT {dias ?? '—'}</Insignia>
@@ -343,7 +368,7 @@ export function FormParametros({ usuarioId, puedeRegistrar }: { usuarioId: strin
         </div>
       </Tarjeta>
 
-      {turno && (
+      {turno && (!subturnos || sub) && (
         <Tarjeta>
           <TarjetaEncabezado titulo="Calicata del ciclo"
             accion={calicata ? <Insignia tono={calidad(calicata.precision_m).tono} punto>±{calicata.precision_m} m</Insignia> : undefined} />

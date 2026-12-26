@@ -14,6 +14,7 @@ import { useMemoria } from '@/lib/memoria/useMemoria'
 import { createClient } from '@/lib/supabase/client'
 import { hoyIso } from '@/lib/fechas/zona'
 import { nombreZona, unirPagina, type Registro } from '@/lib/agrometricas/registrosPura'
+import { conSubturno, turnosElegidos } from '@/lib/agrometricas/subturnos'
 import {
   FILTROS_RESUMEN_VACIOS, MAX_PAGINAS_RESUMEN, PARAMETROS_RESUMEN, armarResumen, campoDe, etiquetaCiclo, filtrarResumen,
   parametroDe, paramsResumen, rangoEfectivo, type FiltrosResumen,
@@ -61,7 +62,7 @@ export function ResumenRegistros() {
         if (mia !== lectura.current) return
         if (e) throw new Error(e.message)
         const r = data as { total: number; registros: Registro[] }
-        acumulado = unirPagina(acumulado, r.registros)
+        acumulado = unirPagina(acumulado, conSubturno(r.registros))
         if (acumulado.length >= r.total || !r.registros.length) break
       }
       setRegistros(acumulado)
@@ -96,7 +97,7 @@ export function ResumenRegistros() {
 
   const filtrados = useMemo(() => filtrarResumen(registros, filtros), [registros, filtros])
   const resumen = useMemo(
-    () => armarResumen(filtrados, { hoy, desde: rango.desde, hasta: rango.hasta, parametro: filtros.parametro, medida: filtros.medida, turnos: filtros.turno }),
+    () => armarResumen(filtrados, { hoy, desde: rango.desde, hasta: rango.hasta, parametro: filtros.parametro, medida: filtros.medida, turnos: turnosElegidos(filtros.turno, filtrados) }),
     [filtrados, hoy, rango.desde, rango.hasta, filtros.parametro, filtros.medida, filtros.turno])
 
   const turnosDeLotes = useMemo(
@@ -110,7 +111,7 @@ export function ResumenRegistros() {
     for (const r of registros) {
       if (r.zona_id) zonas.push([r.zona_id, nombreZona(r.zona) || r.zona_id])
       if (r.ciclo) ciclos.push([etiquetaCiclo(r.ciclo), etiquetaCiclo(r.ciclo)])
-      turnos.push([r.turno, r.turno])
+      turnos.push([r.turno_base ?? r.turno, r.turno_base ?? r.turno])
     }
     for (const v of filtros.ciclo) ciclos.push([v, v])
     for (const v of filtros.turno) turnos.push([v, v])

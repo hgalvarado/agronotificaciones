@@ -7,6 +7,7 @@
  */
 
 import type { Registro } from './registrosPura'
+import { esDeTurno } from './subturnos.ts'
 
 export interface MedidaResumen { campo: string; etiqueta: string }
 export interface ParametroResumen { clave: string; etiqueta: string; unidad: string; decimales: number; medidas: MedidaResumen[] }
@@ -100,7 +101,7 @@ export function filtrarResumen(registros: Registro[], f: Pick<FiltrosResumen, 'c
   return registros.filter((r) =>
     (!f.ciclo.length || f.ciclo.includes(etiquetaCiclo(r.ciclo))) &&
     (!f.zona.length || (r.zona_id !== null && f.zona.includes(r.zona_id))) &&
-    (!f.turno.length || f.turno.includes(r.turno)))
+    esDeTurno(f.turno, r))
 }
 
 // ---------------------------------------------------------------- utilidades

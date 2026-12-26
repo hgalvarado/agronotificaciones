@@ -6,6 +6,7 @@ import { BotonImprimir } from '@/components/plan/BotonImprimir'
 import { InformeRegistros } from '@/components/agrometricas/InformeRegistros'
 import { filtrarLocal, nombreZona, paramsConsulta, type Registro } from '@/lib/agrometricas/registrosPura'
 import { filtrosDeUrl } from '@/lib/agrometricas/informeRegistros'
+import { conSubturno } from '@/lib/agrometricas/subturnos'
 import { ZONA } from '@/lib/fechas'
 
 export const dynamic = 'force-dynamic'
@@ -50,7 +51,7 @@ export default async function InformeRegistrosPage({ searchParams }: {
     if (e) { error = e.message; break }
     const r = data as { total: number; registros: Registro[] }
     total = r.total
-    registros = registros.concat(r.registros)
+    registros = registros.concat(conSubturno(r.registros))
     if (registros.length >= total || r.registros.length < POR_BLOQUE) break
   }
   const visibles = filtrarLocal(registros, filtros)

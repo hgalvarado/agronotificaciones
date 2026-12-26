@@ -18,6 +18,7 @@ import {
   type FiltrosRegistros, type Registro,
 } from '@/lib/agrometricas/registrosPura'
 import { urlInforme } from '@/lib/agrometricas/informeRegistros'
+import { conSubturno } from '@/lib/agrometricas/subturnos'
 import { FiltrosRegistrosPanel } from './FiltrosRegistros'
 import { TarjetasRegistros } from './TarjetasRegistros'
 import { TablaRegistros } from './TablaRegistros'
@@ -74,7 +75,8 @@ export function RegistrosTemporada() {
       if (mia !== lectura.current) return
       if (e) throw new Error(e.message)
       const r = data as { total: number; registros: Registro[] }
-      setRegistros((previos) => (pag === 0 ? r.registros : unirPagina(previos, r.registros)))
+      const nuevos = conSubturno(r.registros)
+      setRegistros((previos) => (pag === 0 ? nuevos : unirPagina(previos, nuevos)))
       setRecibidos((n) => (pag === 0 ? r.registros.length : n + r.registros.length))
       setTotal(r.total); setPagina(pag); setLimiteCargado(lim)
     } catch (e) {
@@ -121,7 +123,7 @@ export function RegistrosTemporada() {
     for (const r of registros) {
       if (r.temporada) temporadas.push([r.temporada, r.temporada])
       if (r.zona_id) zonas.push([r.zona_id, nombreZona(r.zona) || r.zona_id])
-      turnos.push([r.turno, r.turno])
+      turnos.push([r.turno_base ?? r.turno, r.turno_base ?? r.turno])
     }
     for (const v of filtros.temporada) temporadas.push([v, v])
     for (const v of filtros.turno) turnos.push([v, v])

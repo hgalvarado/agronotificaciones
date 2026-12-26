@@ -5,6 +5,8 @@
  * Sin imports a propósito: así corre con `node --test` sin compilar.
  */
 
+import { esDeTurno } from './subturnos.ts'
+
 export interface LoteRegistro { lote: string; nombre: string | null }
 
 /** Un registro tal como lo devuelve fn_agm_mis_registros (la base ya decidió si lo ve, lo edita o lo elimina). */
@@ -29,6 +31,10 @@ export interface Registro {
    *  ppm_cloro_campo (cloro en cinta), ppm_cloro_cabezal, hora_inicio y hora_fin (instantes ISO). */
   hora_inicio?: string | null
   hora_fin?: string | null
+  /** Subturno por lote (sql/259): `turno` ya viene con el nombre del subturno y `turno_base` es el principal. */
+  lote?: string | null
+  sub?: string | null
+  turno_base?: string
   creado_por_nombre?: string | null
   creado_por_email?: string | null
   [campo: string]: unknown
@@ -314,7 +320,7 @@ export function paramsConsulta(f: FiltrosRegistros, pagina: number, limite: numb
 /** Recorte local de las selecciones múltiples (la base ya compara el turno exacto; la búsqueda parcial va por `texto`). */
 export function filtrarLocal(registros: Registro[], f: FiltrosRegistros): Registro[] {
   return registros.filter((r) =>
-    (!f.turno.length || f.turno.includes(r.turno)) &&
+    esDeTurno(f.turno, r) &&
     (!f.temporada.length || (r.temporada !== null && f.temporada.includes(r.temporada))) &&
     (!f.zona.length || (r.zona_id !== null && f.zona.includes(r.zona_id))))
 }
