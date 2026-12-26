@@ -38,6 +38,12 @@ select pg_temp.ok('índice: igual',
        from jsonb_array_elements(public.fn_agm_ic_mis_registros(jsonb_build_object('turno_ciclo_id', tc, 'desde', hoy, 'lote', lote)) -> 'registros') r)
     = 'Pista-3/1,Pista-4/1') from x;
 
+create temp table ex as select public.fn_agm_exportar(jsonb_build_object('desde', hoy, 'limite', 1000)) as e from x;
+create temp table conf as select public.fn_agm_confirmar_bajada(jsonb_build_object('cuantos', e -> 'cuantos', 'sha256_lote', e -> 'sha256_lote',
+    'lote', (select jsonb_agg(jsonb_build_object('tabla', f ->> 'tabla', 'id', f ->> 'id', 'huella', f ->> 'huella') order by (f ->> 'cursor') collate "C")
+               from jsonb_array_elements(e -> 'filas') f))) as c from ex;
+select pg_temp.ok('AGL baja y confirma las partes', jsonb_array_length(c -> 'rechazadas') = 0 and jsonb_array_length(c -> 'confirmadas') >= 3) from conf;
+
 select pg_temp.publicar(agl_id, lote, '{"por_lote": false, "partes": []}') from x \g NUL
 select pg_temp.ok('turno completo: se quitan las partes y lo registrado queda',
     pg_temp.subs(tc) is null and (select count(*) from public.agm_parametros p where p.turno_ciclo_id = x.tc and p.fecha = x.hoy) = 2) from x;
