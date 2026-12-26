@@ -423,7 +423,7 @@ export function FormParametros({ usuarioId, puedeRegistrar }: { usuarioId: strin
       ))}
 
       <Acordeon titulo="Índice de crecimiento (IC)" abierto={icVisible} onAlternar={() => setIcAbierto(!icVisible)}
-        descripcion="Se mide por turno, del DDT 5 al 20. Escribe las hojas; el IC se calcula solo."
+        descripcion={`Se mide por ${subturnos ? 'lote' : 'turno'}, del DDT 5 al 20. Escribe las hojas; el IC se calcula solo.`}
         resumen={icEnRango && !hayIC ? <Insignia tono="verde">Toca medir · DDT {dias}</Insignia> : hayIC ? <Insignia tono="azul">Ya registrado</Insignia> : undefined}>
         <div className="flex flex-col gap-3 px-3.5 pb-4" data-indice>
           <Campo etiqueta="Número de hojas">
