@@ -15,7 +15,7 @@ import { crearFreno } from '@/lib/datos/frenos'
 import { esperaMs } from '@/lib/errores/cola'
 import { AlmacenLocal } from '@/lib/fertirriego/almacenLocal'
 import type { EstadoInyeccion } from './estado'
-import { pedirCondicional } from '@/lib/campo/condicional'
+import { estaOcupado, pedirCondicional } from '@/lib/campo/condicional'
 import { almacenito, anotarBien, anotarFalla, tocaAlAbrir, ultimaBien } from '@/lib/campo/frenoAbrir'
 import { tocaAlVolver } from '@/lib/campo/frenoVuelta'
 
@@ -52,12 +52,14 @@ export function useInyeccion(usuarioId: string) {
       }
       enCurso.current = true
       setCargando(true)
+      let ocupado = false
       try {
         // 239: si ya hay un estado guardado se manda su huella y la base responde «sin cambios» (≈ 100 bytes) en vez de bajar todo
         const c = await pedirCondicional<EstadoInyeccion>(supabase, almacen.current, 'inyeccion', {
           usarHuella: estadoRef.current !== null,
           original: () => supabase.rpc('fn_iny_estado_campo'),
         })
+        if (c.tipo === 'error') ocupado = estaOcupado(c.error)
         if (c.tipo === 'error') throw new Error(c.error.message ?? 'No se pudo actualizar Inyección.')
         setError(null)
         fallos.current = 0
@@ -79,6 +81,8 @@ export function useInyeccion(usuarioId: string) {
         proximo.current = Date.now() + Math.max(esperaMs(fallos.current), 60_000)
         const mensaje = e instanceof Error ? e.message : ''
         const sinRed = (typeof navigator !== 'undefined' && !navigator.onLine) || /fetch|network|Failed|Load failed/i.test(mensaje)
+        // 263: base llena: se vuelve a intentar sola, repartido (con los frenos de siempre)
+        if (ocupado) setTimeout(() => void bajarRef.current(false), 61_000 + Math.random() * 30_000 * fallos.current)
         setError(sinRed ? 'Sin señal: se muestra lo último que se bajó.' : mensaje || 'No se pudo actualizar Inyección.')
       } finally {
         enCurso.current = false

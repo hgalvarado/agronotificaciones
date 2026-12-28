@@ -88,6 +88,8 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     }
   }, [])
 
+  /** 263: la última bajada no entró porque la base estaba llena */
+  const porReintentar = useRef(false)
   const cualBajada = modulo ? `liviano:${modulo}` : 'fert'
   const sincronizarAhora = useCallback(async () => {
     if (!almacen.current) return
@@ -112,6 +114,7 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     }
     setConexion(r.sinRed ? 'sin_senal' : 'en_linea')
     setError(r.error)
+    porReintentar.current = Boolean(r.ocupado)
     if (r.nuevosAvisos.length) setAvisos((p) => [...p, ...r.nuevosAvisos.filter((n) => !p.some((x) => x.id === n.id))])
     // el mismo envío rechazado otra vez: se reemplaza su aviso (mensaje nuevo), no se duplica
     if (r.nuevosRechazos.length) setRechazos((p) => juntarRechazos(p, r.nuevosRechazos))
@@ -214,7 +217,8 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     window.addEventListener('offline', sinLinea)
     document.addEventListener('visibilitychange', alVolver)
     const reloj = setInterval(() => {
-      if (cola.some((o) => o.estado_local === 'PENDIENTE') && Date.now() >= proximo.current) void sincronizarAhora()
+      const falta = porReintentar.current || cola.some((o) => o.estado_local === 'PENDIENTE')
+      if (falta && document.visibilityState === 'visible' && Date.now() >= proximo.current) void sincronizarAhora()
     }, 30_000)
     return () => {
       window.removeEventListener('online', enLinea)

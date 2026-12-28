@@ -33,6 +33,8 @@ export type ResultadoSincronizacion = {
   estado: EstadoCampo | null
   sinRed: boolean
   error: string | null
+  /** 263: la base estaba llena; se vuelve a intentar sola. */
+  ocupado?: boolean
   /** Los que la base rechazó en ESTA sincronización (la persona debe verlo, no solo «1 con error»). */
   nuevosRechazos: { id: string; resumen: string; mensaje: string }[]
   /** 190: avisos informativos para quien registró (el sistema ajustó su tanque). Una vez por operación. */
@@ -177,7 +179,7 @@ async function sincronizarUnaVez(
       if (!faltaFuncion(eL)) {
         if (esFallaDeRed(eL.message)) return { ...r, sinRed: true }
         if (!estaOcupado(eL)) registrarFallaSync(eL, { fase: 'bajar_estado', liviano: modulo })
-        return { ...r, error: eL.message ?? 'No se pudo actualizar.' }
+        return { ...r, ocupado: estaOcupado(eL), error: eL.message ?? 'No se pudo actualizar.' }
       }
     } else if (c.tipo === 'sin_cambios') {
       estado = estadoEnPantalla?.() ?? estadoPrevio // lo guardado sigue vigente (con lo que haya en pantalla ahora): solo se renueva «sincronizado a las…»
@@ -195,7 +197,7 @@ async function sincronizarUnaVez(
       const e2 = c.error
       if (esFallaDeRed(e2.message)) return { ...r, sinRed: true }
       if (!estaOcupado(e2)) registrarFallaSync(e2, { fase: 'bajar_estado' })
-      return { ...r, error: e2.message ?? 'No se pudo actualizar.' }
+      return { ...r, ocupado: estaOcupado(e2), error: e2.message ?? 'No se pudo actualizar.' }
     }
     if (c.tipo === 'sin_cambios') {
       estado = estadoEnPantalla?.() ?? estadoPrevio
