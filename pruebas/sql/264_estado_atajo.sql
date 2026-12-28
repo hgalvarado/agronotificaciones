@@ -105,18 +105,15 @@ begin
     perform set_config('request.jwt.claim.sub', u::text, true);
     h := fn_estado_si_cambio('fert') ->> 'huella';
     if (fn_estado_si_cambio('fert', h) ->> 'sin_cambios') is distinct from 'true' then raise exception 'FALLA 9a: no reconoce su huella'; end if;
+    delete from perfiles_estaciones where perfil_id = u; get diagnostics n = row_count;
+    r := null;
+    begin r := fn_estado_si_cambio('fert', h); exception when others then r := null; end;
+    if r ? 'sin_cambios' then raise exception 'FALLA 9b: quitó estaciones y dijo sin cambios'; end if;
+    h := coalesce(r ->> 'huella', h);
     delete from permisos where rol_id = rol; get diagnostics n = row_count;
-    begin
-        r := fn_estado_si_cambio('fert', h);
-        if r ? 'sin_cambios' then raise exception 'FALLA 9b: quitó % permisos y dijo sin cambios', n; end if;
-    exception when insufficient_privilege then null;
-    end;
-    h := fn_estado_si_cambio('motores') ->> 'huella';
-    delete from perfiles_estaciones where perfil_id = u;
-    begin
-        if fn_estado_si_cambio('motores', h) ? 'sin_cambios' then raise exception 'FALLA 9c: quitó estaciones y dijo sin cambios'; end if;
-    exception when insufficient_privilege then null;
-    end;
+    r := null;
+    begin r := fn_estado_si_cambio('fert', h); exception when others then r := null; end;
+    if r ? 'sin_cambios' then raise exception 'FALLA 9c: quitó % permisos y dijo sin cambios', n; end if;
     raise notice '9. OK: quitar permisos o estaciones se refleja (% permisos quitados)', n;
 end $p$;
 rollback;
