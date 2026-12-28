@@ -92,3 +92,31 @@ update materiales set descripcion = descripcion || ' y' where id in (select mate
 set local client_min_messages = log;
 select fn_estado_si_cambio('fert', :'h') is null as ignorar;
 rollback;
+
+-- 9 · Quitar un permiso se refleja con el atajo encendido (usuario no administrador)
+begin;
+update seguridad.estado_atajo set activo = true where id;
+do $p$
+declare u uuid; rol uuid; h text; r jsonb; n int;
+begin
+    select p.id, p.rol_id into u, rol from perfiles p join roles ro on ro.id = p.rol_id
+     where p.activo and ro.nombre <> 'Administrador' and exists (select 1 from perfiles_estaciones pe where pe.perfil_id = p.id) order by (ro.nombre = 'Estacionero') desc, p.id limit 1;
+    perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+    perform set_config('request.jwt.claim.sub', u::text, true);
+    h := fn_estado_si_cambio('fert') ->> 'huella';
+    if (fn_estado_si_cambio('fert', h) ->> 'sin_cambios') is distinct from 'true' then raise exception 'FALLA 9a: no reconoce su huella'; end if;
+    delete from permisos where rol_id = rol; get diagnostics n = row_count;
+    begin
+        r := fn_estado_si_cambio('fert', h);
+        if r ? 'sin_cambios' then raise exception 'FALLA 9b: quitó % permisos y dijo sin cambios', n; end if;
+    exception when insufficient_privilege then null;
+    end;
+    h := fn_estado_si_cambio('motores') ->> 'huella';
+    delete from perfiles_estaciones where perfil_id = u;
+    begin
+        if fn_estado_si_cambio('motores', h) ? 'sin_cambios' then raise exception 'FALLA 9c: quitó estaciones y dijo sin cambios'; end if;
+    exception when insufficient_privilege then null;
+    end;
+    raise notice '9. OK: quitar permisos o estaciones se refleja (% permisos quitados)', n;
+end $p$;
+rollback;
