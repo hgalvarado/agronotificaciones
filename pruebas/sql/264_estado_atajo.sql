@@ -97,7 +97,7 @@ rollback;
 begin;
 update seguridad.estado_atajo set activo = true where id;
 do $p$
-declare u uuid; rol uuid; h text; r jsonb; n int;
+declare u uuid; rol perfiles.rol_id%type; h text; r jsonb; n int;
 begin
     select p.id, p.rol_id into u, rol from perfiles p join roles ro on ro.id = p.rol_id
      where p.activo and ro.nombre <> 'Administrador' and exists (select 1 from perfiles_estaciones pe where pe.perfil_id = p.id) order by (ro.nombre = 'Estacionero') desc, p.id limit 1;
