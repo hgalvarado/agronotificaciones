@@ -54,16 +54,24 @@ rollback;
 -- 7 · Ningún resumen lee una tabla que no avise sus cambios (si falla: agregar la tabla a la lista de sql/264)
 begin;
 do $p$
-declare u uuid; c text; faltan text;
+declare u uuid; c text; a text; faltan text; q record;
 begin
     select p.id into u from perfiles p join roles ro on ro.id = p.rol_id where p.activo and ro.nombre = 'Administrador' order by p.id limit 1;
     perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
     perform set_config('request.jwt.claim.sub', u::text, true);
-    set local role authenticated;
-    foreach c in array array['fert', 'liviano', 'motores', 'inyeccion', 'bodega'] loop
-        perform fn_estado_si_cambio(c);
+    for q in select distinct on (ro.nombre) p.id from perfiles p join roles ro on ro.id = p.rol_id where p.activo order by ro.nombre, p.id loop
+        perform set_config('request.jwt.claims', json_build_object('sub', q.id, 'role', 'authenticated')::text, true);
+        perform set_config('request.jwt.claim.sub', q.id::text, true);
+        set local role authenticated;
+        foreach c in array array['fert', 'liviano:motores', 'liviano:inyeccion', 'liviano:envios', 'motores', 'inyeccion', 'bodega'] loop
+            a := nullif(split_part(c, ':', 2), '');
+            begin
+                perform fn_estado_si_cambio(split_part(c, ':', 1), null, a);
+            exception when others then null;   -- rol sin permiso para ese resumen
+            end;
+        end loop;
+        reset role;
     end loop;
-    reset role;
     select string_agg(s.schemaname || '.' || s.relname, ', ') into faltan from pg_stat_xact_all_tables s
      where s.schemaname in ('public', 'seguridad') and s.relname not in ('estado_cambios', 'estado_atajo')
        and coalesce(s.seq_scan, 0) + coalesce(s.idx_scan, 0) > 0
@@ -71,4 +79,16 @@ begin
     if faltan is not null then raise exception 'FALLA 7: se leen sin avisar cambios: %', faltan; end if;
     raise notice '7. OK: todo lo que se lee avisa sus cambios';
 end $p$;
+rollback;
+
+-- 8 · La sombra detecta un fallo (se apaga un disparador a propósito): debe salir «el atajo habría fallado»
+begin;
+update seguridad.estado_atajo set activo = false where id;
+select set_config('request.jwt.claims', json_build_object('sub', p.id, 'role', 'authenticated')::text, true) is null, set_config('request.jwt.claim.sub', p.id::text, true) is null
+  from perfiles p join roles ro on ro.id = p.rol_id where p.activo and ro.nombre = 'Administrador' order by p.id limit 1;
+select fn_estado_si_cambio('fert') ->> 'huella' as h \gset
+alter table materiales disable trigger estado_upd;
+update materiales set descripcion = descripcion || ' y' where id in (select material_id from fert_saldos);
+set local client_min_messages = log;
+select fn_estado_si_cambio('fert', :'h') is null as ignorar;
 rollback;

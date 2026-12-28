@@ -1,7 +1,7 @@
 -- 264 · Atajo «no cambió nada» (saturación del 2026-12-28): 58 % de las cargas armaban todo el resumen solo para decir «sigue igual».
 -- Cada cambio en una tabla que leen los resúmenes anota la transacción; la huella del teléfono lleva esa marca y, si coincide,
 -- se responde sin armar (y sin ocupar cupo de la 263). Caduca a los 30 minutos y al cambiar el día.
--- NACE APAGADO (modo sombra: arma igual y deja «264: el atajo habría fallado» en los logs si se equivocaría).
+-- NACE APAGADO (modo sombra: arma igual y anota en los logs, por llamada, «264: <resumen> habría acertado | habría fallado | sin marca»).
 --   encender: update seguridad.estado_atajo set activo = true where id;     apagar: ... set activo = false where id;
 -- Redefine fn_estado_si_cambio completa (incluye el cupo 263). Si se re-corre 249 o 263 → re-correr 264.
 set local lock_timeout = '4s';
@@ -107,14 +107,10 @@ begin
         'seguridad.perfiles_roles'
     ] loop
         if to_regclass(t) is null then raise notice '264: no existe %', t; continue; end if;
-        execute format('drop trigger if exists estado_ins on %s', t);
-        execute format('drop trigger if exists estado_upd on %s', t);
-        execute format('drop trigger if exists estado_del on %s', t);
-        execute format('drop trigger if exists estado_tru on %s', t);
-        execute format('create trigger estado_ins after insert on %s referencing new table as filas for each statement execute function seguridad._estado_anotar()', t);
-        execute format('create trigger estado_upd after update on %s referencing new table as filas for each statement execute function seguridad._estado_anotar()', t);
-        execute format('create trigger estado_del after delete on %s referencing old table as filas for each statement execute function seguridad._estado_anotar()', t);
-        execute format('create trigger estado_tru after truncate on %s for each statement execute function seguridad._estado_anotar()', t);
+        execute format('create or replace trigger estado_ins after insert on %s referencing new table as filas for each statement execute function seguridad._estado_anotar()', t);
+        execute format('create or replace trigger estado_upd after update on %s referencing new table as filas for each statement execute function seguridad._estado_anotar()', t);
+        execute format('create or replace trigger estado_del after delete on %s referencing old table as filas for each statement execute function seguridad._estado_anotar()', t);
+        execute format('create or replace trigger estado_tru after truncate on %s for each statement execute function seguridad._estado_anotar()', t);
     end loop;
     if exists (select 1 from pg_extension where extname = 'pg_cron') then
         perform cron.schedule('estado-cambios-purga', '17 8 * * *', 'delete from seguridad.estado_cambios where en < now() - interval ''2 days''');
@@ -189,8 +185,10 @@ begin
     v_huella := md5(case when jsonb_typeof(v_res) = 'object' then (v_res - 'servidor_en')::text else coalesce(v_res::text, '') end);
 
     -- 264: en sombra (atajo apagado) se arma igual y se deja constancia si el atajo se habría equivocado
-    if v_vigente and split_part(p_huella, '.', 1) <> v_huella then
-        raise log '264: el atajo habría fallado (cual=% usuario=%)', p_cual, auth.uid();
+    if not v_activo then
+        raise log '264: % %', p_cual, case when not v_vigente then 'sin marca vigente'
+                                          when split_part(p_huella, '.', 1) = v_huella then 'habría acertado'
+                                          else 'el atajo habría fallado usuario=' || auth.uid()::text end;
     end if;
     if p_huella is not null and split_part(p_huella, '.', 1) = v_huella then
         return jsonb_build_object('sin_cambios', true, 'huella', v_huella || '.' || v_marca || '.' || floor(extract(epoch from now()))::bigint);
