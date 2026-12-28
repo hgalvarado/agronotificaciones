@@ -41,6 +41,8 @@ import { esFilaAnulada, sinParejasAnuladas } from '@/lib/fertirriego/anulados'
 import { EncabezadoDia } from '@/components/campo/EncabezadoDia'
 import { cumplimientoPorAplicacion } from '@/lib/fertirriego/cumplimiento'
 import { CumplimientoAplicacion } from './CumplimientoAplicacion'
+import { usePintadoPorTramos } from '@/components/campo/usePintadoPorTramos'
+import { recortarDias, topeParaDestino } from '@/lib/campo/porTramos'
 
 const RELOJ = new Intl.DateTimeFormat('es-HN', { timeZone: 'America/Tegucigalpa', hour: '2-digit', minute: '2-digit' })
 const DIA = new Intl.DateTimeFormat('es-HN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' })
@@ -58,6 +60,9 @@ type Origen = 'todo' | 'fert' | 'iny'
 const esInyeccion = (x: { documento_tipo: string }) => x.documento_tipo === 'aplicacion_lote'
 const fechaCorta = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString('es-HN', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : 'sin fecha')
 
+/** Bloques que se pintan de una vez; el resto, conforme se baja. */
+const TRAMO = 40
+
 const claseEntrada = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm focus:border-brand-600 focus:outline-none'
 
 export function VistaBitacora({
@@ -69,6 +74,7 @@ export function VistaBitacora({
   onAbrir,
   inyeccion = null,
   historial,
+  destinos = [],
 }: {
   /** Lo último de Inyección que bajó este teléfono (solo lectura): da el detalle de los movimientos de Inyección. */
   inyeccion?: EstadoInyeccion | null
@@ -81,6 +87,8 @@ export function VistaBitacora({
   onAbrir: (documentoTipo: string, documentoId: string) => void
   /** 232: el libro baja por partes (14 días siempre); esto pide los tramos anteriores al elegir fechas viejas o «Todo». */
   historial?: HistorialPorPartes
+  /** Registro o día de un enlace de alerta: se pinta hasta él aunque quede lejos. */
+  destinos?: (string | undefined)[]
 }) {
   // Por defecto el último mes de TODOS los productos (la bitácora es general: no se limita a un turno ni a un producto)
   const [filtros, setFiltros] = useState<Omit<FiltrosBitacora, 'productos'>>({ ...SIN_FILTROS, desde: sumarDias(hoyIso(), -30), hasta: hoyIso() })
@@ -133,9 +141,9 @@ export function VistaBitacora({
   const corregidos = useMemo(() => idsCorregidos(estado), [estado])
   const [origen, setOrigen] = useState<Origen>('todo')
   const f: FiltrosBitacora = { ...filtros, productos }
-  const filas = filtrarBitacora(
-    origen === 'todo' ? todos : todos.filter((x) => (origen === 'iny' ? esInyeccion(x) : !esInyeccion(x))),
-    f
+  const filas = useMemo(
+    () => filtrarBitacora(origen === 'todo' ? todos : todos.filter((x) => (origen === 'iny' ? esInyeccion(x) : !esInyeccion(x))), { ...filtros, productos }),
+    [todos, origen, filtros, productos]
   )
   const hoy = hoyIso()
   // Cumplimiento contra el plan de cada aplicación (con lo que el teléfono ya tiene: plan, turnos, aplicaciones y cola)
@@ -165,27 +173,26 @@ export function VistaBitacora({
   const usados = useMemo(() => new Set(todos.map((x) => x.material_id).filter(Boolean) as string[]), [todos])
   const tiposUsados = useMemo(() => [...new Set(todos.map((x) => x.tipo))], [todos])
 
-  const porDia = new Map<string, typeof filas>()
-  for (const x of filas) porDia.set(x.dia, [...(porDia.get(x.dia) ?? []), x])
-  // Dentro de un día: los movimientos del MISMO registro y tipo (p. ej. los productos de una misma recepción) van juntos en un bloque.
-  // La lista queda en el mismo orden (lo más reciente arriba); el bloque ocupa el lugar de su primer movimiento.
-  const bloquesDe = (delDia: typeof filas) => {
-    const bloques: { clave: string; filas: typeof filas }[] = []
-    const porClave = new Map<string, { clave: string; filas: typeof filas }>()
-    for (const x of delDia) {
-      const k = x.documento_id ? `${x.documento_id}|${x.tipo}` : null
-      const existente = k ? porClave.get(k) : undefined
-      if (existente) existente.filas.push(x)
-      else {
-        const nuevo = { clave: k ?? x.clave, filas: [x] }
-        bloques.push(nuevo)
-        if (k) porClave.set(k, nuevo)
-      }
+  // Por día y, dentro del día, los movimientos del MISMO registro y tipo (p. ej. los productos de una misma recepción) juntos
+  // en un bloque. La lista queda en el mismo orden (lo más reciente arriba); el bloque ocupa el lugar de su primer movimiento.
+  const dias = useMemo(() => {
+    const porDia = new Map<string, Map<string, { clave: string; filas: typeof filas }>>()
+    for (const x of filas) {
+      let delDia = porDia.get(x.dia)
+      if (!delDia) porDia.set(x.dia, (delDia = new Map()))
+      const k = x.documento_id ? `${x.documento_id}|${x.tipo}` : x.clave
+      const bloque = delDia.get(k)
+      if (bloque) bloque.filas.push(x)
+      else delDia.set(k, { clave: k, filas: [x] })
     }
-    return bloques
-  }
-  const hayBloques = [...porDia.values()].some((d) => bloquesDe(d).some((b) => b.filas.length > 1))
-  const clavesBloques = [...porDia.entries()].flatMap(([dia, d]) => bloquesDe(d).filter((b) => b.filas.length > 1).map((b) => `${dia}|${b.clave}`))
+    return [...porDia.entries()].map(([dia, bloques]) => ({ dia, bloques: [...bloques.values()] }))
+  }, [filas])
+  const clavesBloques = dias.flatMap(({ dia, bloques }) => bloques.filter((b) => b.filas.length > 1).map((b) => `${dia}|${b.clave}`))
+  const hayBloques = clavesBloques.length > 0
+  // Pintar por tramos: al cambiar lo que se ve vuelve al principio; una sincronización no
+  const claveVista = JSON.stringify([estacionId, origen, verAnulados, hoja, filtros, productos])
+  const { tope, mas: verMas, centinela: finPintado } = usePintadoPorTramos(claveVista, TRAMO, topeParaDestino(dias, destinos, TRAMO))
+  const { visibles, quedan } = recortarDias(dias, tope)
   const alternarBloque = (clave: string) =>
     setCerrados((c) => {
       const n = new Set(c)
@@ -498,10 +505,10 @@ export function VistaBitacora({
               <button type="button" onClick={() => setCerrados(new Set(clavesBloques))} data-contraer-todo className="min-h-11 px-1 underline">Contraer bloques</button>
             </div>
           )}
-          {[...porDia.entries()].map(([dia, delDia]) => (
+          {visibles.map(({ dia, bloques }) => (
             <section key={dia} data-dia={dia} data-destino={dia}>
               <EncabezadoDia>{DIA.format(new Date(`${dia}T12:00:00Z`))}</EncabezadoDia>
-              {bloquesDe(delDia).map((b) => {
+              {bloques.map((b) => {
                 const primero = b.filas[0]
                 const clave = `${dia}|${b.clave}`
                 const abierto = !cerrados.has(clave)
@@ -516,7 +523,7 @@ export function VistaBitacora({
                 const detalle = detalleDe(primero)
                 const turnos = primero.turnos.map(turno).filter(Boolean).join(', ')
                 return (
-                  <div key={clave} className="border-b-2 border-slate-400" data-bloque={primero.tipo} data-bloque-cuenta={b.filas.length}>
+                  <div key={clave} className="border-b-2 border-slate-400 [contain-intrinsic-size:auto_280px] [content-visibility:auto]" data-bloque={primero.tipo} data-bloque-cuenta={b.filas.length}>
                     <button
                       type="button"
                       disabled={primero.pendiente && primero.tipo !== 'DEVOLUCION_BODEGA'}
@@ -598,6 +605,13 @@ export function VistaBitacora({
               })}
             </section>
           ))}
+          {quedan > 0 && (
+            <div ref={finPintado} className="border-b-2 border-slate-400 text-center" data-mas-bloques={quedan}>
+              <button type="button" onClick={verMas} className="min-h-11 w-full text-sm font-bold text-brand-800 underline">
+                Ver más ({quedan} registro{quedan === 1 ? '' : 's'})
+              </button>
+            </div>
+          )}
           <footer className="border-t-4 border-double border-slate-700 bg-slate-100 px-3.5 py-2.5" data-totales-libro>
             <p className="text-xs font-extrabold uppercase tracking-widest text-slate-700">Totales del periodo</p>
             {unico ? (
@@ -622,7 +636,7 @@ export function VistaBitacora({
           </footer>
         </article>
       )}
-      {historial && hoja === 'libro' && verTodo && (
+      {historial && hoja === 'libro' && verTodo && quedan === 0 && (
         <FinHistorial cubiertoDesde={cubierto ? `${cubierto.slice(8, 10)}/${cubierto.slice(5, 7)}/${cubierto.slice(0, 4)}` : null} hayMas={hayMas} cargando={historial.cargando} error={historial.error} onCargar={() => void cargarHistorial?.()} centinela={alFinal} />
       )}
     </div>

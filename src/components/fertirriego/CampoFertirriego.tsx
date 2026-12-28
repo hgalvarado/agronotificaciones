@@ -581,6 +581,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
             )}
             {pestana === 'bitacora' && (
               <VistaBitacora
+                destinos={[alerta.destino.registro, alerta.destino.fecha]}
                 estado={estado}
                 cola={cola}
                 estacionId={estacion.id}
