@@ -20,7 +20,7 @@ import type { EstadoCampo, Operacion } from './tipos'
 import { faltaFuncion, fusionarLiviano, liviandadPosible, type ModuloLiviano } from './liviano'
 import { diaLocal, fusionarNucleo, hayCopiaVieja, turnosConCopiaVieja } from './porPartes'
 import { diaDeOperacion, hastaDondeRefrescar } from '@/lib/campo/refrescoViejo'
-import { pedirCondicional } from '@/lib/campo/condicional'
+import { estaOcupado, pedirCondicional } from '@/lib/campo/condicional'
 
 export type { ModuloLiviano } from './liviano'
 
@@ -176,7 +176,7 @@ async function sincronizarUnaVez(
       const eL = c.error
       if (!faltaFuncion(eL)) {
         if (esFallaDeRed(eL.message)) return { ...r, sinRed: true }
-        registrarFallaSync(eL, { fase: 'bajar_estado', liviano: modulo })
+        if (!estaOcupado(eL)) registrarFallaSync(eL, { fase: 'bajar_estado', liviano: modulo })
         return { ...r, error: eL.message ?? 'No se pudo actualizar.' }
       }
     } else if (c.tipo === 'sin_cambios') {
@@ -194,7 +194,7 @@ async function sincronizarUnaVez(
     if (c.tipo === 'error') {
       const e2 = c.error
       if (esFallaDeRed(e2.message)) return { ...r, sinRed: true }
-      registrarFallaSync(e2, { fase: 'bajar_estado' })
+      if (!estaOcupado(e2)) registrarFallaSync(e2, { fase: 'bajar_estado' })
       return { ...r, error: e2.message ?? 'No se pudo actualizar.' }
     }
     if (c.tipo === 'sin_cambios') {

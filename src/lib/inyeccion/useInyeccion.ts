@@ -16,6 +16,7 @@ import { esperaMs } from '@/lib/errores/cola'
 import { AlmacenLocal } from '@/lib/fertirriego/almacenLocal'
 import type { EstadoInyeccion } from './estado'
 import { pedirCondicional } from '@/lib/campo/condicional'
+import { almacenito, anotarBien, anotarFalla, tocaAlAbrir, ultimaBien } from '@/lib/campo/frenoAbrir'
 import { tocaAlVolver } from '@/lib/campo/frenoVuelta'
 
 const CLAVE = 'iny_estado'
@@ -61,6 +62,7 @@ export function useInyeccion(usuarioId: string) {
         setError(null)
         fallos.current = 0
         proximo.current = 0
+        anotarBien(almacenito(), usuarioId, 'inyeccion', Date.now())
         if (c.tipo === 'sin_cambios') return
         const nuevo = c.datos
         estadoRef.current = nuevo
@@ -73,6 +75,7 @@ export function useInyeccion(usuarioId: string) {
         }
       } catch (e) {
         fallos.current++
+        anotarFalla(almacenito(), usuarioId, 'inyeccion', Date.now())
         proximo.current = Date.now() + Math.max(esperaMs(fallos.current), 60_000)
         const mensaje = e instanceof Error ? e.message : ''
         const sinRed = (typeof navigator !== 'undefined' && !navigator.onLine) || /fetch|network|Failed|Load failed/i.test(mensaje)
@@ -87,7 +90,7 @@ export function useInyeccion(usuarioId: string) {
         }
       }
     },
-    [supabase]
+    [supabase, usuarioId]
   )
   const bajarRef = useRef(bajar)
   useEffect(() => {
@@ -106,6 +109,12 @@ export function useInyeccion(usuarioId: string) {
         if (vivo && guardado) {
           estadoRef.current = guardado
           setEstado(guardado)
+          // recién bajado (o recién fallado): se muestra la copia del teléfono (frenoAbrir)
+          if (!tocaAlAbrir(almacenito(), usuarioId, 'inyeccion', Date.now())) {
+            ultimaBajada.current = ultimaBien(almacenito(), usuarioId, 'inyeccion')
+            setCargando(false)
+            return
+          }
         }
       } catch {
         // sin almacén: funciona con señal

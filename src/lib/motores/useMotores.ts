@@ -12,6 +12,7 @@ import { createClient } from '@/lib/supabase/client'
 import { crearFreno } from '@/lib/datos/frenos'
 import { useAvisosCambios } from '@/lib/datos/useAvisosCambios'
 import { esperaMs } from '@/lib/errores/cola'
+import { almacenito, anotarBien, anotarFalla, tocaAlAbrir, ultimaBien } from '@/lib/campo/frenoAbrir'
 import { tocaAlVolver } from '@/lib/campo/frenoVuelta'
 import { AlmacenLocal } from '@/lib/fertirriego/almacenLocal'
 import { normalizarEstado, type EstadoMotores } from './estado'
@@ -78,6 +79,7 @@ export function useMotores(usuarioId: string) {
           original: () => supabase.rpc('fn_mot_estado_campo'),
         })
         if (c.tipo === 'error') throw new Error(c.error.message ?? 'No se pudo actualizar Motores y combustible.')
+        anotarBien(almacenito(), usuarioId, 'motores', Date.now())
         if (c.tipo === 'sin_cambios') {
           setError(null)
           fallos.current = 0
@@ -100,6 +102,7 @@ export function useMotores(usuarioId: string) {
       } catch (e) {
         if (pedido && !pedidoViejo.current) pedidoViejo.current = pedido // no se bajó: el pedido de refrescar lo viejo sigue en pie
         fallos.current++
+        anotarFalla(almacenito(), usuarioId, 'motores', Date.now())
         proximo.current = Date.now() + Math.max(esperaMs(fallos.current), 60_000)
         const mensaje = e instanceof Error ? e.message : ''
         const sinRed = (typeof navigator !== 'undefined' && !navigator.onLine) || /fetch|network|Failed|Load failed/i.test(mensaje)
@@ -114,7 +117,7 @@ export function useMotores(usuarioId: string) {
         }
       }
     },
-    [supabase, poner]
+    [supabase, poner, usuarioId]
   )
   const bajarRef = useRef(bajar)
   useEffect(() => {
@@ -133,6 +136,12 @@ export function useMotores(usuarioId: string) {
         if (vivo && guardado) {
           estadoRef.current = normalizarEstado(guardado)
           setEstado(estadoRef.current)
+          // recién bajado (o recién fallado): se muestra la copia del teléfono (frenoAbrir)
+          if (!tocaAlAbrir(almacenito(), usuarioId, 'motores', Date.now())) {
+            ultimaBajada.current = ultimaBien(almacenito(), usuarioId, 'motores')
+            setCargando(false)
+            return
+          }
         }
       } catch {
         // sin almacén: funciona con señal
