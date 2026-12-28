@@ -14,8 +14,7 @@ test('recién bajado no se vuelve a pedir al abrir; pasado el mínimo sí', () =
   anotarBien(a, 'u', 'fert', 1000)
   assert.equal(tocaAlAbrir(a, 'u', 'fert', 60_000), false)
   assert.equal(tocaAlAbrir(a, 'u', 'motores', 60_000), true)
-  assert.equal(tocaAlAbrir(a, 'u', 'fert', 200_000), true)
-  assert.equal(tocaAlAbrir(a, 'u', 'fert', 200_000, 5), false)
+  assert.equal(tocaAlAbrir(a, 'u', 'fert', 80_000), true)
 })
 
 test('tras un fallo se espera; lo enviado deja todo viejo', () => {
@@ -28,19 +27,12 @@ test('tras un fallo se espera; lo enviado deja todo viejo', () => {
   assert.equal(tocaAlAbrir(a, 'u', 'motores', 2000), true)
 })
 
-test('base ocupada: reintenta y entrega el estado', async () => {
+test('base ocupada: responde enseguida (sin esperas que retrasen los envíos) y sin usar la función de siempre', async () => {
   let n = 0
-  const esperas = []
-  const sb = { rpc: async () => (++n < 3 ? { data: null, error: { code: 'PT429', message: 'ocupado' } } : { data: { x: 1, huella: 'h' }, error: null }) }
-  const r = await pedirCondicional(sb, null, 'motores', { usarHuella: false, original: async () => ({ data: null, error: null }), esperar: async (ms) => void esperas.push(ms) })
-  assert.equal(r.tipo, 'datos')
-  assert.equal(esperas.length, 2)
-})
-
-test('base ocupada todo el tiempo: se rinde sin usar la función de siempre', async () => {
   let original = 0
-  const sb = { rpc: async () => ({ data: null, error: { code: 'PT429', message: 'Hay mucha gente' } }) }
-  const r = await pedirCondicional(sb, null, 'fert', { usarHuella: false, original: async () => (original++, { data: null, error: null }), esperar: async () => {} })
+  const sb = { rpc: async () => (n++, { data: null, error: { code: 'PT429', message: 'Hay mucha gente' } }) }
+  const r = await pedirCondicional(sb, null, 'fert', { usarHuella: false, original: async () => (original++, { data: null, error: null }) })
   assert.equal(r.tipo, 'error')
+  assert.equal(n, 1)
   assert.equal(original, 0)
 })

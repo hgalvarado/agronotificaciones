@@ -13,7 +13,8 @@ import { createClient } from '@/lib/supabase/client'
 import { AlmacenLocal } from './almacenLocal'
 import { EVENTO_COLA_CAMBIO } from '@/lib/campo/eventos'
 import { esperaMs } from '@/lib/errores/cola'
-import { almacenito, anotarBien, anotarFalla, olvidarBajadas, tocaAlAbrir, ultimaBien } from '@/lib/campo/frenoAbrir'
+import { almacenito, anotarBien, anotarFalla, esperaRestante, olvidarBajadas, tocaAlAbrir, ultimaBien } from '@/lib/campo/frenoAbrir'
+import { esperaOcupado, useReintento } from '@/lib/campo/useReintento'
 import { tocaAlVolver } from '@/lib/campo/frenoVuelta'
 import { enviarLatido, registrarError } from '@/lib/errores/registrador'
 import { quitarDocumentoDelEstado } from './eliminar'
@@ -88,8 +89,10 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     }
   }, [])
 
-  /** 263: la última bajada no entró porque la base estaba llena */
-  const porReintentar = useRef(false)
+  /** 263: intentos seguidos con la base llena y el temporizador que vuelve a pedir */
+  const ocupados = useRef(0)
+  const reintento = useReintento()
+  const sincronizarRef = useRef<() => unknown>(() => undefined)
   const cualBajada = modulo ? `liviano:${modulo}` : 'fert'
   const sincronizarAhora = useCallback(async () => {
     if (!almacen.current) return
@@ -114,15 +117,23 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     }
     setConexion(r.sinRed ? 'sin_senal' : 'en_linea')
     setError(r.error)
-    porReintentar.current = Boolean(r.ocupado)
     if (r.nuevosAvisos.length) setAvisos((p) => [...p, ...r.nuevosAvisos.filter((n) => !p.some((x) => x.id === n.id))])
     // el mismo envío rechazado otra vez: se reemplaza su aviso (mensaje nuevo), no se duplica
     if (r.nuevosRechazos.length) setRechazos((p) => juntarRechazos(p, r.nuevosRechazos))
     // lo enviado deja viejos los resúmenes de los otros módulos; y se anota esta bajada para no repetirla al abrir (frenoAbrir)
     if (r.enviados || r.rechazados) olvidarBajadas(almacenito(), usuarioId)
-    if (r.error) anotarFalla(almacenito(), usuarioId, cualBajada, Date.now())
+    if (r.ocupado) reintento.programar(esperaOcupado(++ocupados.current), () => void (document.visibilityState === 'visible' && sincronizarRef.current()))
+    else {
+      ocupados.current = 0
+      if (!r.error) reintento.cancelar()
+    }
+    if (r.ocupado) {
+      /* base llena: no es un fallo, no se anota ni alarga la espera */
+    } else if (r.error) anotarFalla(almacenito(), usuarioId, cualBajada, Date.now())
     else if (!r.sinRed) anotarBien(almacenito(), usuarioId, cualBajada, Date.now())
-    if (r.error || r.sinRed) {
+    if (r.ocupado) {
+      proximo.current = 0
+    } else if (r.error || r.sinRed) {
       fallos.current++
       proximo.current = Date.now() + Math.max(esperaMs(fallos.current), 60_000 * Math.min(fallos.current - 1, 4))
     } else {
@@ -136,7 +147,10 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     // uno cada 2 minutos, aunque se sincronice seguido
     void enviarLatido()
     return r
-  }, [supabase, recargarCola, modulo, poner, usuarioId, cualBajada])
+  }, [supabase, recargarCola, modulo, poner, usuarioId, cualBajada, reintento])
+  useEffect(() => {
+    sincronizarRef.current = sincronizarAhora
+  }, [sincronizarAhora])
 
   // Los avisos «No se aceptó» sobreviven a recargar (por persona, con tope y caducidad). Se leen UNA vez; el primer guardado
   // (que corre en el MISMO ciclo que la lectura, con la lista aún vacía) se salta para no borrar lo leído.
@@ -178,8 +192,10 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
         setCola(enCola)
         setLlaves(await a.leerLlaves())
         // Recién bajado (o recién fallado) y nada por enviar: se muestra la copia del teléfono sin pedirle nada a la base
-        if (guardado.estado && enCola.every((o) => o.estado_local === 'RECHAZADO') && !tocaAlAbrir(almacenito(), usuarioId, cualBajada, Date.now(), guardado.estado.estaciones?.length ?? 0)) {
+        if (guardado.estado && enCola.every((o) => o.estado_local === 'RECHAZADO') && !tocaAlAbrir(almacenito(), usuarioId, cualBajada, Date.now())) {
           ultimaBuena.current = ultimaBien(almacenito(), usuarioId, cualBajada)
+          const resta = esperaRestante(almacenito(), usuarioId, cualBajada, Date.now())
+          if (resta) reintento.programar(resta + Math.random() * 5000, () => void sincronizarRef.current())
           return
         }
       } catch (e) {
@@ -193,7 +209,7 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     return () => {
       vivo = false
     }
-  }, [usuarioId, sincronizarAhora, supabase, poner, cualBajada])
+  }, [usuarioId, sincronizarAhora, supabase, poner, cualBajada, reintento])
 
   // Volvió la señal / volvió a la pantalla / cada minuto si hay pendientes
   useEffect(() => {
@@ -217,8 +233,7 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     window.addEventListener('offline', sinLinea)
     document.addEventListener('visibilitychange', alVolver)
     const reloj = setInterval(() => {
-      const falta = porReintentar.current || cola.some((o) => o.estado_local === 'PENDIENTE')
-      if (falta && document.visibilityState === 'visible' && Date.now() >= proximo.current) void sincronizarAhora()
+      if (cola.some((o) => o.estado_local === 'PENDIENTE') && Date.now() >= proximo.current) void sincronizarAhora()
     }, 30_000)
     return () => {
       window.removeEventListener('online', enLinea)

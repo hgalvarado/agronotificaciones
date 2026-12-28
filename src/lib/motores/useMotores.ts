@@ -12,7 +12,8 @@ import { createClient } from '@/lib/supabase/client'
 import { crearFreno } from '@/lib/datos/frenos'
 import { useAvisosCambios } from '@/lib/datos/useAvisosCambios'
 import { esperaMs } from '@/lib/errores/cola'
-import { almacenito, anotarBien, anotarFalla, tocaAlAbrir, ultimaBien } from '@/lib/campo/frenoAbrir'
+import { almacenito, anotarBien, anotarFalla, esperaRestante, olvidarBajadas, tocaAlAbrir, ultimaBien } from '@/lib/campo/frenoAbrir'
+import { esperaOcupado, useReintento } from '@/lib/campo/useReintento'
 import { tocaAlVolver } from '@/lib/campo/frenoVuelta'
 import { AlmacenLocal } from '@/lib/fertirriego/almacenLocal'
 import { normalizarEstado, type EstadoMotores } from './estado'
@@ -55,6 +56,10 @@ export function useMotores(usuarioId: string) {
     return almacen.current ? almacen.current.guardarPreferencia(CLAVE, nuevo).then(() => true, () => false) : Promise.resolve(false)
   }, [])
 
+  const ocupados = useRef(0)
+  const reintento = useReintento()
+  const bajarRef = useRef<(manual: boolean) => Promise<void>>(async () => undefined)
+
   /** `manual` = el botón o el fin de un envío: no se frena, solo se anota para el disyuntor. */
   const bajar = useCallback(
     async (manual: boolean) => {
@@ -63,8 +68,11 @@ export function useMotores(usuarioId: string) {
         return
       }
       const ahora = Date.now()
-      if (manual) freno.current.anotar(ahora)
-      else {
+      // bajada pedida (botón o tras guardar algo): los resúmenes de los otros módulos también quedan viejos
+      if (manual) {
+        freno.current.anotar(ahora)
+        olvidarBajadas(almacenito(), usuarioId)
+      } else {
         if (ahora < proximo.current) return
         if (freno.current.autorizar(ahora).accion !== 'ejecutar') return
       }
@@ -82,6 +90,7 @@ export function useMotores(usuarioId: string) {
         if (c.tipo === 'error') ocupado = estaOcupado(c.error)
         if (c.tipo === 'error') throw new Error(c.error.message ?? 'No se pudo actualizar Motores y combustible.')
         anotarBien(almacenito(), usuarioId, 'motores', Date.now())
+        ocupados.current = 0
         if (c.tipo === 'sin_cambios') {
           setError(null)
           fallos.current = 0
@@ -103,13 +112,16 @@ export function useMotores(usuarioId: string) {
         proximo.current = 0
       } catch (e) {
         if (pedido && !pedidoViejo.current) pedidoViejo.current = pedido // no se bajó: el pedido de refrescar lo viejo sigue en pie
-        fallos.current++
-        anotarFalla(almacenito(), usuarioId, 'motores', Date.now())
-        proximo.current = Date.now() + Math.max(esperaMs(fallos.current), 60_000)
+        if (ocupado) {
+          // 263: base llena: no es un fallo; se vuelve a pedir sola, repartido
+          reintento.programar(esperaOcupado(++ocupados.current), () => void (document.visibilityState === 'visible' && bajarRef.current(true)))
+        } else {
+          fallos.current++
+          anotarFalla(almacenito(), usuarioId, 'motores', Date.now())
+          proximo.current = Date.now() + Math.max(esperaMs(fallos.current), 60_000)
+        }
         const mensaje = e instanceof Error ? e.message : ''
         const sinRed = (typeof navigator !== 'undefined' && !navigator.onLine) || /fetch|network|Failed|Load failed/i.test(mensaje)
-        // 263: base llena: se vuelve a intentar sola, repartido (con los frenos de siempre)
-        if (ocupado) setTimeout(() => void bajarRef.current(false), 61_000 + Math.random() * 30_000 * fallos.current)
         setError(sinRed ? 'Sin señal: se muestra lo último que se bajó.' : mensaje || 'No se pudo actualizar Motores y combustible.')
       } finally {
         enCurso.current = false
@@ -121,9 +133,8 @@ export function useMotores(usuarioId: string) {
         }
       }
     },
-    [supabase, poner, usuarioId]
+    [supabase, poner, usuarioId, reintento]
   )
-  const bajarRef = useRef(bajar)
   useEffect(() => {
     bajarRef.current = bajar
   }, [bajar])
@@ -143,6 +154,8 @@ export function useMotores(usuarioId: string) {
           // recién bajado (o recién fallado): se muestra la copia del teléfono (frenoAbrir)
           if (!tocaAlAbrir(almacenito(), usuarioId, 'motores', Date.now())) {
             ultimaBajada.current = ultimaBien(almacenito(), usuarioId, 'motores')
+            const resta = esperaRestante(almacenito(), usuarioId, 'motores', Date.now())
+            if (resta) reintento.programar(resta + Math.random() * 5000, () => void bajarRef.current(true))
             setCargando(false)
             return
           }
@@ -155,7 +168,7 @@ export function useMotores(usuarioId: string) {
     return () => {
       vivo = false
     }
-  }, [usuarioId, bajar])
+  }, [usuarioId, bajar, reintento])
 
   // Volvió la señal / volvió a la pantalla (con el freno de siempre)
   useEffect(() => {

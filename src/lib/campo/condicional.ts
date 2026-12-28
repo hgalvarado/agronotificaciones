@@ -41,8 +41,6 @@ export const CODIGO_OCUPADO = 'PT429'
 export function estaOcupado(e: { code?: string } | null | undefined): boolean {
   return e?.code === CODIGO_OCUPADO
 }
-/** Esperas (ms) entre intentos cuando está ocupado; se les suma hasta otro tanto al azar para repartir los teléfonos. */
-const ESPERAS_OCUPADO = [2000, 4000, 7000]
 
 /** La base aún sin la 239: se usa la función de siempre. */
 export function faltaFuncionCondicional(e: { code?: string; message?: string } | null): boolean {
@@ -86,7 +84,7 @@ export async function pedirCondicional<T>(
   supabase: ClienteRpc,
   almacen: AlmacenHuella | null | undefined,
   cual: CualEstado,
-  opciones: { arg?: string | null; usarHuella: boolean; original: () => PromiseLike<RespuestaRpc>; esperar?: (ms: number) => Promise<void> }
+  opciones: { arg?: string | null; usarHuella: boolean; original: () => PromiseLike<RespuestaRpc> }
 ): Promise<ResultadoCondicional<T>> {
   const clave = claveHuella(cual, opciones.arg)
   const claveD = claveDelta(cual, opciones.arg)
@@ -110,16 +108,10 @@ export async function pedirCondicional<T>(
     }
   }
 
-  const esperar = opciones.esperar ?? ((ms: number) => new Promise<void>((listo) => setTimeout(listo, ms)))
   const llamar = async (huella: string | null, secciones: MapaSecciones | null): Promise<RespuestaRpc> => {
     const args: Record<string, unknown> = { p_cual: cual, p_huella: huella, p_arg: opciones.arg ?? null }
     if (secciones) args.p_secciones = secciones
     let r = await supabase.rpc('fn_estado_si_cambio', args)
-    for (const base of ESPERAS_OCUPADO) {
-      if (!estaOcupado(r.error)) break
-      await esperar(base + Math.random() * base)
-      r = await supabase.rpc('fn_estado_si_cambio', args)
-    }
     // La base aún sin la 249: se pide como en la 239 (con huella, sin mapa)
     if (r.error && secciones && faltaFuncionCondicional(r.error)) {
       r = await supabase.rpc('fn_estado_si_cambio', { p_cual: cual, p_huella: huella, p_arg: opciones.arg ?? null })

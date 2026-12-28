@@ -6,7 +6,8 @@
  * espera antes de insistir. No frena el botón «Actualizar» ni los envíos.
  */
 
-import { ESTACIONES_GRANDE, MIN_VUELTA_GRANDE_MS, MIN_VUELTA_MS } from './frenoVuelta.ts'
+/** Al abrir, lo bajado hace menos de esto no se repite (cubre el ir y venir entre módulos; recargar tras un rato sí baja). */
+export const MIN_ABRIR_MS = 75_000
 
 export type Almacenito = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -34,11 +35,15 @@ function guardar(a: Almacenito | null | undefined, usuario: string, cual: string
 }
 
 /** ¿Hay que pedirlo a la base al abrir? Solo se llama cuando YA hay una copia guardada. */
-export function tocaAlAbrir(a: Almacenito | null | undefined, usuario: string, cual: string, ahora: number, estaciones = 0): boolean {
+export function tocaAlAbrir(a: Almacenito | null | undefined, usuario: string, cual: string, ahora: number): boolean {
   const m = leer(a, usuario, cual)
   if (ahora < m.hasta) return false
-  const minimo = estaciones >= ESTACIONES_GRANDE ? MIN_VUELTA_GRANDE_MS : MIN_VUELTA_MS
-  return !m.bien || ahora - m.bien >= minimo
+  return !m.bien || ahora - m.bien >= MIN_ABRIR_MS
+}
+
+/** Cuánto falta para poder volver a intentar tras un fallo (0 = nada). Quien abre dentro de esa espera programa la bajada. */
+export function esperaRestante(a: Almacenito | null | undefined, usuario: string, cual: string, ahora: number): number {
+  return Math.max(0, leer(a, usuario, cual).hasta - ahora)
 }
 
 export function ultimaBien(a: Almacenito | null | undefined, usuario: string, cual: string): number {
