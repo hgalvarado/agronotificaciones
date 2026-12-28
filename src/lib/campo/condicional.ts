@@ -159,7 +159,17 @@ export async function pedirCondicional<T>(
     }
     return { tipo: 'error', error }
   }
-  if (esSinCambios(data)) return { tipo: 'sin_cambios', huella: data.huella }
+  if (esSinCambios(data)) {
+    // 264: la huella trae la marca de versión: se guarda la nueva (el contenido es el mismo) para que la próxima vez no se arme nada
+    if (almacen && huellaGuardada && data.huella !== huellaGuardada) {
+      try {
+        await almacen.guardarPreferencia(clave, data.huella)
+      } catch {
+        /* sin espacio */
+      }
+    }
+    return { tipo: 'sin_cambios', huella: data.huella }
+  }
 
   // Estado completo (primera vez, base sin 249 o teléfono sin copia): si trae el mapa, se guarda la copia cruda con él
   if (porSecciones && typeof data === 'object' && data !== null && !Array.isArray(data) && 'secciones' in (data as object)) {

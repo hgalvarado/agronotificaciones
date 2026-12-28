@@ -36,3 +36,12 @@ test('base ocupada: responde enseguida (sin esperas que retrasen los envíos) y 
   assert.equal(n, 1)
   assert.equal(original, 0)
 })
+
+test('264: «sin cambios» con marca nueva se guarda para la próxima vez', async () => {
+  const guardado = new Map([['huella:motores', 'abc.v1.1']])
+  const almacen = { leerPreferencia: async (k) => guardado.get(k) ?? null, guardarPreferencia: async (k, v) => void guardado.set(k, v) }
+  const sb = { rpc: async () => ({ data: { sin_cambios: true, huella: 'abc.v2.2' }, error: null }) }
+  const r = await pedirCondicional(sb, almacen, 'motores', { usarHuella: true, original: async () => ({ data: null, error: null }) })
+  assert.equal(r.tipo, 'sin_cambios')
+  assert.equal(guardado.get('huella:motores'), 'abc.v2.2')
+})
