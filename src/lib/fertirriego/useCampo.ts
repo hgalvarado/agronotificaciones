@@ -122,7 +122,7 @@ export function useCampo(usuarioId: string, modulo?: ModuloLiviano) {
     if (r.nuevosRechazos.length) setRechazos((p) => juntarRechazos(p, r.nuevosRechazos))
     // lo enviado deja viejos los resúmenes de los otros módulos; y se anota esta bajada para no repetirla al abrir (frenoAbrir)
     if (r.enviados || r.rechazados) olvidarBajadas(almacenito(), usuarioId)
-    if (r.ocupado) reintento.programar(esperaOcupado(++ocupados.current), () => void (document.visibilityState === 'visible' && sincronizarRef.current()))
+    if (r.ocupado) reintento.programar(esperaOcupado(++ocupados.current), () => void sincronizarRef.current())
     else {
       ocupados.current = 0
       if (!r.error) reintento.cancelar()

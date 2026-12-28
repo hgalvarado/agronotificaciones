@@ -87,7 +87,7 @@ export function useInyeccion(usuarioId: string) {
       } catch (e) {
         if (ocupado) {
           // 263: base llena: no es un fallo; se vuelve a pedir sola, repartido
-          reintento.programar(esperaOcupado(++ocupados.current), () => void (document.visibilityState === 'visible' && bajarRef.current(true)))
+          reintento.programar(esperaOcupado(++ocupados.current), () => void bajarRef.current(true))
         } else {
           fallos.current++
           anotarFalla(almacenito(), usuarioId, 'inyeccion', Date.now())

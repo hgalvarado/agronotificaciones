@@ -15,7 +15,12 @@ export function useReintento() {
     () => ({
       programar(ms: number, hacer: () => void) {
         window.clearTimeout(reloj.current)
-        reloj.current = window.setTimeout(hacer, ms)
+        // con la pantalla oculta no se pide nada, pero el intento NO se pierde: se vuelve a mirar en 10 s
+        const probar = () => {
+          if (document.visibilityState === 'visible') hacer()
+          else reloj.current = window.setTimeout(probar, 10_000)
+        }
+        reloj.current = window.setTimeout(probar, ms)
       },
       cancelar() {
         window.clearTimeout(reloj.current)

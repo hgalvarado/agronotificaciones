@@ -114,7 +114,7 @@ export function useMotores(usuarioId: string) {
         if (pedido && !pedidoViejo.current) pedidoViejo.current = pedido // no se bajó: el pedido de refrescar lo viejo sigue en pie
         if (ocupado) {
           // 263: base llena: no es un fallo; se vuelve a pedir sola, repartido
-          reintento.programar(esperaOcupado(++ocupados.current), () => void (document.visibilityState === 'visible' && bajarRef.current(true)))
+          reintento.programar(esperaOcupado(++ocupados.current), () => void bajarRef.current(true))
         } else {
           fallos.current++
           anotarFalla(almacenito(), usuarioId, 'motores', Date.now())
