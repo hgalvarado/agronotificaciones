@@ -12,26 +12,33 @@ import type { ConfigAnalisis, Muestra } from '@/lib/agrometricas/analisis'
 import { BloqueTurno, PieOndas } from './BloqueTurno'
 import { estadosDe } from './ListaMuestras'
 
-/** Alto útil de una hoja carta con márgenes de 8 mm, en px (96 por pulgada). */
-const ALTO_HOJA = 993   // 262 mm = 990 px: el mínimo de la hoja no debe contar como exceso
-const ANCHO_MM = 196, ALTO_MM = 262
+/** Carta completa en px (96 por pulgada): 216 × 278 mm con los márgenes incluidos. */
+const ALTO_HOJA = 1054   // 278 mm = 1051 px: el mínimo de la hoja no debe contar como exceso
+const ANCHO_MM = 216, ALTO_MM = 278, ANCHO_PX = 816
+const EMPRESA = 'Agropecuaria Montelíbano S.A. de C.V.'
 /** Turnos por hoja del resumen. */
 const FILAS_RESUMEN = 25
 
-function Membrete({ detalle }: { detalle: string }) {
+function Membrete({ detalle, analista }: { detalle: string; analista: string }) {
   return (
     <header className="membrete-informe flex items-center gap-3">
       {/* eslint-disable-next-line @next/next/no-img-element -- logo local en hoja de papel */}
-      <img src="/marca/montelibano.png" alt="Agropecuaria Montelíbano" className="w-44" />
+      <img src="/marca/montelibano.png" alt="" className="w-36" />
       <div className="min-w-0 flex-1 text-center">
-        <p className="text-base font-bold text-slate-900">Resultados de análisis</p>
-        <p className="text-[11px] text-slate-600">{detalle}</p>
+        <p className="font-display text-[14px] font-bold leading-tight text-slate-900">{EMPRESA}</p>
+        <p className="text-[11px] font-semibold text-slate-700">{detalle}</p>
+        <p className="text-[13px] font-bold text-brand-700">Resultados de análisis de extractor y savia</p>
+        {analista && <p className="text-[11px] text-slate-700">Analizado por: <span className="font-semibold">{analista}</span></p>}
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/marca/agrolibano.jpg" alt="Grupo Agrolíbano" className="w-28" />
+      <img src="/marca/agrolibano.jpg" alt="Grupo Agrolíbano" className="w-24" />
     </header>
   )
 }
+
+const unicos = (valores: (string | null | undefined)[]) => [...new Set(valores.filter((v): v is string => !!v))].join(', ')
+/** Quien registró las muestras (la ingeniera del laboratorio). */
+const analistas = (grupos: GrupoTurno<Muestra>[]) => unicos(grupos.flatMap((g) => g.tipos.flatMap((t) => t.muestras.map((m) => m.creado_por_nombre))))
 
 const ICONO = { dentro: '✓', alto: '↑', bajo: '↓' } as const
 const TONO = { dentro: '', alto: 'bg-red-50 text-red-700', bajo: 'bg-amber-50 text-amber-700' } as const
@@ -49,7 +56,7 @@ function HojaResumen({ grupos, todos, config, detalle }: { grupos: GrupoTurno<Mu
   }))
   return (
     <section className="hoja-pagina hoja-resumen" data-hoja>
-      <Membrete detalle={detalle} />
+      <Membrete detalle={detalle} analista={analistas(todos)} />
       <p className="text-sm font-semibold text-slate-900">Hoja resumen <span className="font-normal text-slate-600">· última muestra de cada turno y su referencia</span></p>
       <table className="w-full border-collapse text-[12px]">
         <thead className="bg-brand-700 text-white">
@@ -85,14 +92,19 @@ function HojaResumen({ grupos, todos, config, detalle }: { grupos: GrupoTurno<Mu
   )
 }
 
-export function InformeAnalisis({ muestras, config, temporada, generado, total }: {
-  muestras: Muestra[]; config: ConfigAnalisis; temporada: string; generado: string; total: number
+export function InformeAnalisis({ muestras, config, fincas, temporada, generado, total }: {
+  muestras: Muestra[]; config: ConfigAnalisis; fincas: Record<string, string>; temporada: string; generado: string; total: number
 }) {
   const grupos = agruparPorTurno(muestras)
   const [conResumen, setConResumen] = useState(false)
   const raiz = useRef<HTMLDivElement>(null)
   const textoTemporada = /^(sin|temporada)/i.test(temporada) ? temporada : `Temporada ${temporada}`
-  const detalle = `Laboratorio Nutrición Valle · ${textoTemporada} · Generado ${generado}`
+  const unica = unicos(Object.values(fincas))
+  /** Finca de los lotes de esos turnos; si no se sabe y solo hay una, esa. */
+  const detalle = (gs: GrupoTurno<Muestra>[]) => {
+    const finca = unicos(gs.flatMap((g) => g.lotes.map((l) => fincas[l.lote]))) || (unica.includes(',') ? '' : unica)
+    return `${finca ? `Finca ${finca} · ` : ''}Laboratorio Nutrición Valle · ${textoTemporada} · Generado ${generado}`
+  }
 
   // El informe es papel: en esta página manda el tema claro (el oscuro dejaría letra clara sobre la hoja blanca).
   useEffect(() => {
@@ -106,22 +118,30 @@ export function InformeAnalisis({ muestras, config, temporada, generado, total }
   useEffect(() => {
     let vigente = true
     const imagenes = Array.from(raiz.current?.querySelectorAll('img') ?? [])
+    const caja = raiz.current
+    /** En una pantalla angosta la hoja completa se reduce para verse entera. */
+    const escalar = () => caja?.style.setProperty('--escala', String(Math.min(1, caja.clientWidth / ANCHO_PX)))
+    caja?.style.setProperty('--escala', '1')
+    const observador = new ResizeObserver(escalar)
     Promise.all([document.fonts.ready, ...imagenes.map((i) => i.decode().catch(() => {}))]).then(() => {
       if (!vigente) return
       for (const hoja of raiz.current?.querySelectorAll<HTMLElement>('[data-hoja]:not(.hoja-resumen)') ?? []) {
         hoja.classList.remove('densa')
         hoja.style.zoom = hoja.style.width = hoja.style.minHeight = ''
+        hoja.style.removeProperty('--z')
         let z = 1
         while (hoja.getBoundingClientRect().height > ALTO_HOJA && z > 0.7) {
           z -= 0.025
           hoja.classList.add('densa')
           hoja.style.zoom = String(z)
+          hoja.style.setProperty('--z', String(z))
           hoja.style.width = `${ANCHO_MM / z}mm`
           hoja.style.minHeight = `${ALTO_MM / z}mm`
         }
       }
+      if (caja) observador.observe(caja)
     })
-    return () => { vigente = false }
+    return () => { vigente = false; observador.disconnect() }
   }, [muestras, config])
 
   return (
@@ -131,18 +151,20 @@ export function InformeAnalisis({ muestras, config, temporada, generado, total }
         Incluir hoja resumen
       </label>
       {total > muestras.length && <p className="no-imprimir text-sm text-amber-700">El informe trae {muestras.length} de {total} muestras: usa los filtros.</p>}
-      <div ref={raiz} className="hoja-informe flex flex-col gap-4 overflow-x-auto print:block print:overflow-visible">
+      <div ref={raiz} className="hoja-informe">
+        <div className="hojas">
         {!grupos.length && <p className="text-center text-sm text-slate-500">No hay análisis con estos filtros.</p>}
         {conResumen && Array.from({ length: Math.ceil(grupos.length / FILAS_RESUMEN) }, (_, i) => (
-          <HojaResumen key={i} grupos={grupos.slice(i * FILAS_RESUMEN, (i + 1) * FILAS_RESUMEN)} todos={grupos} config={config} detalle={detalle} />
+          <HojaResumen key={i} grupos={grupos.slice(i * FILAS_RESUMEN, (i + 1) * FILAS_RESUMEN)} todos={grupos} config={config} detalle={detalle(grupos)} />
         ))}
         {grupos.map((g, i) => (
           <section key={g.turno_ciclo_id} className="hoja-pagina" data-hoja>
-            <Membrete detalle={detalle} />
+            <Membrete detalle={detalle([g])} analista={analistas([g])} />
             <BloqueTurno grupo={g} config={config} impresion numero={i + 1} />
             <PieOndas />
           </section>
         ))}
+        </div>
       </div>
     </div>
   )

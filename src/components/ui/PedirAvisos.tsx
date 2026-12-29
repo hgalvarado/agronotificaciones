@@ -70,7 +70,7 @@ export function PedirAvisos() {
   if (oculto || (estado !== 'inactivo' && estado !== 'bloqueado' && estado !== 'instalar_ios')) return null
 
   return (
-    <div className="px-2 py-1.5 lg:pointer-events-none lg:fixed lg:bottom-4 lg:right-4 lg:z-40 lg:w-96 lg:p-0" data-pedir-avisos>
+    <div className="print:hidden px-2 py-1.5 lg:pointer-events-none lg:fixed lg:bottom-4 lg:right-4 lg:z-40 lg:w-96 lg:p-0" data-pedir-avisos>
       <div role="region" aria-label="Activar avisos" className="anim-aparecer pointer-events-auto mx-auto w-full max-w-md rounded-xl bg-white px-3 py-2 shadow-lg ring-1 ring-slate-300">
         {estado === 'inactivo' && (
           <>
