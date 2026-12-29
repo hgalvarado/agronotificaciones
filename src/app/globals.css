@@ -686,3 +686,8 @@ html.ver-mejor[data-tema='oscuro'] .rounded-xl.border { border-color: #8d99ad; }
 @media (prefers-reduced-motion: reduce) {
   .guia-pulso { animation: none; }
 }
+
+/* Informe y pestaña de análisis: referencia resaltada y marca «Última» en los colores de la empresa (claro fijo). */
+.tabla-informe thead th.cab-ref { background: #ffcc00; color: #141414; }
+.tabla-informe td.col-ref { background: #fff8d6; color: #141414; border-inline: 1px solid #e8cf4d; }
+.marca-ultima { background: #ffcc00; color: #141414; }

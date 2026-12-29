@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { numAnalisis, rangoPara, evaluar, textoDesviacion, textoRango, ddtPlanDe, numeroDe, lunesDe, lecturaAgronomica,
   agruparPorTurno, serieElemento, urlInformeAnalisis, filtrosDeUrlAnalisis, paramsListar, FILTROS_RESULTADOS_VACIOS,
-  estadoCelda, diasEntre, ddtActual, columnaCercana, columnasDdt, agruparMatriz, ddtValido, quitarDdt, PLAN_ESTANDAR } from '../../src/lib/agrometricas/analisisPuro.ts'
+  capturaDudosa, avisosRevision, estadoCelda, diasEntre, ddtActual, columnaCercana, columnasDdt, agruparMatriz, ddtValido, quitarDdt, PLAN_ESTANDAR } from '../../src/lib/agrometricas/analisisPuro.ts'
 
 const R = (tipo, elemento, ddt_desde, ddt_hasta, minimo, maximo) => ({ tipo, elemento, ddt_desde, ddt_hasta, minimo, maximo })
 const RANGOS = [
@@ -107,10 +107,22 @@ test('lecturaAgronomica: fuera de rango, racha y tendencia', () => {
     { ddt: 35, elemento: 'PH', estado: 'no_medido', valor: null },
   ]
   assert.deepEqual(lecturaAgronomica(serie), [
-    'Ca alto en DDT 29 y 35.',
-    'Ca: 2 muestras seguidas fuera de rango.',
-    'Ca sube en las últimas 3 muestras.',
-    'K sube en las últimas 3 muestras.',
+    'Alto: Ca en DDT 29 y 35.',
+    'Tendencia (3 últimas): Ca sube, K sube.',
+  ])
+})
+
+test('capturaDudosa y avisosRevision', () => {
+  const rangos = [R('EXTRACTOR', 'CE', 0, 61, 2, 3.5)]
+  const m = (ddt, ce, observacion = null) => ({ tipo: 'EXTRACTOR', ddt, ca: null, k: null, na: null, no3: null, ph: null, ce, p: null, observacion })
+  assert.equal(capturaDudosa(m(24, 58), rangos), true)
+  assert.equal(capturaDudosa(m(24, 4), rangos), false)
+  assert.equal(capturaDudosa({ ...m(24, 58), tipo: 'SAVIA' }, rangos), false)
+  const grupo = { tipos: [{ tipo: 'EXTRACTOR', tipo_nombre: 'Extractor', muestras: [m(24, 1, '**C.E** por encima'), m(24, 58), m(29, 1, 'por debajo')] }] }
+  assert.deepEqual(avisosRevision(grupo, rangos), [
+    'Extractor DDT 24: la observación no coincide con los números.',
+    'Extractor DDT 24: captura dudosa, revisar los valores.',
+    'Extractor DDT 24: hay 2 registros del mismo día de cultivo.',
   ])
 })
 

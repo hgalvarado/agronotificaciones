@@ -11,7 +11,7 @@
 
 import type { ReactNode } from 'react'
 import { renderizar } from '@/lib/manual/markdown'
-import { ddtPlanDe, lecturaAgronomica, numAnalisis, textoRango, type GrupoTurno, type PuntoSerie } from '@/lib/agrometricas/analisisPuro'
+import { avisosRevision, capturaDudosa, ddtPlanDe, lecturaAgronomica, numAnalisis, textoRango, type GrupoTurno, type PuntoSerie } from '@/lib/agrometricas/analisisPuro'
 import type { ConfigAnalisis, Muestra } from '@/lib/agrometricas/analisis'
 import { estadosDe } from './ListaMuestras'
 import { GraficaElemento, LeyendaGraficas } from './GraficaElemento'
@@ -41,9 +41,14 @@ export function finDelCiclo(config: ConfigAnalisis, variedad: string | null | un
   return fin || 61
 }
 
-function Celda({ x, conRef, ultima, borde = false }: { x: Estados[number] | undefined; conRef: boolean; ultima: boolean; borde?: boolean }) {
+function Celda({ x, conRef, ultima, dudosa, borde = false }: { x: Estados[number] | undefined; conRef: boolean; ultima: boolean; dudosa: boolean; borde?: boolean }) {
   const marco = `${ultima ? 'celda-ultima border-x-2 border-brand-600 bg-brand-50' : ''} ${borde && !ultima ? 'border-l border-slate-200' : ''}`   // ui-ok: columna «Última» resaltada (pedido del usuario)
   if (!x || x.valor === null || x.valor === undefined) return <td className={`celda-informe px-2 py-1 text-right text-slate-400 ${marco}`}>—</td>
+  if (dudosa) return (
+    <td className={`celda-informe bg-slate-100 px-2 py-1 text-right text-slate-700 ${marco}`} data-estado="revisar" title="Captura por revisar">
+      <span className="whitespace-nowrap tabular-nums">{numAnalisis(x.valor)} <span aria-hidden="true">⚠</span><span className="sr-only">por revisar</span></span>
+    </td>
+  )
   const e = ESTADO[x.ev.estado]
   const desv = x.ev.desviacionPct
   const fuera = x.ev.estado === 'alto' || x.ev.estado === 'bajo'
@@ -61,26 +66,25 @@ function Celda({ x, conRef, ultima, borde = false }: { x: Estados[number] | unde
   )
 }
 
-/** Columnas por tipo: una por DDT muestreado (la más reciente si se repite), de menor a mayor. */
-function colsTipo(muestras: Muestra[]): Col[] {
-  const mapa = new Map<number, Col>()
-  for (const m of muestras) {
-    const clave = m.ddt ?? -1
-    const c = mapa.get(clave)
-    if (!c || m.fecha >= c.fecha) mapa.set(clave, { clave, ddt: m.ddt, fecha: m.fecha })
-  }
-  return [...mapa.values()].sort((a, b) => a.clave - b.clave)
+type ColM = Col & { dudosa: boolean }
+
+/** Una columna por muestra, de menor a mayor DDT (los repetidos se ven, no se esconden). */
+function colsTipo(muestras: Muestra[], rangos: ConfigAnalisis['rangos']): ColM[] {
+  return muestras.map((m, i) => ({ clave: i, ddt: m.ddt, fecha: m.fecha, dudosa: capturaDudosa(m, rangos) }))
 }
 
 /** Máximo de columnas (DDT + referencia de todos los tipos) para ponerlos lado a lado; si hay más, se apilan. */
-const LADO_A_LADO_MAX = 9
+const LADO_A_LADO_MAX = 10
+
+/** En el teléfono la tabla abre mostrando la última muestra junto a su referencia. */
+const alFinal = (nodo: HTMLDivElement | null) => { if (nodo) nodo.scrollLeft = nodo.scrollWidth }
 
 function CabezaDdt({ c, ultima, borde }: { c: Col; ultima: boolean; borde?: boolean }) {
   return (
     <th scope="col" data-ddt={c.ddt ?? ''} data-ultima={ultima ? '' : undefined}
       className={`px-2 py-1 text-right text-[11px] font-semibold uppercase tracking-wide ${ultima ? 'bg-brand-800' : ''} ${borde ? 'border-l border-white/30' : ''}`}>
       <span className="flex items-center justify-end gap-1 whitespace-nowrap">
-        {ultima && <span className="rounded bg-lima-400 px-1 text-[10px] font-semibold normal-case tracking-normal text-marino-900">Última</span>}
+        {ultima && <span className="marca-ultima rounded px-1 text-[10px] font-semibold normal-case tracking-normal">Última</span>}
         DDT {c.ddt ?? '—'}
       </span>
       <span className="block whitespace-nowrap text-[11px] font-normal normal-case tracking-normal text-white">{fechaCorta(c.fecha)}</span>
@@ -89,19 +93,19 @@ function CabezaDdt({ c, ultima, borde }: { c: Col; ultima: boolean; borde?: bool
 }
 
 /** Celdas de un elemento en un tipo: una por DDT y la referencia (la de la última muestra con valor). */
-function celdasDe(cols: Col[], porCol: Map<number, Estados>, codigo: string, conBorde: boolean) {
+function celdasDe(grupoClave: string, cols: ColM[], porCol: Map<number, Estados>, codigo: string, conBorde: boolean) {
   const ultima = cols.length ? cols[cols.length - 1].clave : null
   const xs = cols.map((c) => porCol.get(c.clave)?.find((x) => x.codigo === codigo))
-  const conValor = xs.filter((x) => x && x.valor !== null && x.valor !== undefined)
+  const conValor = xs.filter((x, k) => x && x.valor !== null && x.valor !== undefined && !cols[k].dudosa)
   const refs = [...new Set(conValor.map((x) => textoRango(x!.rango)))]
   const refUlt = conValor.length ? textoRango(conValor[conValor.length - 1]!.rango) : '—'
   const varias = refs.length > 1
   return [
     ...xs.map((x, k) => (
-      <Celda key={`c${k}`} x={x} conRef={varias && textoRango(x?.rango ?? null) !== refUlt} ultima={cols[k].clave === ultima}
+      <Celda key={`${grupoClave}-c${k}`} x={x} conRef={varias && textoRango(x?.rango ?? null) !== refUlt} ultima={cols[k].clave === ultima} dudosa={cols[k].dudosa}
         borde={conBorde && k === 0} />
     )),
-    <td key="ref" className="whitespace-nowrap px-2 py-1 text-right tabular-nums text-slate-600">{refUlt}</td>,
+    <td key={`${grupoClave}-ref`} className="col-ref whitespace-nowrap px-2 py-1 text-right font-bold tabular-nums">{refUlt}</td>,
   ]
 }
 
@@ -114,8 +118,8 @@ export function TablaTurno({ grupo, config }: { grupo: GrupoTurno<Muestra>; conf
   const elementos = config.elementos.slice().sort((a, b) => a.orden - b.orden)
   const tipos = grupo.tipos.map((t) => {
     const porCol = new Map<number, Estados>()
-    for (const m of t.muestras) porCol.set(m.ddt ?? -1, estadosDe(m, config))   // muestras ya ordenadas: queda la más reciente
-    const cols = colsTipo(t.muestras)
+    t.muestras.forEach((m, i) => porCol.set(i, estadosDe(m, config)))
+    const cols = colsTipo(t.muestras, config.rangos)
     const conValor = (codigo: string) => [...porCol.values()].some((es) => {
       const v = es.find((x) => x.codigo === codigo)?.valor
       return v !== null && v !== undefined
@@ -136,7 +140,7 @@ export function TablaTurno({ grupo, config }: { grupo: GrupoTurno<Muestra>; conf
   if (ladoALado) {
     const filas = elementos.filter((el) => tipos.some((x) => x.conValor(el.codigo)))
     return (
-      <div className="tabla-informe relative overflow-x-auto rounded-lg border border-slate-200" data-tabla-turno="lado">
+      <div ref={alFinal} className="tabla-informe relative overflow-x-auto rounded-lg border border-slate-200" data-tabla-turno="lado">
         <table className="w-full border-collapse text-[13px]" data-tabla-matriz>
           <thead className="bg-brand-700 text-white">
             {tipos.length > 1 && (
@@ -154,7 +158,7 @@ export function TablaTurno({ grupo, config }: { grupo: GrupoTurno<Muestra>; conf
               {tipos.length === 1 && cabezaElemento()}
               {tipos.map(({ t, cols }, i) => [
                 ...cols.map((c, k) => <CabezaDdt key={`${t.tipo}-${c.clave}`} c={c} ultima={k === cols.length - 1} borde={i > 0 && k === 0} />),
-                <th key={`${t.tipo}-ref`} scope="col" className="px-2 py-1 text-right text-[11px] font-semibold uppercase tracking-wide">Ref.</th>,
+                <th key={`${t.tipo}-ref`} scope="col" className="cab-ref px-2 py-1 text-right text-[11px] font-semibold uppercase tracking-wide">Referencia<span className="block font-normal normal-case tracking-normal">de la última</span></th>,
               ])}
             </tr>
           </thead>
@@ -162,7 +166,7 @@ export function TablaTurno({ grupo, config }: { grupo: GrupoTurno<Muestra>; conf
             {filas.map((el) => (
               <tr key={el.codigo} className="fila-informe border-t border-slate-100">
                 {nombreFila(el)}
-                {tipos.flatMap(({ cols, porCol }, i) => celdasDe(cols, porCol, el.codigo, i > 0))}
+                {tipos.flatMap(({ cols, porCol }, i) => celdasDe(tipos[i].t.tipo, cols, porCol, el.codigo, i > 0))}
               </tr>
             ))}
           </tbody>
@@ -177,7 +181,7 @@ export function TablaTurno({ grupo, config }: { grupo: GrupoTurno<Muestra>; conf
         const filas = elementos.filter((el) => conValor(el.codigo))
         if (!filas.length) return null
         return (
-          <div key={t.tipo} className="tabla-informe relative overflow-x-auto rounded-lg border border-slate-200">
+          <div ref={alFinal} key={t.tipo} className="tabla-informe relative overflow-x-auto rounded-lg border border-slate-200">
             <table className="w-full border-collapse text-[13px]" data-tabla-matriz>
               <thead className="bg-brand-700 text-white">
                 <tr>
@@ -185,14 +189,14 @@ export function TablaTurno({ grupo, config }: { grupo: GrupoTurno<Muestra>; conf
                     <span className="text-lima-300">{t.tipo_nombre}</span>
                   </th>
                   {cols.map((c, k) => <CabezaDdt key={c.clave} c={c} ultima={k === cols.length - 1} />)}
-                  <th scope="col" className="px-2 py-1 text-right text-[11px] font-semibold uppercase tracking-wide">Ref.</th>
+                  <th scope="col" className="cab-ref px-2 py-1 text-right text-[11px] font-semibold uppercase tracking-wide">Referencia<span className="block font-normal normal-case tracking-normal">de la última</span></th>
                 </tr>
               </thead>
               <tbody>
                 {filas.map((el) => (
                   <tr key={el.codigo} className="fila-informe border-t border-slate-100">
                     {nombreFila(el)}
-                    {celdasDe(cols, porCol, el.codigo, false)}
+                    {celdasDe(t.tipo, cols, porCol, el.codigo, false)}
                   </tr>
                 ))}
               </tbody>
@@ -208,22 +212,22 @@ function Cifra({ etiqueta, children, tono = 'lima' }: { etiqueta: string; childr
   const borde = tono === 'rojo' ? 'border-t-red-600' : tono === 'verde' ? 'border-t-brand-700' : 'border-t-lima-500'
   return (
     <div className={`cifra-informe min-w-0 rounded-lg border border-t-[3px] border-slate-200 ${borde} bg-white px-2 py-1`}>
-      <dt className="truncate text-[10px] font-semibold uppercase tracking-normal text-slate-500">{etiqueta}</dt>
-      <dd className="truncate text-[13px] font-semibold tabular-nums text-slate-900">{children}</dd>
+      <dt className="text-[10px] font-semibold uppercase leading-tight tracking-normal text-slate-500">{etiqueta}</dt>
+      <dd className="break-words text-[13px] font-semibold leading-tight tabular-nums text-slate-900">{children}</dd>
     </div>
   )
 }
 
-/** Pie con ondas (lima, turquesa, naranja), como el Reporte Gerencial de Trasplante. */
+/** Pie con ondas en los colores de la empresa; el número de hoja lo pone la hoja de estilos del informe. */
 export function PieOndas() {
   return (
-    <footer className="pie-informe mt-1 text-center text-[11px] text-slate-600">
-      <svg viewBox="0 0 1200 36" preserveAspectRatio="none" className="block h-5 w-full" aria-hidden="true">
-        <path d="M0 22 C200 12 420 18 600 20 C820 22 1000 2 1200 14 L1200 36 L0 36Z" style={{ fill: 'var(--color-lima-500)' }} />
-        <path d="M0 27 C220 20 430 24 640 26 C860 26 1020 12 1200 20 L1200 36 L0 36Z" style={{ fill: 'var(--color-turquesa-500)' }} />
-        <path d="M0 31 C240 28 450 30 700 30 C900 28 1060 22 1200 27 L1200 36 L0 36Z" style={{ fill: 'var(--color-naranja-500)' }} />
+    <footer className="pie-informe mt-auto text-[11px] text-slate-600">
+      <svg viewBox="0 0 1200 30" preserveAspectRatio="none" className="block h-4 w-full" aria-hidden="true">
+        <path d="M0 18C200 6 420 14 600 16S1000 0 1200 10V30H0Z" fill="#00913a" />
+        <path d="M0 23C220 15 430 20 640 21S1020 9 1200 16V30H0Z" fill="#ffcc00" />
+        <path d="M0 27C240 23 450 26 700 26S1060 18 1200 23V30H0Z" fill="#e8641e" />
       </svg>
-      <p className="mt-0.5">Agropecuaria Montelíbano S.A. · Laboratorio Nutrición Valle</p>
+      <p className="flex justify-between gap-2"><span>Agropecuaria Montelíbano · Grupo Agrolíbano · Laboratorio Nutrición Valle</span><span className="num-hoja" /></p>
     </footer>
   )
 }
@@ -240,7 +244,7 @@ export function BloqueTurno({ grupo, config, impresion = false, numero }: {
   let fuera = 0, medidos = 0
   for (const t of grupo.tipos) {
     const u = t.muestras.at(-1)
-    if (!u) continue
+    if (!u || capturaDudosa(u, config.rangos)) continue
     for (const x of estadosDe(u, config)) {
       if (x.valor === null || x.valor === undefined) continue
       if (x.ev.estado === 'alto' || x.ev.estado === 'bajo') fuera++
@@ -249,17 +253,21 @@ export function BloqueTurno({ grupo, config, impresion = false, numero }: {
   }
   const variedad = grupo.variedades[0] ?? null
   const lecturas = grupo.tipos.map((t) => {
-    const serie: PuntoSerie[] = t.muestras.flatMap((m) =>
+    const serie: PuntoSerie[] = t.muestras.filter((m) => !capturaDudosa(m, config.rangos)).flatMap((m) =>
       m.ddt === null ? [] : estadosDe(m, config).map((x) => ({ ddt: m.ddt as number, elemento: x.codigo, estado: x.ev.estado, valor: x.valor })))
-    return { tipo: t.tipo_nombre, texto: lecturaAgronomica(serie, nombres).join(' ') }
+    return { tipo: t.tipo_nombre, frases: lecturaAgronomica(serie, nombres) }
   })
-  // Notas: la de la ÚLTIMA muestra de cada tipo completa (la que lee el jefe); las anteriores en una línea.
+  // Notas: la de la ÚLTIMA muestra de cada tipo destacada; las anteriores completas, de la más nueva a la más vieja.
   const notasUltimas = grupo.tipos.flatMap((t) => {
     const u = t.muestras.at(-1)
     return u && u.observacion ? [{ m: u, tipo: t.tipo_nombre }] : []
   })
-  const notasAnteriores = grupo.tipos.flatMap((t) => t.muestras.slice(0, -1).filter((m) => m.observacion).map((m) => ({ m, tipo: t.tipo_nombre })))
+  const notasAnteriores = grupo.tipos.map((t) => ({ tipo: t.tipo_nombre, ms: t.muestras.slice(0, -1).filter((m) => m.observacion).reverse() }))
+    .filter((x) => x.ms.length)
   const hayNotas = notasUltimas.length + notasAnteriores.length > 0
+  const avisos = impresion ? [] : avisosRevision(grupo, config.rangos)
+  const columnas = [['ca', 'Ca'], ['no3', 'NO3'], ['ph', 'pH']] as const
+  const sinMedir = columnas.filter(([c]) => todas.every((m) => m[c] === null)).map(([, etiqueta]) => etiqueta)
 
   return (
     <section className={`turno-informe flex flex-col gap-2.5 ${impresion ? '' : 'rounded-2xl border border-slate-200/80 bg-white p-3'}`} data-turno={grupo.turno_ciclo_id}>
@@ -275,7 +283,7 @@ export function BloqueTurno({ grupo, config, impresion = false, numero }: {
         <Cifra etiqueta="Zona">{grupo.zona ?? 'Sin zona'}</Cifra>
         <Cifra etiqueta="Área">{grupo.area_mz !== null ? `${numAnalisis(grupo.area_mz, 2)} mz` : '—'}</Cifra>
         <Cifra etiqueta="Variedad">{grupo.variedades.length ? grupo.variedades.join(', ') : '—'}</Cifra>
-        <Cifra etiqueta="Responsable del turno">{grupo.responsable || '—'}</Cifra>
+        <Cifra etiqueta="Responsable">{grupo.responsable || '—'}</Cifra>
         <Cifra etiqueta="Última" tono="verde">{ultimaM ? `DDT ${ultimaM.ddt ?? '—'} · ${fechaCorta(ultimaM.fecha)}` : '—'}<span className="ml-1 text-[11px] font-normal text-slate-500">({n})</span></Cifra>
         <Cifra etiqueta="Fuera de rango" tono={fuera ? 'rojo' : 'verde'}>
           {medidos
@@ -284,11 +292,23 @@ export function BloqueTurno({ grupo, config, impresion = false, numero }: {
         </Cifra>
       </dl>
 
+      {avisos.length > 0 && (
+        <div className="rounded-md border-l-4 border-amber-500 bg-amber-50 px-3 py-1 text-[13px] text-slate-800" data-avisos>
+          <p className="font-semibold">⚠ Revisar antes de enviar</p>
+          <ul className="list-disc pl-5">{avisos.map((a, i) => <li key={i}>{a}</li>)}</ul>
+        </div>
+      )}
+
       <TablaTurno grupo={grupo} config={config} />
 
       <div className="lectura-informe flex flex-col gap-0.5 border-l-[3px] border-lima-500 pl-2.5 text-[13px] leading-snug text-slate-700" data-lectura>
         {lecturas.map((l) => (
-          <p key={l.tipo}><span className="font-semibold text-slate-900">{l.tipo}: </span>{l.texto || '—'}</p>
+          <p key={l.tipo}><span className="font-semibold text-slate-900">{l.tipo}: </span>
+            {l.frases.length ? l.frases.map((frase, i) => {
+              const tono = frase.startsWith('Alto:') ? 'text-red-700' : frase.startsWith('Bajo:') ? 'text-amber-700' : ''
+              return tono ? <span key={i}><span className={`font-semibold ${tono}`}>{frase.slice(0, 5)}</span>{frase.slice(5)} </span> : <span key={i}>{frase} </span>
+            }) : '—'}
+          </p>
         ))}
       </div>
 
@@ -302,7 +322,7 @@ export function BloqueTurno({ grupo, config, impresion = false, numero }: {
               {notasUltimas.map(({ m, tipo }) => (
                 <article key={m.id} className="ddt-informe nota-informe rounded-md border border-slate-200 border-l-[3px] border-l-brand-600 px-2 py-1 text-[13px] leading-snug" data-ddt={m.ddt ?? ''}>
                   <p className="flex items-center gap-1.5 truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                    <span className="rounded bg-lima-400 px-1 text-[10px] normal-case tracking-normal text-marino-900">Última</span>
+                    <span className="marca-ultima rounded px-1 text-[10px] normal-case tracking-normal">Última</span>
                     {tipo} · DDT {m.ddt ?? '—'} · {fechaCorta(m.fecha)}
                   </p>
                   <div className="flex flex-col gap-0.5 [&_h2]:mt-0.5 [&_h2]:text-[13px] [&_h3]:mt-0.5 [&_h3]:text-[13px] [&_h4]:text-[13px] [&_li]:text-[13px] [&_p]:text-[13px]">{renderizar(m.observacion as string)}</div>
@@ -311,13 +331,16 @@ export function BloqueTurno({ grupo, config, impresion = false, numero }: {
             </div>
           )}
           {notasAnteriores.length > 0 && (
-            <ul className="notas-anteriores flex flex-col gap-0.5 text-[12px] leading-snug text-slate-600" data-notas-anteriores>
-              {notasAnteriores.map(({ m, tipo }) => (
-                <li key={m.id} className="ddt-informe truncate" title={textoPlano(m.observacion as string)}>
-                  <span className="font-semibold text-slate-700">{tipo} · DDT {m.ddt ?? '—'}:</span> {textoPlano(m.observacion as string)}
-                </li>
+            <div className="notas-anteriores grid grid-cols-1 gap-1.5 text-[12px] leading-snug text-slate-600 sm:grid-cols-2" data-notas-anteriores>
+              {notasAnteriores.map(({ tipo, ms }) => (
+                <ul key={tipo}>
+                  <li className="font-semibold text-slate-500">{tipo}, anteriores</li>
+                  {ms.map((m) => (
+                    <li key={m.id} className="ddt-informe"><span className="font-semibold text-slate-700">DDT {m.ddt ?? '—'}:</span> {textoPlano(m.observacion as string)}</li>
+                  ))}
+                </ul>
               ))}
-            </ul>
+            </div>
           )}
         </div>
       )}
@@ -327,19 +350,20 @@ export function BloqueTurno({ grupo, config, impresion = false, numero }: {
           <h4 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-800">Gráficas por elemento</h4>
           <span className="hidden h-px min-w-4 flex-1 bg-slate-200 sm:block print:block" aria-hidden="true" />
           <LeyendaGraficas />
+          {sinMedir.length > 0 && <span className="text-[11px] text-slate-600">Sin mediciones: {sinMedir.join(', ')}</span>}
         </div>
         <div className="graficas-informe grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5 print:grid-cols-5">
           {grupo.tipos.flatMap((t) => {
             const fin = finDelCiclo(config, variedad, t.tipo, t.muestras)
+            const validas = t.muestras.filter((m) => !capturaDudosa(m, config.rangos))
             return elementos.map((e) => (
-              <GraficaElemento key={`${t.tipo}-${e.codigo}`} muestras={t.muestras} elemento={e} tipo={t.tipo} rangos={config.rangos} fin={fin}
+              <GraficaElemento key={`${t.tipo}-${e.codigo}`} muestras={validas} elemento={e} tipo={t.tipo} rangos={config.rangos} fin={fin}
                 etiquetaTipo={grupo.tipos.length > 1 ? t.tipo_nombre : undefined} />
             ))
           })}
         </div>
       </div>
 
-      {impresion && <PieOndas />}
     </section>
   )
 }

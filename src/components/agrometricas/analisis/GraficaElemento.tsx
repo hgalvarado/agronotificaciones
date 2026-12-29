@@ -71,20 +71,21 @@ export function GraficaElemento({ muestras, elemento, tipo, rangos, fin, etiquet
   const { puntos } = serieElemento(muestras, elemento.columna, elemento.codigo, tipo, rangos)
   const finEje = Math.max(fin, ...puntos.map((p) => p.x), 1)
   const tramos = tramosDe(rangos, tipo, elemento.codigo, finEje)
-  if (!puntos.length && !tramos.length) return null
+  if (!puntos.length) return null
   const unidad = elemento.unidad ?? ''
   const ordenados = puntos.slice().sort((a, b) => a.x - b.x || a.fecha.localeCompare(b.fecha))
   const ultimo = ordenados.length ? ordenados[ordenados.length - 1] : null
   const conEstado = ordenados.map((p) => ({ ...p, estado: evaluar(p.y, rangoPara(rangos, tipo, elemento.codigo, p.x)).estado }))
 
-  // Escala: X fija 0 → fin del ciclo; Y abarca banda y puntos con aire arriba (para los rótulos) y abajo.
+  // Escala: X desde DDT 20 (o la primera muestra) → fin del ciclo; Y abarca banda y puntos con aire arriba (para los rótulos) y abajo.
   const ys = [...ordenados.map((p) => p.y), ...tramos.flatMap((t) => [t.min, t.max])]
   let y0 = Math.min(...ys), y1 = Math.max(...ys)
   if (y0 === y1) { const d = Math.abs(y0) * 0.15 || 1; y0 -= d; y1 += d }
   const aire = (y1 - y0) * 0.14
   y0 = y0 >= 0 && y0 - aire < 0 ? 0 : y0 - aire
   y1 += aire
-  const cx = (x: number) => r1(IZQ + (x / finEje) * W)
+  const x0 = Math.min(20, ...ordenados.map((p) => p.x))
+  const cx = (x: number) => r1(IZQ + ((Math.max(x, x0) - x0) / (finEje - x0 || 1)) * W)
   const cy = (y: number) => r1(ARR + (1 - (y - y0) / (y1 - y0)) * H)
 
   // Banda escalonada: un rectángulo por tramo.
@@ -93,8 +94,8 @@ export function GraficaElemento({ muestras, elemento, tipo, rangos, fin, etiquet
   const ultTramo = tramos.length ? tramos[tramos.length - 1] : null
   const ref = rangoUlt ?? (ultTramo ? { tipo, elemento: elemento.codigo, ddt_desde: ultTramo.desde, ddt_hasta: ultTramo.hasta, minimo: ultTramo.min, maximo: ultTramo.max } : null)
 
-  // Marcas del eje X: 0, fin y los DDT muestreados que no choquen.
-  const ticks: number[] = [0]
+  // Marcas del eje X: los DDT muestreados que no choquen y el fin.
+  const ticks: number[] = []
   for (const x of [...new Set(ordenados.map((p) => p.x))]) if (ticks.every((t) => Math.abs(cx(t) - cx(x)) > 12)) ticks.push(x)
   if (ticks.every((t) => Math.abs(cx(t) - cx(finEje)) > 12)) ticks.push(finEje)
 
@@ -119,7 +120,7 @@ export function GraficaElemento({ muestras, elemento, tipo, rangos, fin, etiquet
           )}
         </span>
       </figcaption>
-      <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} role="img" aria-label={`${elemento.nombre} por DDT, de 0 a ${finEje}`} className="h-auto w-full">
+      <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} role="img" aria-label={`${elemento.nombre} por DDT, de ${x0} a ${finEje}`} className="h-auto w-full">
         <line x1={IZQ} x2={ANCHO - DER} y1={ALTO - ABA} y2={ALTO - ABA} style={{ stroke: 'var(--ga-eje)' }} strokeWidth={0.8} />
         {banda.map((b, i) => (
           <g key={i} data-banda>
@@ -129,8 +130,8 @@ export function GraficaElemento({ muestras, elemento, tipo, rangos, fin, etiquet
           </g>
         ))}
         {ticks.map((t) => (
-          <text key={t} x={cx(t)} y={ALTO - 4} textAnchor={t === 0 ? 'start' : t === finEje ? 'end' : 'middle'} fontSize={9}
-            style={{ fill: 'var(--ga-texto)' }}>{t === 0 ? 'DDT 0' : t}</text>
+          <text key={t} x={cx(t)} y={ALTO - 4} textAnchor={t === finEje ? 'end' : 'middle'} fontSize={9}
+            style={{ fill: 'var(--ga-texto)' }}>{t}</text>
         ))}
         {pts.length > 1 && <path d={curva(pts)} fill="none" style={{ stroke: 'var(--ga-linea)' }} strokeWidth={2} strokeLinecap="round" />}
         {!pts.length && (

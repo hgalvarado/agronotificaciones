@@ -134,7 +134,6 @@ export function lunesDe(iso: string): string {
   return f.toISOString().slice(0, 10)
 }
 
-const FUERA = new Set(['bajo', 'alto'])
 const lista = (ns: number[]) => (ns.length <= 1 ? String(ns[0]) : `${ns.slice(0, -1).join(', ')} y ${ns[ns.length - 1]}`)
 
 /**
@@ -155,9 +154,10 @@ export function lecturaAgronomica(serie: PuntoSerie[], nombres: Record<string, s
     const ia = ELEMENTOS.findIndex((e) => e.codigo === a), ib = ELEMENTOS.findIndex((e) => e.codigo === b)
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b)
   })
-  const frases: string[] = []
   let medidos = 0
   let sinRef = 0
+  const fuera: Record<'alto' | 'bajo', string[]> = { alto: [], bajo: [] }
+  const tendencias: string[] = []
   for (const el of orden) {
     const nombre = nombres[el] ?? ELEMENTOS.find((e) => e.codigo === el)?.nombre ?? el
     const pts = porElemento.get(el)!.filter((p) => p.valor !== null && p.valor !== undefined && p.estado !== 'no_medido')
@@ -166,20 +166,56 @@ export function lecturaAgronomica(serie: PuntoSerie[], nombres: Record<string, s
     sinRef += pts.filter((p) => p.estado === 'sin_referencia').length
     for (const sentido of ['alto', 'bajo'] as const) {
       const ddts = pts.filter((p) => p.estado === sentido).map((p) => p.ddt)
-      if (ddts.length) frases.push(`${nombre} ${sentido} en DDT ${lista(ddts)}.`)
+      if (ddts.length) fuera[sentido].push(`${nombre} en DDT ${lista(ddts)}`)
     }
-    let racha = 0
-    for (let i = pts.length - 1; i >= 0 && FUERA.has(pts[i].estado); i--) racha++
-    if (racha >= 2) frases.push(`${nombre}: ${racha} muestras seguidas fuera de rango.`)
     if (pts.length >= 3) {
       const [a, b, c] = pts.slice(-3).map((p) => p.valor as number)
-      if (a < b && b < c) frases.push(`${nombre} sube en las últimas 3 muestras.`)
-      else if (a > b && b > c) frases.push(`${nombre} baja en las últimas 3 muestras.`)
+      if (a < b && b < c) tendencias.push(`${nombre} sube`)
+      else if (a > b && b > c) tendencias.push(`${nombre} baja`)
     }
   }
+  const frases: string[] = []
+  if (fuera.alto.length) frases.push(`Alto: ${fuera.alto.join('; ')}.`)
+  if (fuera.bajo.length) frases.push(`Bajo: ${fuera.bajo.join('; ')}.`)
+  if (tendencias.length) frases.push(`Tendencia (3 últimas): ${tendencias.join(', ')}.`)
   if (!frases.length && medidos) frases.push('Todo dentro de rango.')
   else if (!frases.length && sinRef) frases.push('Sin referencia para comparar.')
   return frases
+}
+
+// ---------------------------------------------------------------- avisos de revisión (solo pantalla)
+
+/** Un valor de extractor 4 veces por encima del máximo suele ser savia mal registrada o un punto decimal corrido. */
+export const VECES_DUDOSA = 4
+const COLUMNAS_VALOR = ['ca', 'k', 'na', 'no3', 'ph', 'ce', 'p'] as const
+
+export function capturaDudosa(m: MuestraVista, rangos: Rango[]): boolean {
+  if (!igual(m.tipo, 'EXTRACTOR')) return false
+  return COLUMNAS_VALOR.some((c) => {
+    const max = rangoPara(rangos, m.tipo, c.toUpperCase(), m.ddt)?.maximo
+    return max !== null && max !== undefined && m[c] !== null && Number(m[c]) > Number(max) * VECES_DUDOSA
+  })
+}
+
+/** Lo que el laboratorio debe revisar antes de enviar: observación contraria a los números, captura dudosa y repetidos. */
+export function avisosRevision<M extends MuestraVista>(grupo: GrupoTurno<M>, rangos: Rango[]): string[] {
+  const avisos: string[] = []
+  for (const t of grupo.tipos) {
+    for (const m of t.muestras) {
+      const estados = new Set(COLUMNAS_VALOR.map((c) => evaluar(m[c], rangoPara(rangos, m.tipo, c.toUpperCase(), m.ddt)).estado))
+      const medido = estados.has('dentro') || estados.has('alto') || estados.has('bajo')
+      const texto = (m.observacion ?? '').replace(/[*_]/g, '').toLowerCase()
+      if (capturaDudosa(m, rangos)) avisos.push(`${t.tipo_nombre} DDT ${m.ddt}: captura dudosa, revisar los valores.`)
+      else if (medido && ((texto.includes('por encima') && !estados.has('alto')) || (texto.includes('por debajo') && !estados.has('bajo'))))
+        avisos.push(`${t.tipo_nombre} DDT ${m.ddt}: la observación no coincide con los números.`)
+    }
+    const ddts = t.muestras.map((m) => m.ddt)
+    for (const d of new Set(ddts)) {
+      const n = ddts.filter((x) => x === d).length
+      if (d !== null && n > 1) avisos.push(`${t.tipo_nombre} DDT ${d}: hay ${n} registros del mismo día de cultivo.`)
+    }
+  }
+  return avisos
 }
 
 // ---------------------------------------------------------------- vista de resultados e informe

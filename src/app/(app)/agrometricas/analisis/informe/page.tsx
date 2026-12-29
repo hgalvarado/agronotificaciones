@@ -15,48 +15,39 @@ const POR_BLOQUE = 1000
 const TOPE_BLOQUES = 5
 
 /**
- * Carta vertical, márgenes de 8–10 mm. Cada turno empieza en hoja nueva (salvo el primero); tabla, cifras, notas y cada
- * gráfica no se parten; letra de 9–10 pt (nunca menos de 9); gráficas en 5 columnas; colores respetados.
- * Meta: 1 hoja por turno.
+ * Carta vertical con márgenes de 8–10 mm. Las reglas de la hoja valen en pantalla y en papel (la vista previa es lo que
+ * se imprime): un turno por hoja, gráficas en 5 columnas, nada partido, colores respetados.
  */
 const IMPRESION = `
+.hoja-informe { counter-reset: hoja; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.hoja-pagina { counter-increment: hoja; box-sizing: border-box; display: flex; flex-direction: column; flex-shrink: 0; gap: 3pt;
+  width: 196mm; min-height: 262mm; margin: 0 auto; padding: 0; background: #fff; box-shadow: 0 1px 8px rgb(0 0 0 / .15);
+  font-size: 9.5pt; line-height: 1.25; break-inside: avoid; }
+.hoja-pagina .num-hoja::after { content: "Página " counter(hoja); }
+.hoja-pagina .membrete-informe { border-bottom: 4px solid #00913a; box-shadow: 0 3px 0 #ffcc00; padding-bottom: 4px; margin-bottom: 4px; }
+.hoja-pagina .turno-informe { gap: 3pt; }
+.hoja-pagina .text-xs, .hoja-pagina .text-\\[11px\\], .hoja-pagina .text-\\[10px\\] { font-size: 9pt !important; }
+.hoja-pagina .text-\\[13px\\], .hoja-pagina .text-sm { font-size: 9.5pt !important; }
+.hoja-pagina .text-\\[14px\\] { font-size: 10.5pt !important; }
+.hoja-pagina .tabla-informe { overflow: visible !important; }
+.hoja-pagina .sticky { position: static !important; }
+.hoja-pagina .celda-informe, .hoja-pagina .fila-informe > * { padding-top: 1pt !important; padding-bottom: 1pt !important; }
+.hoja-pagina thead th { padding-top: 2pt !important; padding-bottom: 2pt !important; }
+.hoja-pagina table { line-height: 1.15 !important; }
+.hoja-pagina .cifras-informe { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+.hoja-pagina .cifra-informe { padding-top: 1pt !important; padding-bottom: 1pt !important; }
+.hoja-pagina .notas-informe, .hoja-pagina .notas-anteriores { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 3pt !important; }
+.hoja-pagina .notas-anteriores li, .hoja-pagina .nota-informe p, .hoja-pagina .nota-informe li { font-size: 9pt !important; line-height: 1.2 !important; }
+.hoja-pagina .graficas-informe { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 3pt !important; }
+.hoja-pagina.densa .graficas-informe { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+.hoja-pagina figure { padding: 2pt 3pt 1pt !important; }
+.hoja-pagina .pie-informe { margin-top: auto; }
 @media print {
   @page { size: letter portrait; margin: 8mm 10mm; }
   html, body { background: #fff; }
   .no-imprimir, .print\\:hidden { display: none !important; }
-  .hoja-informe { font-size: 9.5pt; line-height: 1.25; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .hoja-informe .text-xs, .hoja-informe .text-\\[11px\\], .hoja-informe .text-\\[10px\\] { font-size: 9pt !important; }
-  .hoja-informe .text-\\[13px\\], .hoja-informe .text-sm { font-size: 9.5pt !important; }
-  .hoja-informe .text-\\[14px\\] { font-size: 10.5pt !important; }
-  .hoja-informe .text-base { font-size: 12pt !important; }
-  .hoja-informe .encabezado-informe .text-2xl { font-size: 16pt !important; line-height: 1.15 !important; }
-  .hoja-informe .encabezado-informe .text-lg { font-size: 12pt !important; line-height: 1.2 !important; }
-  .hoja-informe .encabezado-informe { padding-top: 4pt !important; padding-bottom: 4pt !important; gap: 0 !important; }
-  .hoja-informe .titulo-notas { display: none !important; }
-  .hoja-informe thead { display: table-header-group; }
-  .hoja-informe .tabla-informe { overflow: visible !important; }
-  .hoja-informe .sticky { position: static !important; }
-  .hoja-informe .celda-informe, .hoja-informe .fila-informe > * { padding-top: 1pt !important; padding-bottom: 1pt !important; }
-  .hoja-informe .tabla-informe, .hoja-informe .cifras-informe, .hoja-informe .ddt-informe, .hoja-informe figure,
-  .hoja-informe tr, .hoja-informe .lectura-informe, .hoja-informe .cabeza-turno, .hoja-informe .pie-informe {
-    break-inside: avoid; page-break-inside: avoid;
-  }
-  .hoja-informe .cabeza-turno, .hoja-informe .titulo-graficas { break-after: avoid; page-break-after: avoid; }
-  .hoja-informe .turno-informe { gap: 3pt !important; break-inside: auto !important; page-break-inside: auto !important; }
-  .hoja-informe .turno-informe + .turno-informe { break-before: page; page-break-before: always; }
-  .hoja-informe .graficas-turno { gap: 2pt !important; }
-  .hoja-informe table { line-height: 1.15 !important; }
-  .hoja-informe .notas-informe { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 3pt !important; }
-  .hoja-informe figure { padding: 2pt 3pt 1pt !important; }
-  .hoja-informe .pie-informe svg { height: 7pt !important; }
-  .hoja-informe .pie-informe p { margin-top: 0 !important; }
-  .hoja-informe .cifra-informe { padding-top: 1pt !important; padding-bottom: 1pt !important; }
-  .hoja-informe thead th { padding-top: 2pt !important; padding-bottom: 2pt !important; }
-  .hoja-informe .pie-informe { margin-top: 0 !important; }
-  .hoja-informe .notas-anteriores li { font-size: 9pt !important; white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .hoja-informe .nota-informe p, .hoja-informe .nota-informe li { font-size: 9pt !important; line-height: 1.25 !important; }
-  .hoja-informe .nota-informe h2, .hoja-informe .nota-informe h3, .hoja-informe .nota-informe h4 { font-size: 9.5pt !important; margin: 1pt 0 0 !important; }
-  .hoja-informe .graficas-informe { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 3pt !important; }
+  .hoja-pagina { margin: 0; box-shadow: none; }
+  .hoja-pagina + .hoja-pagina { break-before: page; page-break-before: always; }
 }
 `
 

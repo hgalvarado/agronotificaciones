@@ -13,7 +13,7 @@ import { SelectorMultiple } from '@/components/ui/SelectorMultiple'
 import { useMemoria } from '@/lib/memoria/useMemoria'
 import { listarMuestras, mensajeError, type ConfigAnalisis, type Muestra, type TurnoAnalisis } from '@/lib/agrometricas/analisis'
 import {
-  agruparPorTurno, FILTROS_RESULTADOS_VACIOS, paramsListar, urlInformeAnalisis, type FiltrosResultados,
+  agruparPorTurno, avisosRevision, FILTROS_RESULTADOS_VACIOS, paramsListar, urlInformeAnalisis, type FiltrosResultados,
 } from '@/lib/agrometricas/analisisPuro'
 import { BloqueTurno } from './BloqueTurno'
 
@@ -30,6 +30,7 @@ export function Resultados({ config, turnos }: { config: ConfigAnalisis; turnos:
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [intento, setIntento] = useState(0)
+  const [soloRevisar, setSoloRevisar] = useState(false)
   const lectura = useRef(0)
   const clave = JSON.stringify(paramsListar(f, 0, LIMITE))
 
@@ -64,6 +65,7 @@ export function Resultados({ config, turnos }: { config: ConfigAnalisis; turnos:
   }, [config, turnos])
 
   const grupos = useMemo(() => agruparPorTurno(filas), [filas])
+  const visibles = useMemo(() => (soloRevisar ? grupos.filter((g) => avisosRevision(g, config.rangos).length) : grupos), [grupos, soloRevisar, config])
   const poner = (k: keyof FiltrosResultados) => (v: string[]) => setFiltros({ ...f, [k]: v })
   const hayFiltros = (Object.keys(FILTROS_RESULTADOS_VACIOS) as (keyof FiltrosResultados)[]).some((k) => f[k].length)
 
@@ -75,6 +77,10 @@ export function Resultados({ config, turnos }: { config: ConfigAnalisis; turnos:
         <SelectorMultiple etiqueta="DDT" opciones={opciones.ddts} valores={f.ddts} onCambiar={poner('ddts')} />
         <SelectorMultiple etiqueta="Variedad" opciones={opciones.variedades} valores={f.variedades} onCambiar={poner('variedades')} />
         <SelectorMultiple etiqueta="Tipo" opciones={opciones.tipos} valores={f.tipos} onCambiar={poner('tipos')} />
+        <label className="flex min-h-11 items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" className="h-5 w-5" checked={soloRevisar} onChange={(e) => setSoloRevisar(e.target.checked)} data-solo-revisar />
+          Solo por revisar
+        </label>
         {hayFiltros && <Boton type="button" variante="secundario" onClick={() => setFiltros(FILTROS_RESULTADOS_VACIOS)}>Quitar filtros</Boton>}
       </div>
 
@@ -92,7 +98,7 @@ export function Resultados({ config, turnos }: { config: ConfigAnalisis; turnos:
       )}
       {!error && cargando && !filas.length && <ListaEsqueleto filas={3} />}
       {!error && !cargando && !filas.length && <EstadoVacio titulo="Sin resultados" descripcion="No hay análisis con estos filtros." />}
-      {grupos.map((g, i) => <BloqueTurno key={g.turno_ciclo_id} grupo={g} config={config} numero={i + 1} />)}
+      {visibles.map((g, i) => <BloqueTurno key={g.turno_ciclo_id} grupo={g} config={config} numero={i + 1} />)}
     </div>
   )
 }
