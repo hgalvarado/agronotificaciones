@@ -227,7 +227,7 @@ export function PieOndas() {
         <path d="M0 23C220 15 430 20 640 21S1020 9 1200 16V30H0Z" fill="#ffcc00" />
         <path d="M0 27C240 23 450 26 700 26S1060 18 1200 23V30H0Z" fill="#e8641e" />
       </svg>
-      <p className="flex justify-between gap-2"><span>Agropecuaria Montelíbano · Grupo Agrolíbano · Laboratorio Nutrición Valle</span><span className="num-hoja" /></p>
+      <p className="flex justify-between gap-2"><span>Agropecuaria Montelíbano S.A. de C.V. · Grupo Agrolíbano · Laboratorio Nutrición Valle</span><span className="num-hoja" /></p>
     </footer>
   )
 }
