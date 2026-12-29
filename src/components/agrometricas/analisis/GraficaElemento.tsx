@@ -105,12 +105,12 @@ export function GraficaElemento({ muestras, elemento, tipo, rangos, fin, etiquet
   return (
     <figure className="grafica-analisis flex min-w-0 flex-col gap-0.5 rounded-lg border border-slate-200 bg-white px-1.5 pb-1 pt-1.5" data-grafica-elemento={elemento.codigo}>
       <figcaption className="flex flex-col px-0.5 leading-tight">
-        <span className="truncate text-xs font-semibold text-slate-900">
+        <span className="leading-tight text-xs font-semibold text-slate-900">
           {etiquetaTipo && <span className="mr-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-brand-800">{etiquetaTipo}</span>}
           {elemento.nombre}{unidad ? <span className="font-normal text-slate-500"> {unidad}</span> : null}
         </span>
         <span className="flex items-baseline justify-between gap-1 text-[11px] tabular-nums text-slate-600">
-          <span className="truncate" data-rango-grafica>
+          <span className="leading-tight" data-rango-grafica>
             {ref && ref.minimo !== null && ref.maximo !== null
               ? <>Mín <span className="font-semibold text-slate-800">{numAnalisis(ref.minimo)}</span> · Máx <span className="font-semibold text-slate-800">{numAnalisis(ref.maximo)}</span></>
               : ref ? textoRango(ref) : 'Sin referencia'}

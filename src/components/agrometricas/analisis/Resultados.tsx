@@ -67,7 +67,7 @@ export function Resultados({ config, turnos }: { config: ConfigAnalisis; turnos:
   const grupos = useMemo(() => agruparPorTurno(filas), [filas])
   const visibles = useMemo(() => (soloRevisar ? grupos.filter((g) => avisosRevision(g, config.rangos).length) : grupos), [grupos, soloRevisar, config])
   const poner = (k: keyof FiltrosResultados) => (v: string[]) => setFiltros({ ...f, [k]: v })
-  const hayFiltros = (Object.keys(FILTROS_RESULTADOS_VACIOS) as (keyof FiltrosResultados)[]).some((k) => f[k].length)
+  const hayFiltros = soloRevisar || (Object.keys(FILTROS_RESULTADOS_VACIOS) as (keyof FiltrosResultados)[]).some((k) => f[k].length)
 
   return (
     <div className="flex flex-col gap-3" data-resultados>
@@ -81,7 +81,7 @@ export function Resultados({ config, turnos }: { config: ConfigAnalisis; turnos:
           <input type="checkbox" className="h-5 w-5" checked={soloRevisar} onChange={(e) => setSoloRevisar(e.target.checked)} data-solo-revisar />
           Solo por revisar
         </label>
-        {hayFiltros && <Boton type="button" variante="secundario" onClick={() => setFiltros(FILTROS_RESULTADOS_VACIOS)}>Quitar filtros</Boton>}
+        {hayFiltros && <Boton type="button" variante="secundario" onClick={() => { setFiltros(FILTROS_RESULTADOS_VACIOS); setSoloRevisar(false) }}>Quitar filtros</Boton>}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -98,6 +98,7 @@ export function Resultados({ config, turnos }: { config: ConfigAnalisis; turnos:
       )}
       {!error && cargando && !filas.length && <ListaEsqueleto filas={3} />}
       {!error && !cargando && !filas.length && <EstadoVacio titulo="Sin resultados" descripcion="No hay análisis con estos filtros." />}
+      {soloRevisar && !cargando && filas.length > 0 && !visibles.length && <EstadoVacio titulo="Nada por revisar" descripcion="Ningún turno tiene avisos." />}
       {visibles.map((g, i) => <BloqueTurno key={g.turno_ciclo_id} grupo={g} config={config} numero={i + 1} />)}
     </div>
   )

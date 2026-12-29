@@ -15,6 +15,8 @@ import { estadosDe } from './ListaMuestras'
 /** Alto útil de una hoja carta con márgenes de 8 mm, en px (96 por pulgada). */
 const ALTO_HOJA = 993   // 262 mm = 990 px: el mínimo de la hoja no debe contar como exceso
 const ANCHO_MM = 196, ALTO_MM = 262
+/** Turnos por hoja del resumen. */
+const FILAS_RESUMEN = 25
 
 function Membrete({ detalle }: { detalle: string }) {
   return (
@@ -35,12 +37,12 @@ const ICONO = { dentro: '✓', alto: '↑', bajo: '↓' } as const
 const TONO = { dentro: '', alto: 'bg-red-50 text-red-700', bajo: 'bg-amber-50 text-amber-700' } as const
 
 /** Última muestra de cada turno; debajo de cada valor, su referencia. */
-function HojaResumen({ grupos, config, detalle }: { grupos: GrupoTurno<Muestra>[]; config: ConfigAnalisis; detalle: string }) {
-  const tipos = config.tipos.filter((t) => grupos.some((g) => g.tipos.some((x) => x.tipo === t.codigo)))
+function HojaResumen({ grupos, todos, config, detalle }: { grupos: GrupoTurno<Muestra>[]; todos: GrupoTurno<Muestra>[]; config: ConfigAnalisis; detalle: string }) {
+  const tipos = config.tipos.filter((t) => todos.some((g) => g.tipos.some((x) => x.tipo === t.codigo)))
   const ultima = (g: GrupoTurno<Muestra>, tipo: string) => g.tipos.find((t) => t.tipo === tipo)?.muestras.at(-1)
   const columnas = tipos.map((t) => ({
     tipo: t,
-    elementos: config.elementos.slice().sort((a, b) => a.orden - b.orden).filter((e) => grupos.some((g) => {
+    elementos: config.elementos.slice().sort((a, b) => a.orden - b.orden).filter((e) => todos.some((g) => {
       const u = ultima(g, t.codigo)
       return !!u && u[e.columna] !== null
     })),
@@ -92,19 +94,34 @@ export function InformeAnalisis({ muestras, config, temporada, generado, total }
   const textoTemporada = /^(sin|temporada)/i.test(temporada) ? temporada : `Temporada ${temporada}`
   const detalle = `Laboratorio Nutrición Valle · ${textoTemporada} · Generado ${generado}`
 
-  // Un turno = una hoja: lo que no cabe se reduce (tope 70 %).
+  // El informe es papel: en esta página manda el tema claro (el oscuro dejaría letra clara sobre la hoja blanca).
   useEffect(() => {
-    for (const hoja of raiz.current?.querySelectorAll<HTMLElement>('[data-hoja]:not(.hoja-resumen)') ?? []) {
-      hoja.style.zoom = hoja.style.width = hoja.style.minHeight = ''
-      let z = 1
-      while (hoja.getBoundingClientRect().height > ALTO_HOJA && z > 0.7) {
-        z -= 0.025
-        hoja.classList.add('densa')
-        hoja.style.zoom = String(z)
-        hoja.style.width = `${ANCHO_MM / z}mm`
-        hoja.style.minHeight = `${ALTO_MM / z}mm`
+    const html = document.documentElement
+    const antes = html.getAttribute('data-tema')
+    html.setAttribute('data-tema', 'claro')
+    return () => { if (antes) html.setAttribute('data-tema', antes); else html.removeAttribute('data-tema') }
+  }, [])
+
+  // Un turno = una hoja: lo que no cabe se reduce (tope 70 %). Se mide cuando ya cargaron letra y logos.
+  useEffect(() => {
+    let vigente = true
+    const imagenes = Array.from(raiz.current?.querySelectorAll('img') ?? [])
+    Promise.all([document.fonts.ready, ...imagenes.map((i) => i.decode().catch(() => {}))]).then(() => {
+      if (!vigente) return
+      for (const hoja of raiz.current?.querySelectorAll<HTMLElement>('[data-hoja]:not(.hoja-resumen)') ?? []) {
+        hoja.classList.remove('densa')
+        hoja.style.zoom = hoja.style.width = hoja.style.minHeight = ''
+        let z = 1
+        while (hoja.getBoundingClientRect().height > ALTO_HOJA && z > 0.7) {
+          z -= 0.025
+          hoja.classList.add('densa')
+          hoja.style.zoom = String(z)
+          hoja.style.width = `${ANCHO_MM / z}mm`
+          hoja.style.minHeight = `${ALTO_MM / z}mm`
+        }
       }
-    }
+    })
+    return () => { vigente = false }
   }, [muestras, config])
 
   return (
@@ -116,7 +133,9 @@ export function InformeAnalisis({ muestras, config, temporada, generado, total }
       {total > muestras.length && <p className="no-imprimir text-sm text-amber-700">El informe trae {muestras.length} de {total} muestras: usa los filtros.</p>}
       <div ref={raiz} className="hoja-informe flex flex-col gap-4 overflow-x-auto print:block print:overflow-visible">
         {!grupos.length && <p className="text-center text-sm text-slate-500">No hay análisis con estos filtros.</p>}
-        {conResumen && grupos.length > 0 && <HojaResumen grupos={grupos} config={config} detalle={detalle} />}
+        {conResumen && Array.from({ length: Math.ceil(grupos.length / FILAS_RESUMEN) }, (_, i) => (
+          <HojaResumen key={i} grupos={grupos.slice(i * FILAS_RESUMEN, (i + 1) * FILAS_RESUMEN)} todos={grupos} config={config} detalle={detalle} />
+        ))}
         {grupos.map((g, i) => (
           <section key={g.turno_ciclo_id} className="hoja-pagina" data-hoja>
             <Membrete detalle={detalle} />
