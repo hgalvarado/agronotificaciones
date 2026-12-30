@@ -32,6 +32,7 @@ import { DetalleRegistroMotor, fechaCorta } from './DetalleRegistroMotor'
 import { FormAnularMotor, type AnulableMotor } from './FormAnularMotor'
 import { BarraVistaHistorial, HojaMotor, type VistaHistorial } from './HojaMotor'
 import { ResumenTemporada } from './ResumenTemporada'
+import { BotonHoja, useHojas } from './FotoHoja'
 import { FinHistorial, useCargaAlFinal, type HistorialPorPartes } from '@/components/campo/FinHistorial'
 import { EncabezadoDia } from '@/components/campo/EncabezadoDia'
 
@@ -52,6 +53,7 @@ export function PestanaHistorial({
   cola,
   estacion,
   yo,
+  usuarioId,
   motores,
   motorInicial,
   choferes,
@@ -70,6 +72,7 @@ export function PestanaHistorial({
   cola: Operacion[]
   estacion: Estacion
   yo: Persona
+  usuarioId: string
   motores: MotorEstacion[]
   /** Si llega, el historial abre ya filtrado a ese motor. */
   motorInicial?: string
@@ -150,6 +153,20 @@ export function PestanaHistorial({
     </>
   )
 
+  const hojas = useHojas(usuarioId, motores.map((m) => m.equipo_id))   // solo los de esta estación
+  // El botón de la foto va solo en los dos últimos registros de cada motor (la foto es siempre la última hoja)
+  const conBotonHoja = useMemo(() => {
+    const cuenta = new Map<string, number>()
+    const ids = new Set<string>()
+    const vivos = estado.registros.filter((r) => r.estacion_id === estacion.id && !r.anulado_at)
+    for (const r of vivos.sort((a, b) => b.fecha_hora.localeCompare(a.fecha_hora))) {
+      const n = cuenta.get(r.equipo_id) ?? 0
+      if (n < 2) ids.add(r.id)
+      cuenta.set(r.equipo_id, n + 1)
+    }
+    return ids
+  }, [estado.registros, estacion.id])
+
   const eventos = useMemo<Evento[]>(() => {
     const lista: Evento[] = []
     const alternar = (clave: string) => setAbierta((a) => (a === clave ? null : clave))
@@ -193,6 +210,7 @@ export function PestanaHistorial({
             }
             onToque={() => alternar(clave)}
             abierta={abierta === clave}
+            pie={conBotonHoja.has(r.id) ? <BotonHoja hoja={hojas.ultimas[r.equipo_id]} enEspera={hojas.enEspera.includes(r.equipo_id)} /> : undefined}
           >
             <DetalleRegistroMotor r={r} quien={nombreQuien(estado, r.registrado_por)} senales={s}>
               {acciones('motor_registro', 'mot_registro', r.id, `Registro del ${r.fecha.slice(8, 10)}/${r.fecha.slice(5, 7)}/${r.fecha.slice(0, 4)}`, Boolean(r.anulado_at), r)}
@@ -362,7 +380,7 @@ export function PestanaHistorial({
     }
     return lista
     // bucle-ok: depende de datos ya bajados y del estado de la propia pantalla; no consulta la red
-  }, [estado, estacion, senales, codigoDe, tanqueNombre, abierta, choferes, vehiculos, nombreEstacion, puede, puedeEliminar, motorTxt])
+  }, [estado, estacion, senales, codigoDe, tanqueNombre, abierta, choferes, vehiculos, nombreEstacion, puede, puedeEliminar, motorTxt, hojas.ultimas, hojas.enEspera, conBotonHoja])
 
   const visibles = useMemo(() => {
     // sql/198: con un motor elegido solo lo de ESE motor (la recepción va al motor que estaba en el tanque cuando se hizo)

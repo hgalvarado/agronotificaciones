@@ -53,6 +53,7 @@ export function FilaToque({
   onToque,
   abierta = false,
   children,
+  pie,
   atributos,
 }: {
   nivel: string
@@ -64,6 +65,8 @@ export function FilaToque({
   onToque?: () => void
   abierta?: boolean
   children?: ReactNode
+  /** Acciones siempre a la vista, aunque la fila esté cerrada. */
+  pie?: ReactNode
   atributos?: Record<string, string | boolean | undefined>
 }) {
   const cuerpo = (
@@ -91,6 +94,7 @@ export function FilaToque({
       ) : (
         <div className={clase}>{cuerpo}</div>
       )}
+      {pie}
       {abierta && children}
     </div>
   )

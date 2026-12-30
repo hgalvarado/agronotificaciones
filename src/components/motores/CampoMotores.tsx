@@ -50,6 +50,7 @@ import { PestanaHoy, type AccionHoy } from './PestanaHoy'
 import { DetalleMotor, PestanaMotores, type AccionMotor } from './PestanaMotores'
 import { DetalleTanque, PestanaTanques } from './PestanaTanques'
 import { AlinearVisor } from './AlinearVisor'
+import { enviarHojas } from '@/lib/motores/fotoHoja'
 import { VistaGeneral } from './VistaGeneral'
 import { FormCambiarTanque } from './FormCambiarTanque'
 import { ProveedorModoAcceso } from '@/lib/campo/modoAcceso'
@@ -127,6 +128,20 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
     }
     antes.current = pendientes
   }, [pendientes, actualizar, registradoEn])
+
+  // sql/271: las fotos de hoja que quedaron sin señal salen al abrir, al volver la conexión y al volver a la pantalla
+  const miId = usuarioId
+  useEffect(() => {
+    if (!miId) return
+    const enviar = () => { if (document.visibilityState === 'visible') void enviarHojas(miId) }
+    enviar()
+    window.addEventListener('online', enviar)
+    document.addEventListener('visibilitychange', enviar)
+    return () => {
+      window.removeEventListener('online', enviar)
+      document.removeEventListener('visibilitychange', enviar)
+    }
+  }, [miId])
 
   // Guardado en segundo plano que falló: el borrador sigue ahí
   useEffect(() => {
@@ -336,6 +351,7 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
               cola={cola}
               estacion={estacion}
               yo={estado.yo}
+              usuarioId={usuarioId}
               motores={motoresHistorial}
               motorInicial={motorHistorial}
               choferes={estado.choferes}
@@ -422,6 +438,7 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
           )}
           {motorVentana && ventana?.tipo === 'corregir' && me.registros.find((x) => x.id === ventana.registroId) && (
             <FormRegistroMotor
+              usuarioId={usuarioId}
               motor={motorVentana}
               estado={me}
               pendientes={cola}
@@ -438,6 +455,7 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
           )}
           {motorVentana && ventana?.tipo === 'registro' && (
             <FormRegistroMotor
+              usuarioId={usuarioId}
               motor={motorVentana}
               estado={me}
               pendientes={cola}

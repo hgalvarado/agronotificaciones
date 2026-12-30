@@ -19,6 +19,8 @@ import { contarLetras } from '@/lib/fertirriego/corregir'
 import type { Estacion, Operacion, Persona, PermisoHistorico } from '@/lib/fertirriego/tipos'
 import { avisoTanqueRegistro, entradasTras, exentoDeAlertasCuadre, fechaPropuesta, fechasRegistradas, libroConCola, predecir, resumenRegistro, saldoLibro, textoGalones, visorIniEsperado, visorInicialPropuesto } from '@/lib/motores/cuadre'
 import { useConfirmarSuma } from './ConfirmarSuma'
+import { FotoEnRegistro } from './FotoHoja'
+import { enviarHojas, guardarHoja } from '@/lib/motores/fotoHoja'
 import { recibidoEnDia, type EstadoMotores, type MotorEstacion, type OperacionPendienteMotor, type RegistroMotor } from '@/lib/motores/estado'
 import { armarRegistroDiario, calcularRegistro, proponerInicial } from '@/lib/motores/registroDiario'
 import { sumarDias } from '@/lib/motores/historial'
@@ -84,6 +86,7 @@ export function FormRegistroMotor({
   pendientes,
   estacion,
   yo,
+  usuarioId,
   historico,
   corregir,
   motivoOpcional = false,
@@ -98,6 +101,8 @@ export function FormRegistroMotor({
   pendientes: OperacionPendienteMotor[]
   estacion: Estacion
   yo: Persona
+  /** Dueño de la cola de fotos de la hoja. */
+  usuarioId: string
   /** sql/140: permiso temporal «Registro histórico» de esta estación (si lo tiene, se ofrece la casilla). */
   historico?: PermisoHistorico | null
   /** Solo administrador: corrige un registro ya guardado (se anula el viejo y se guarda el corregido, con motivo). */
@@ -117,6 +122,7 @@ export function FormRegistroMotor({
   const t0 = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v))
   const b = borrador.inicial
   const [motivo, setMotivo] = useState('')
+  const [fotoHoja, setFotoHoja] = useState<string | null>(null)
   // 194: «Registrar día» nunca propone un día que ya tiene registro (ayer si está libre; si no, hoy)
   const [fecha, setFecha] = useState(() => b?.fecha ?? c0?.fecha ?? fechaPropuesta(fechasRegistradas(estado, motor.equipo_id, pendientes), hoyIso(), ayerIso()) ?? hoyIso())
   const [horoIni, setHoroIni] = useState<string | null>(b?.horoIni ?? (c0 ? t0(c0.horo_ini) : null))
@@ -317,10 +323,17 @@ export function FormRegistroMotor({
           enNombreDe: nombreDe,
           resumen: `${corregir && !silencio ? 'Registro CORREGIDO' : esHistorico ? 'Registro HISTÓRICO' : 'Registrar el día de trabajo'} · ${motor.codigo} · ${fmtFecha(fecha).slice(0, 5)}${calc.horas !== null ? ` · ${calc.horas} h` : ''}`,
         })
+        // La foto queda en la cola del teléfono junto con el día; si no hay señal sale después
+        if (fotoHoja) {
+          if (!(await guardarHoja(usuarioId, motor.equipo_id, estacion.id, fotoHoja))) return 'No se pudo guardar la foto en el teléfono. Libera espacio o quítala para guardar el día.'
+          void enviarHojas(usuarioId)
+        }
         return [nuevo]
       }}
     >
       {dialogo}
+      {/* arriba del todo: la foto es nueva para ellos y abajo no la veían */}
+      <FotoEnRegistro foto={fotoHoja} onFoto={setFotoHoja} />
       {!motor.tanque && !corregir && (
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-inset ring-amber-600/20" data-aviso-sin-tanque>
           Este motor no tiene tanque ahora. El consumo del día se asienta en el tanque que tenía en esa fecha; si no tenía, no se podrá guardar.
