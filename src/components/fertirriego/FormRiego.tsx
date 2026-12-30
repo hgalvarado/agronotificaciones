@@ -16,6 +16,11 @@ import { entenderRiego, mismoMotivo } from '@/lib/riego/voz'
 import { FichaTurno } from './FichaTurno'
 
 const haceDias = (n: number) => new Date(Date.parse(`${hoyIso()}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
+// 0.33 → «20 min», 1.5 → «1 h 30 min»
+const enMinutos = (h: number) => {
+  const min = Math.round(h * 60)
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`
+}
 const numero = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 })
 
 export function FormRiego({
@@ -82,7 +87,7 @@ export function FormRiego({
   const falta = !turno
     ? 'Falta: qué turno regaste.'
     : !(horas > 0 && horas <= 24)
-      ? 'Las horas van de 0.5 a 24.'
+      ? 'Pon las horas: más de 0 y hasta 24.'
       : !motivo
         ? 'Falta: el motivo.'
         : !fecha || fecha > hoyIso()
@@ -164,7 +169,10 @@ export function FormRiego({
         {turno && yaEseDia > 0 && <p className="text-sm font-semibold text-sky-800">Ese día ya tiene {numero(yaEseDia)} h: esto se suma.</p>}
 
         <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-inset ring-slate-300">
-          <span className="text-base font-semibold text-slate-900">Horas</span>
+          <span className="text-base font-semibold text-slate-900">
+            Horas
+            {horas > 0 && horas % 1 !== 0 && <span className="block text-sm font-medium text-slate-600" data-en-minutos>= {enMinutos(horas)}</span>}
+          </span>
           <Contador valor={horas} onCambiar={setHoras} paso={0.5} etiqueta="horas de riego" />
         </div>
 

@@ -6,7 +6,7 @@
  * el paso actual y el estado con fondo suave (excepción aprobada: usabilidad antes que elegancia).
  */
 
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { IconChevronLeft, IconChevronRight, IconGota } from '@/components/ui/Icons'
 
 /* ---------- iconos propios del kit (trazo grueso, se leen al sol) ---------- */
@@ -195,6 +195,9 @@ export function PieAsistente({
 
 /* ---------- contador − / + (sin teclear) ---------- */
 export function Contador({ valor, onCambiar, min = 0, paso = 1, etiqueta }: { valor: number; onCambiar: (n: number) => void; min?: number; paso?: number; etiqueta: string }) {
+  // Lo que se va tecleando se conserva («1.», «0,»); si el valor cambia por fuera (botones, voz), manda el valor
+  const [texto, setTexto] = useState<string | null>(null)
+  const visto = texto !== null && Number(texto.replace(',', '.')) === valor ? texto : String(valor)
   const menos = () => onCambiar(Math.max(min, Math.round((valor - paso) * 1000) / 1000))
   const mas = () => onCambiar(Math.round((valor + paso) * 1000) / 1000)
   return (
@@ -204,10 +207,16 @@ export function Contador({ valor, onCambiar, min = 0, paso = 1, etiqueta }: { va
       </button>
       <input
         inputMode="decimal"
-        value={String(valor)}
+        value={visto}
+        onFocus={(e) => e.target.select()}
+        onBlur={() => setTexto(null)}
         onChange={(e) => {
-          const n = Number(e.target.value.replace(',', '.'))
-          if (Number.isFinite(n) && n >= min) onCambiar(n)
+          const t = e.target.value
+          if (!/^\d*([.,]\d*)?$/.test(t)) return
+          const n = Number(t.replace(',', '.'))
+          if (!Number.isFinite(n) || n < min) return
+          setTexto(t)
+          onCambiar(n)
         }}
         aria-label={etiqueta}
         className="h-12 w-16 rounded-xl bg-white text-center text-xl font-semibold text-slate-900 ring-1 ring-inset ring-slate-300"

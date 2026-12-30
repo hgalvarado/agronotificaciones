@@ -18,3 +18,12 @@ test('una fecha dicha no se toma como turno', () => assert.deepEqual(entenderRie
 
 test('un motivo agregado se reconoce al decirlo', () => assert.equal(entenderRiego('el trece una hora lavado de sales', ['T1001-T13'], ['Lavado de sales']).motivo, 'Lavado de sales'))
 test('no se duplica un motivo escrito distinto', () => assert.equal(mismoMotivo('  refrescámiento', ['Refrescamiento']), 'Refrescamiento'))
+
+caso('el trece 20 minutos', { turnos: ['T1001-T13'], horas: 0.33, motivo: null, dia: 0 })
+caso('el trece veinte minutos', { turnos: ['T1001-T13'], horas: 0.33, motivo: null, dia: 0 })
+caso('el catorce una hora y veinte minutos', { turnos: ['T1001-T14'], horas: 1.33, motivo: null, dia: 0 })
+caso('el catorce hora y 15 minutos', { turnos: ['T1001-T14'], horas: 1.25, motivo: null, dia: 0 })
+caso('el trece 2 horas 40 minutos', { turnos: ['T1001-T13'], horas: 2.67, motivo: null, dia: 0 })
+caso('el trece un cuarto de hora', { turnos: ['T1001-T13'], horas: 0.25, motivo: null, dia: 0 })
+caso('el trece hora y cuarto', { turnos: ['T1001-T13'], horas: 1.25, motivo: null, dia: 0 })
+caso('el trece noventa minutos', { turnos: ['T1001-T13'], horas: 1.5, motivo: null, dia: 0 })

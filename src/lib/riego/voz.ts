@@ -5,7 +5,7 @@ export type Entendido = { turnos: string[]; horas: number | null; motivo: string
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
 const UNIDADES = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciseis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiuno', 'veintidos', 'veintitres', 'veinticuatro', 'veinticinco', 'veintiseis', 'veintisiete', 'veintiocho', 'veintinueve', 'treinta']
-const NUMERO: Record<string, number> = { un: 1, una: 1, cuarenta: 40, cincuenta: 50 }
+const NUMERO: Record<string, number> = { un: 1, una: 1, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90 }
 UNIDADES.forEach((p, i) => (NUMERO[p] = i))
 
 /** Minúsculas, sin acentos ni puntuación (menos el punto decimal) y con los números en cifras. */
@@ -53,6 +53,15 @@ export function entenderRiego(frase: string, turnos: string[], agregados: string
     t = t.replace(m[0], ' ')
   }
   const cuantas = (x: string) => (x === 'un' || x === 'una' ? 1 : Number(x))
+  // «1 hora y 20 minutos», «hora y cuarto», «cuarto de hora»: van antes para que los minutos no se pierdan
+  const horasDe = (min: number) => Math.round((min / 60) * 100) / 100
+  // ante «hora» en singular solo cuenta «una» o «1»: en «14, hora y 15 minutos» el 14 es un turno
+  sacar(/\b(?:(\d+) horas|(1|un|una) hora) (?:y |con )?(\d+) minutos?\b/, (m) => cuantas(m[1] ?? m[2]) + horasDe(Number(m[3])))
+  sacar(/\bhora (?:y |con )(\d+) minutos?\b/, (m) => 1 + horasDe(Number(m[1])))
+  sacar(/\b(1|un|una) hora y cuarto\b/, () => 1.25)
+  sacar(/\b(\d+) horas y cuarto\b/, (m) => Number(m[1]) + 0.25)
+  sacar(/\bhora y cuarto\b/, () => 1.25)
+  sacar(/\b(?:un )?cuarto de hora\b/, () => 0.25)
   // «14, hora y media»: ante «hora» en singular solo cuenta «una» o «1»; el 14 es un turno
   sacar(/\b(1|un|una) hora y media\b/, () => 1.5)
   sacar(/\b(\d+) horas y media\b/, (m) => Number(m[1]) + 0.5)
@@ -60,7 +69,7 @@ export function entenderRiego(frase: string, turnos: string[], agregados: string
   sacar(/\bhora y media\b/, () => 1.5)
   sacar(/\bmedia hora\b/, () => 0.5)
   sacar(/\b(\d+(?:\.\d+)?|un|una) horas?\b/, (m) => cuantas(m[1]))
-  sacar(/\b(\d+) minutos\b/, (m) => Math.round((Number(m[1]) / 60) * 100) / 100)
+  sacar(/\b(\d+) minutos?\b/, (m) => horasDe(Number(m[1])))
 
   const dichos = new Set((t.match(/\b\d+\b/g) ?? []).map(Number))
   // Se riega UN turno a la vez: si salen dos, la pantalla pide tocar cuál
