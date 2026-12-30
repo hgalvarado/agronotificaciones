@@ -132,9 +132,10 @@ export function BotonHoja({ hoja, enEspera }: { hoja?: HojaUltima; enEspera: boo
 const MIN = 1, MAX = 5
 const limitar = (z: number) => Math.min(MAX, Math.max(MIN, z))
 
-/** Foto a pantalla completa: botones − / +, dos dedos o doble toque para acercar; arrastrando se recorre. */
+/** Foto a pantalla completa, entera al abrir (en la computadora no se estira a lo ancho): botones − / +, dos dedos o doble toque para acercar; arrastrando se recorre. */
 function VisorFoto({ url, onCerrar }: { url: string; onCerrar: () => void }) {
   const [zoom, setZoom] = useState(1)
+  const [proporcion, setProporcion] = useState(1) // ancho / alto de la foto
   const pellizco = useRef<{ distancia: number; zoom: number } | null>(null)
   const separacion = (t: React.TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)
 
@@ -147,17 +148,19 @@ function VisorFoto({ url, onCerrar }: { url: string; onCerrar: () => void }) {
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Foto de la hoja" className="fixed inset-0 z-[100] flex flex-col bg-black" data-visor-hoja>
       <div
-        className="flex-1 overflow-auto"
-        style={{ touchAction: 'pan-x pan-y' }}
+        className="flex min-h-0 flex-1 overflow-auto"
+        style={{ touchAction: 'pan-x pan-y', containerType: 'size' }}
         onTouchStart={(e) => { if (e.touches.length === 2) pellizco.current = { distancia: separacion(e.touches), zoom } }}
         onTouchMove={(e) => { const p = pellizco.current; if (p && e.touches.length === 2) setZoom(limitar(p.zoom * separacion(e.touches) / p.distancia)) }}
         onTouchEnd={() => { pellizco.current = null }}
         onDoubleClick={() => setZoom((z) => (z > 1 ? 1 : 2.5))}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- enlace firmado de corta duración */}
-        <img src={url} alt="Última foto de la hoja del motor" draggable={false} className="max-w-none" style={{ width: `${zoom * 100}%` }} />
+        <img src={url} alt="Última foto de la hoja del motor" draggable={false} className="m-auto h-auto max-w-none shrink-0"
+          onLoad={(e) => setProporcion(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight || 1)}
+          style={{ width: `calc(min(100cqw, 100cqh * ${proporcion}) * ${zoom})` }} />
       </div>
-      <div className="grid grid-cols-3 gap-2 p-2">
+      <div className="mx-auto grid w-full max-w-xl grid-cols-3 gap-2 p-2">
         <Boton variante="secundario" className="min-h-14 text-2xl" onClick={() => setZoom((z) => limitar(z / 1.5))} disabled={zoom <= MIN} aria-label="Alejar" data-alejar><span className="text-3xl font-bold leading-none">−</span></Boton>
         <Boton variante="secundario" className="min-h-14 text-2xl" onClick={() => setZoom((z) => limitar(z * 1.5))} disabled={zoom >= MAX} aria-label="Acercar" data-acercar><span className="text-3xl font-bold leading-none">+</span></Boton>
         <Boton className="min-h-14" onClick={onCerrar} data-cerrar-visor>Cerrar</Boton>
