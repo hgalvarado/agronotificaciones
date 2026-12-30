@@ -70,6 +70,11 @@ export function AdminNav({
     return [...deSecciones, ...deCatalogos]
   }, [secciones, catalogos, grupos])
 
+  // Lo guardado en el navegador puede apuntar a una pantalla que ya no existe o que se quitó del rol.
+  const existentes = new Set(entradas.map((e) => e.href))
+  const favoritos = prefs.favoritos.filter((e) => existentes.has(e.href))
+  const recientes = prefs.recientes.filter((e) => existentes.has(e.href))
+
   const esActivo = (href: string) => {
     const [ruta, q] = href.split('?')
     if (!q) return pathname.startsWith(ruta) && !(ruta === RUTA_CATALOGOS && catalogoActivo)
@@ -155,7 +160,7 @@ export function AdminNav({
       grupos={grupos}
       catalogos={catalogos}
       conteos={conteos}
-      prefs={prefs}
+      prefs={{ ...prefs, favoritos, recientes }}
       cambiar={cambiar}
       consulta={consulta}
       setConsulta={(v) => {
@@ -324,22 +329,22 @@ function PanelArbol(p: PanelProps) {
         </section>
       ) : (
         <>
-          {prefs.favoritos.length > 0 && (
+          {p.prefs.favoritos.length > 0 && (
             <section aria-label="Favoritos">
               <TituloSeccion>Favoritos</TituloSeccion>
               <ul className="flex flex-col gap-0.5">
-                {prefs.favoritos.map((f) => (
+                {p.prefs.favoritos.map((f) => (
                   <li key={f.href}>{fila(f, { contexto: true })}</li>
                 ))}
               </ul>
             </section>
           )}
 
-          {prefs.recientes.length > 0 && (
+          {p.prefs.recientes.length > 0 && (
             <section aria-label="Recientes">
               <TituloSeccion>Recientes</TituloSeccion>
               <ul className="flex flex-col gap-0.5">
-                {prefs.recientes.map((r) => (
+                {p.prefs.recientes.map((r) => (
                   <li key={r.href}>{fila(r, { contexto: true })}</li>
                 ))}
               </ul>

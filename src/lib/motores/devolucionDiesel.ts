@@ -32,7 +32,7 @@ export function armarDevolucionDiesel(args: {
   if (!motivo) return { error: 'Escribe el motivo de la devolución.' }
   if (!args.choferId) return { error: 'Indica quién retiró el diésel (chofer o persona).' }
   if (!args.vehiculoId) return { error: 'Indica en qué vehículo se llevan el diésel (placa o identificación).' }
-  if (!(args.vehiculoTipo ?? '').trim()) return { error: 'El vehículo no tiene tipo (camión, carro, tractor...) en el catálogo: complétalo en Administración › Choferes y catálogos de campo.' }
+  if (!(args.vehiculoTipo ?? '').trim()) return { error: 'El vehículo no tiene tipo (camión, carro, tractor...) en el catálogo: se completa en AGL (AgroNotificaciones › Vehículos).' }
   return {
     datos: {
       estacion_id: args.estacionId,

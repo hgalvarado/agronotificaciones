@@ -56,6 +56,8 @@ export type CampoCatalogo = {
    * escribe el nombre en el buscador del selector y se crea desde ahí.
    */
   catalogo?: { tabla: string; campo?: string }
+  /** El dato viene de AGL: se ve pero no se cambia aquí. */
+  deAgl?: boolean
 }
 
 type Fila = Record<string, string | number | boolean | null>
@@ -121,7 +123,10 @@ function SelectorArray({
 }
 
 /** Catálogos que AGL publica: no se crean filas nuevas desde otros catálogos. */
-const CATALOGOS_DE_AGL = new Set(['departamentos', 'puestos_trabajo', 'familias_equipo', 'equipos'])
+const CATALOGOS_DE_AGL = new Set([
+  'departamentos', 'puestos_trabajo', 'familias_equipo', 'equipos', 'zonas', 'temporadas', 'turnos', 'estaciones_riego', 'tareas_sap',
+  'procesos_sap', 'materiales',
+])
 
 export function CatalogoTable({
   tabla,
@@ -134,7 +139,7 @@ export function CatalogoTable({
   relaciones,
   detalle,
   encabezado,
-  administradoEn,
+  sinAlta,
 }: {
   tabla: string
   /** Nombre visible del catálogo; se usa en la plantilla y el importador. */
@@ -164,8 +169,8 @@ export function CatalogoTable({
   detalle?: DetalleCatalogo
   /** Título y migas de la pantalla, a la izquierda de la barra de la tabla. */
   encabezado?: React.ReactNode
-  /** Pantalla de AGL que administra este catálogo: se avisa arriba de la tabla. */
-  administradoEn?: string
+  /** No se agrega, importa ni elimina (las filas vienen de AGL); el texto es el aviso que se muestra. */
+  sinAlta?: string
 }) {
   const supabase = createClient()
   const router = useRouter()
@@ -176,7 +181,7 @@ export function CatalogoTable({
 
   const efectivos: PermisosTabla = {
     editar: !soloLectura && permisos?.editar !== false,
-    eliminar: !soloLectura && permisos?.eliminar !== false,
+    eliminar: !soloLectura && !sinAlta && permisos?.eliminar !== false,
     descargar: permisos?.descargar !== false,
   }
 
@@ -215,7 +220,7 @@ export function CatalogoTable({
         : undefined,
     // Un array no se escribe en una celda de una línea: se elige en el
     // selector múltiple, que es el mismo control del resto del sistema.
-    editable: c.tipo !== 'multiseleccion',
+    editable: c.tipo !== 'multiseleccion' && !c.deAgl,
     render:
       c.tipo === 'multiseleccion'
         ? (f) => (
@@ -293,12 +298,9 @@ export function CatalogoTable({
 
   return (
     <>
-      {administradoEn && (
-        <div
-          role="note"
-          className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
-        >
-          Se administra en AGL ({administradoEn}). Aquí es solo de lectura: lo que cambies en AGL llega al publicar a campo.
+      {sinAlta && (
+        <div role="note" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          {sinAlta}
         </div>
       )}
       <TablaAvanzada
@@ -330,14 +332,14 @@ export function CatalogoTable({
             : undefined
         }
         acciones={
-          !soloLectura && (
+          !soloLectura && !sinAlta && (
             <Boton variante="secundario" onClick={() => setAbrirImportar(true)}>
               Importar
             </Boton>
           )
         }
         accionPrincipal={
-          !soloLectura && (
+          !soloLectura && !sinAlta && (
             <Boton onClick={() => setAbrirNuevo(true)}>
               <IconPlus className="h-4 w-4" />
               Agregar

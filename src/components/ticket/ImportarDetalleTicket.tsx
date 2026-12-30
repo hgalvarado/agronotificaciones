@@ -412,7 +412,7 @@ export function ImportarDetalleTicket({
         {sinCatalogos && (
           <Alerta tono="ambar">
             {catalogos.lotes.length === 0
-              ? 'Este ticket no tiene temporada, o su temporada no tiene lotes asignados. Asígnalos en Lotes de la temporada antes de cargar el detalle.'
+              ? 'Este ticket no tiene temporada, o su temporada no tiene lotes asignados. Créalos en AGL y publica a campo antes de cargar el detalle.'
               : 'No hay equipos en el catálogo.'}
           </Alerta>
         )}

@@ -58,11 +58,16 @@ test('lo guardado se lee con cuidado: datos raros no rompen', () => {
 
 test('arbol de catalogos: solo los bloques que se pueden ver, con nombres y enlaces', () => {
   const todo = arbolDeclarado(() => true)
-  assert.equal(todo.length, 5)
-  const eq = todo[0].items.find((i) => i.key === 'equipos')
-  assert.equal(eq.etiqueta, 'Equipos')
-  assert.equal(eq.href, '/admin/catalogos?catalogo=equipos')
+  assert.equal(todo.length, 4)
+  const eq = todo[0].items.find((i) => i.key === 'implementos')
+  assert.equal(eq.etiqueta, 'Implementos')
+  assert.equal(eq.href, '/admin/catalogos?catalogo=implementos')
   assert.equal(todo[0].items.find((i) => i.key === 'tarifas').href, '/admin/tarifas')
-  const sap = arbolDeclarado((p) => p === 'catalogo_sap')
-  assert.deepEqual(sap.map((b) => b.key), ['sap'])
+  assert.deepEqual(arbolDeclarado((p) => p === 'catalogo_labores').map((b) => b.key), ['labores'])
+})
+
+test('arbol de catalogos: lo que se mantiene en AGL no aparece', () => {
+  const claves = arbolDeclarado(() => true).flatMap((b) => b.items.map((i) => i.key))
+  for (const k of ['zonas', 'temporadas', 'turnos', 'estaciones_riego', 'equipos', 'familias', 'puestos_trabajo', 'departamentos', 'tareas_sap', 'procesos'])
+    assert.ok(!claves.includes(k), k)
 })

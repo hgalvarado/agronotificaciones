@@ -262,7 +262,7 @@ export const TEMAS: Tema[] = [
   {
     id: 'chofer', modulo: 'fertirriego', pregunta: '¿Cómo agrego un chofer o un vehículo que no está?',
     otras: ['el chofer que vino no está en la lista', 'el chofer no aparece', 'vehículo nuevo', 'poner otra placa', 'corregir nombre del chofer'],
-    pasos: ['Al «Recibir», en la lista toca «Agregar chofer» o agrega el vehículo.', 'Para corregir nombres: Administración › «Choferes y catálogos de campo».'],
+    pasos: ['Al «Recibir», en la lista toca «Agregar chofer» o agrega el vehículo.', 'Corregir nombres o quitar repetidos se hace en la oficina (AGL).'],
     ir: FERT, permiso: ['fertirriego:recibir', 'fertirriego:gestionar_choferes'],
   },
   {

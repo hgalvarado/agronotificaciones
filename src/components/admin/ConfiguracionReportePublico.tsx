@@ -201,7 +201,7 @@ export function ConfiguracionReportePublico({
         >
           {departamentosDisponibles.length === 0 && (
             <p className="text-sm text-slate-400">
-              No hay departamentos en el catálogo. Créalos en Catálogos → Departamentos.
+              No hay departamentos en el catálogo. Se crean en AGL y llegan al publicar a campo.
             </p>
           )}
           {departamentosDisponibles.map((d) => (

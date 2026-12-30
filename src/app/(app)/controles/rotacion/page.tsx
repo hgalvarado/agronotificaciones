@@ -50,7 +50,7 @@ export default async function RotacionPage({
   if (!temporada) {
     return (
       <div className="mx-auto max-w-4xl p-4 lg:p-6">
-        <Alerta tono="ambar">No hay temporadas creadas. Ve a Catálogos → Temporadas.</Alerta>
+        <Alerta tono="ambar">No hay temporadas creadas. Se crean en AGL y llegan al publicar a campo.</Alerta>
       </div>
     )
   }

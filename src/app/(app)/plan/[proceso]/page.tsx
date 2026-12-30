@@ -108,7 +108,7 @@ export default async function PlanProcesoPage({
   if (!temporadaId) {
     return (
       <div className="mx-auto max-w-5xl p-4 lg:p-6">
-        <Alerta tono="ambar">No hay temporadas creadas. Ve a Catálogos → Temporadas.</Alerta>
+        <Alerta tono="ambar">No hay temporadas creadas. Se crean en AGL y llegan al publicar a campo.</Alerta>
       </div>
     )
   }

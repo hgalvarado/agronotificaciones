@@ -1313,7 +1313,7 @@ export function textoMotivoPrecio(motivo: PrecioMaterial['motivo']): string | nu
     case 'fuera_de_vigencia':
       return 'Ese químico tiene precios, pero ninguno cubre la fecha de aplicación.'
     case 'sin_tasa':
-      return 'El precio está en dólares y la temporada no tiene tasa de cambio. Se escribe en Catálogos → Temporadas.'
+      return 'El precio está en dólares y la temporada no tiene tasa de cambio. Se escribe en AGL (Base de datos › Temporadas) y se publica a campo.'
     default:
       return null
   }

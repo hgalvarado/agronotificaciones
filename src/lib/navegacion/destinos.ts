@@ -132,7 +132,6 @@ export function catalogoDestinos(pantallasMenu: PantallaDeMenu[], pantallasCatal
     { clave: 'usuarios', href: '/admin/usuarios', etiqueta: 'Usuarios', icono: 'usuario', requiere: ['usuarios'], seccion: adm },
     // Pantallas de Administración que el menú de siempre no tenía (se entraba por la barra de Administración)
     { clave: 'catalogo_labores', href: '/admin/labores', etiqueta: 'Catálogo de labores', icono: 'ajustes', requiere: ['catalogo_labores'], seccion: adm },
-    { clave: 'lotes', href: '/admin/lotes', etiqueta: 'Lotes', icono: 'mappin', requiere: ['lotes'], seccion: adm },
     { clave: 'historico', href: '/admin/historico', etiqueta: 'Carga histórica', icono: 'reloj', requiere: ['historico'], seccion: adm },
     { clave: 'tarifas', href: '/admin/tarifas', etiqueta: 'Tarifas', icono: 'dinero', requiere: ['tarifas'], seccion: adm },
     { clave: 'admin_contadores', href: '/admin/contadores', etiqueta: 'Contadores', icono: 'gauge', requiere: ['catalogo_equipos'], seccion: adm },
@@ -177,14 +176,6 @@ export function catalogoDestinos(pantallasMenu: PantallaDeMenu[], pantallasCatal
       etiqueta: 'Bitácora de errores',
       icono: 'campana',
       requiere: ['errores:ver'],
-      seccion: adm,
-    },
-    {
-      clave: 'admin_fert_catalogos',
-      href: '/admin/fertirriego-catalogos',
-      etiqueta: 'Choferes y catálogos de campo',
-      icono: 'tractor',
-      requiere: ['fertirriego:gestionar_choferes'],
       seccion: adm,
     },
   ]

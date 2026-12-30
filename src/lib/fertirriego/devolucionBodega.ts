@@ -39,7 +39,7 @@ export function armarDevolucionBodega(args: {
   if (!motivo) return { error: 'Escribe el motivo de la devolución.' }
   if (!args.choferId) return { error: 'Indica quién retiró el producto (chofer o persona).' }
   if (!args.vehiculoId) return { error: 'Indica en qué vehículo se llevan el producto (placa o identificación).' }
-  if (!(args.vehiculoTipo ?? '').trim()) return { error: 'El vehículo no tiene tipo (camión, carro, tractor...) en el catálogo: complétalo en Administración › Choferes y catálogos de campo.' }
+  if (!(args.vehiculoTipo ?? '').trim()) return { error: 'El vehículo no tiene tipo (camión, carro, tractor...) en el catálogo: se completa en AGL (AgroNotificaciones › Vehículos).' }
   const lineas = (args.lineas ?? []).filter((l) => l.material_id && Number.isFinite(Number(l.cantidad)) && Number(l.cantidad) > 0)
   if (lineas.length === 0) return { error: SIN_PRODUCTOS_DEVOLUCION }
   return {

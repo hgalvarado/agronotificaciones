@@ -25,48 +25,32 @@ export default async function CatalogosPage() {
   if (!GRUPOS.some((g) => puedeVerBloque(g.pantalla))) redirect('/')
 
   const [
-    { data: zonas },
-    { data: familias },
-    { data: equipos },
     { data: implementos },
     { data: operadores },
     { data: categoriasLabor },
     { data: tareasSap },
-    { data: temporadas },
-    { data: departamentos },
     { data: puestos },
     { data: labores },
     { data: proveedores },
-    { data: procesos },
     sondaProveedoresLabor,
     sondaSeguimiento,
     { data: implementosFisicos },
     { data: variedades },
     { data: materiales },
-    sondaContador,
     sondaPerfil,
-    { data: turnosCatalogo },
-    { data: estacionesRiego },
     { data: productos },
     { data: objetivosControl },
   ] = await Promise.all([
-    supabase.from('zonas').select('*').order('nombre'),
-    supabase.from('familias_equipo').select('*').order('nombre'),
-    supabase.from('equipos').select('*').not('codigo', 'like', 'PRUEBA-M-%').order('codigo'),
     supabase.from('implementos').select('*').order('nombre'),
     supabase.from('operadores').select('*').order('nombre'),
     supabase.from('categorias_labor').select('*').order('nombre'),
     supabase.from('tareas_sap').select('*').order('codigo'),
-    supabase.from('temporadas').select('*').order('nombre'),
-    supabase.from('departamentos').select('*').order('nombre'),
     supabase.from('puestos_trabajo').select('*').order('operacion_sap'),
     supabase.from('labores').select('*').order('nombre'),
     // Los proveedores llegan con la migración 12; si todavía no se ha
     // corrido, la pestaña simplemente sale vacía en vez de tumbar la
     // pantalla completa.
     supabase.from('proveedores').select('*').order('nombre'),
-    // Llegan con la migración 13.
-    supabase.from('procesos_sap').select('*').order('orden'),
     // Sonda de la migración 15: si las columnas todavía no existen, las
     // dos casillas de proveedor no se ofrecen. Mostrar una columna que
     // la base no tiene sólo consigue que el interruptor falle al tocarlo.
@@ -82,16 +66,10 @@ export default async function CatalogosPage() {
     // vacía en vez de tumbar la pantalla completa.
     supabase.from('variedades').select('*').order('nombre'),
     supabase.from('materiales').select('*').order('codigo'),
-    // Sonda de la migración 38: enseñar una columna que la base no tiene
-    // sólo consigue que la celda falle al tocarla.
-    supabase.from('equipos').select('contador_sap').limit(1),
     // Sonda de la migración 47: sin ella la columna de perfil no se
     // ofrece. Enseñar una columna que la base no tiene sólo consigue que
     // la celda falle al tocarla.
     supabase.from('operadores').select('tipo_perfil').limit(1),
-    // Llegan con la migración 41.
-    supabase.from('turnos').select('*').order('codigo'),
-    supabase.from('estaciones_riego').select('*').order('nombre'),
     // Llegan con la migración 51. Si no está corrida, la pestaña sale
     // vacía en vez de tumbar la pantalla completa.
     supabase.from('catalogo_productos').select('*').order('nombre'),
@@ -100,27 +78,10 @@ export default async function CatalogosPage() {
     supabase.from('objetivos_control').select('*').order('nombre'),
   ])
 
-  const soportaContador = !sondaContador.error
   const soportaPerfil = !sondaPerfil.error
   const soportaProveedoresLabor = !sondaProveedoresLabor.error
   const soportaSeguimiento = !sondaSeguimiento.error
 
-  // Las zonas alimentan el selector del catálogo de turnos: cada turno
-  // riega normalmente en una, y es la que la captura propone.
-  const opcionesZona = (zonas ?? []).map((z) => ({
-    value: z.id as string,
-    label: z.nombre as string,
-  }))
-
-  // Las familias alimentan el selector dentro del catálogo de equipos,
-  // para poder asignarla en el mismo momento en que se crea el equipo.
-  const opcionesFamilia = (familias ?? []).map((f) => ({
-    value: f.id as string,
-    label: f.nombre as string,
-  }))
-
-  // Los puestos de trabajo llevan la operación SAP; se enlazan tanto desde
-  // implementos como desde familias de equipo.
   const opcionesPuesto = (puestos ?? []).map((p) => ({
     value: p.id as string,
     label: `${p.codigo} · ${String(p.operacion_sap ?? '').padStart(4, '0')}`,
@@ -133,16 +94,6 @@ export default async function CatalogosPage() {
     label: c.nombre as string,
   }))
 
-  // Los procesos alimentan el selector del catálogo de tareas SAP. Es la
-  // vinculación que decide en qué plan entra el avance de cada tarea: una
-  // tarea sin proceso no suma en ningún plan.
-  const opcionesProceso = (procesos ?? []).map((p) => ({
-    value: p.id as string,
-    label: `${p.codigo} · ${p.nombre}`,
-  }))
-
-  // Estas dos alimentan las listas desplegables de la plantilla de
-  // labores y la resolución de nombres al importar.
   const opcionesTarea = (tareasSap ?? []).map((t) => ({
     value: t.id as string,
     label: `${t.codigo} · ${t.nombre}`,
@@ -188,44 +139,6 @@ export default async function CatalogosPage() {
   }))
 
   const pestanas: PestanaCatalogo[] = [
-    {
-      key: 'equipos',
-      clave: 'codigo',
-      label: 'Equipos',
-      tabla: 'equipos',
-      campos: [
-        { key: 'codigo', label: 'Código', tipo: 'text', requerido: true },
-        { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true },
-        { key: 'familia_id', label: 'Familia', tipo: 'select', opciones: opcionesFamilia },
-        { key: 'distrito', label: 'Distrito', tipo: 'text' },
-        // Llega con la migración 38. Es sólo de consulta aquí: quien la
-        // mueve de verdad es el historial de contadores, que además deja
-        // constancia de cuándo se cambió y por qué.
-        ...(soportaContador
-          ? [{ key: 'contador_sap', label: 'Contador SAP', tipo: 'text' as const }]
-          : []),
-        { key: 'comentario', label: 'Observaciones', tipo: 'text' },
-        { key: 'activo', label: 'Activo', tipo: 'checkbox' },
-      ],
-      filas: equipos ?? [],
-    },
-    {
-      key: 'familias',
-      clave: 'nombre',
-      label: 'Familias de equipo',
-      tabla: 'familias_equipo',
-      campos: [
-        { key: 'nombre', label: 'Familia', tipo: 'text', requerido: true },
-        {
-          key: 'puesto_trabajo_id',
-          label: 'Puesto trabajo · Oper',
-          tipo: 'select',
-          opciones: opcionesPuesto,
-        },
-        { key: 'activo', label: 'Activo', tipo: 'checkbox' },
-      ],
-      filas: familias ?? [],
-    },
     {
       key: 'implementos',
       clave: 'codigo',
@@ -321,6 +234,7 @@ export default async function CatalogosPage() {
     },
     {
       key: 'materiales',
+      sinAlta: 'El código, el nombre, el grupo y el alta vienen de AGL. Aquí se completan precios, ingrediente activo, etiquetas y objetivos.',
       clave: 'codigo',
       label: 'Materiales',
       tabla: 'materiales',
@@ -329,9 +243,9 @@ export default async function CatalogosPage() {
       // no cabe en una celda (migración 61).
       detalle: 'precios_material',
       campos: [
-        { key: 'codigo', label: 'Código', tipo: 'text', requerido: true },
-        { key: 'descripcion', label: 'Descripción', tipo: 'text' },
-        { key: 'grupo', label: 'Grupo', tipo: 'text' },
+        { key: 'codigo', label: 'Código', tipo: 'text', requerido: true, deAgl: true },
+        { key: 'descripcion', label: 'Descripción', tipo: 'text', deAgl: true },
+        { key: 'grupo', label: 'Grupo', tipo: 'text', deAgl: true },
         // Lo que de verdad actúa, y en qué proporción. Dos productos con
         // nombre comercial distinto y el mismo ingrediente activo son el
         // mismo producto a efectos de dosis, y sin esta columna no hay
@@ -367,7 +281,7 @@ export default async function CatalogosPage() {
           opciones: opcionesObjetivo,
           catalogo: { tabla: 'objetivos_control', campo: 'nombre' },
         },
-        { key: 'activo', label: 'Activo', tipo: 'checkbox' },
+        { key: 'activo', label: 'Activo', tipo: 'checkbox', deAgl: true },
       ],
       filas: materiales ?? [],
     },
@@ -473,20 +387,6 @@ export default async function CatalogosPage() {
       filas: operadores ?? [],
     },
     {
-      key: 'zonas',
-      clave: 'nombre',
-      label: 'Zonas',
-      tabla: 'zonas',
-      campos: [
-        { key: 'nombre', label: 'Zona', tipo: 'text', requerido: true },
-        { key: 'responsable', label: 'Responsable', tipo: 'text' },
-        { key: 'correo_electronico', label: 'Correo', tipo: 'text' },
-        { key: 'telefono', label: 'Teléfono', tipo: 'text' },
-        { key: 'activo', label: 'Activo', tipo: 'checkbox' },
-      ],
-      filas: zonas ?? [],
-    },
-    {
       key: 'categorias_labor',
       clave: 'nombre',
       label: 'Categorías de labor',
@@ -496,70 +396,6 @@ export default async function CatalogosPage() {
         { key: 'activo', label: 'Activo', tipo: 'checkbox' },
       ],
       filas: categoriasLabor ?? [],
-    },
-    {
-      key: 'tareas_sap',
-      clave: 'codigo',
-      label: 'Tareas SAP',
-      tabla: 'tareas_sap',
-      campos: [
-        { key: 'codigo', label: 'Código', tipo: 'text', requerido: true },
-        { key: 'nombre', label: 'Nombre', tipo: 'text', requerido: true },
-        {
-          key: 'proceso_id',
-          label: 'Proceso',
-          tipo: 'select',
-          opciones: opcionesProceso,
-        },
-        { key: 'ejecucion', label: 'Ejecución', tipo: 'text' },
-        { key: 'activo', label: 'Activo', tipo: 'checkbox' },
-      ],
-      filas: tareasSap ?? [],
-    },
-    {
-      key: 'puestos_trabajo',
-      clave: 'codigo',
-      label: 'Puestos de trabajo SAP',
-      tabla: 'puestos_trabajo',
-      campos: [
-        { key: 'codigo', label: 'Puesto', tipo: 'text', requerido: true },
-        { key: 'descripcion', label: 'Descripción', tipo: 'text' },
-        { key: 'operacion_sap', label: 'Operación', tipo: 'number' },
-        // Marca de cuál de todos es el salario mínimo. De aquí sale el
-        // salario que el formulario de cuadrilla propone en cada renglón
-        // (migración 62). Marcar uno DESMARCA al anterior: lo hace un
-        // disparador de la base (63), no esta pantalla, porque el
-        // importador de Excel escribe en la misma tabla.
-        { key: 'es_salario_minimo', label: 'Salario mínimo', tipo: 'checkbox' },
-        { key: 'activo', label: 'Activo', tipo: 'checkbox' },
-      ],
-      filas: puestos ?? [],
-    },
-    {
-      key: 'procesos',
-      label: 'Procesos SAP',
-      tabla: 'procesos_sap',
-      clave: 'codigo',
-      campos: [
-        { key: 'codigo', label: 'Código', tipo: 'text', requerido: true },
-        { key: 'nombre', label: 'Proceso', tipo: 'text', requerido: true },
-        { key: 'momento', label: 'Momento', tipo: 'text' },
-        { key: 'descripcion', label: 'Descripción', tipo: 'text' },
-        { key: 'orden', label: 'Orden', tipo: 'number' },
-        { key: 'activo', label: 'Activo', tipo: 'checkbox' },
-      ],
-      filas: procesos ?? [],
-    },
-    {
-      key: 'departamentos',
-      clave: 'nombre',
-      label: 'Departamentos',
-      tabla: 'departamentos',
-      campos: [
-        { key: 'nombre', label: 'Departamento', tipo: 'text', requerido: true },
-        { key: 'activo', label: 'Activo', tipo: 'checkbox' },
-      ],
-      filas: departamentos ?? [],
     },
     {
       key: 'proveedores',
@@ -581,53 +417,6 @@ export default async function CatalogosPage() {
         { key: 'activo', label: 'Activo', tipo: 'checkbox' },
       ],
       filas: proveedores ?? [],
-    },
-    {
-      key: 'turnos',
-      clave: 'codigo',
-      label: 'Turnos de riego',
-      tabla: 'turnos',
-      campos: [
-        { key: 'codigo', label: 'Turno', tipo: 'text', requerido: true },
-        { key: 'nombre', label: 'Descripción', tipo: 'text' },
-        // La zona habitual: al elegir el turno en la captura, se propone.
-        { key: 'zona_id', label: 'Zona', tipo: 'select', opciones: opcionesZona },
-        { key: 'activo', label: 'Activo', tipo: 'checkbox' },
-      ],
-      filas: turnosCatalogo ?? [],
-    },
-    {
-      key: 'estaciones_riego',
-      clave: 'nombre',
-      label: 'Estaciones de riego',
-      tabla: 'estaciones_riego',
-      campos: [
-        { key: 'codigo', label: 'Código', tipo: 'text' },
-        { key: 'nombre', label: 'Estación', tipo: 'text', requerido: true },
-        { key: 'descripcion', label: 'Descripción', tipo: 'text' },
-        // Desde la 60. Sin asignar, la estación la ve todo el mundo; con
-        // zona, sólo quien tiene esa zona.
-        { key: 'zona_id', label: 'Zona', tipo: 'select', opciones: opcionesZona },
-        { key: 'activo', label: 'Activo', tipo: 'checkbox' },
-      ],
-      filas: estacionesRiego ?? [],
-    },
-    {
-      key: 'temporadas',
-      clave: 'nombre',
-      label: 'Temporadas',
-      tabla: 'temporadas',
-      // Cada temporada abre su historial de tasas: el lempira se mueve
-      // dentro del año y un químico de marzo se costea con la tasa de
-      // marzo. Una columna suelta no tiene memoria (migración 65).
-      detalle: 'tasas_temporada',
-      campos: [
-        { key: 'nombre', label: 'Temporada', tipo: 'text', requerido: true },
-        { key: 'fecha_inicio', label: 'Inicio', tipo: 'date', requerido: true },
-        { key: 'fecha_fin', label: 'Fin', tipo: 'date', requerido: true },
-        { key: 'activa', label: 'Activa', tipo: 'checkbox' },
-      ],
-      filas: temporadas ?? [],
     },
   ]
 

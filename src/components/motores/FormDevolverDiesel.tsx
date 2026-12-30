@@ -239,7 +239,7 @@ export function FormDevolverDiesel({
         />
         {vehiculoElegido && (
           <p className="mt-1 text-xs text-slate-500" data-vehiculo-elegido>
-            {vehiculoElegido.tipo ? `${vehiculoElegido.tipo} · ${vehiculoElegido.placa}` : `${vehiculoElegido.placa} · sin tipo en el catálogo (complétalo en Administración › Choferes y catálogos de campo)`}
+            {vehiculoElegido.tipo ? `${vehiculoElegido.tipo} · ${vehiculoElegido.placa}` : `${vehiculoElegido.placa} · sin tipo en el catálogo (se completa en AGL)`}
           </p>
         )}
       </Campo>

@@ -11,6 +11,9 @@
  * se dibuja el menú: sólo dice qué va con qué y en qué orden. La pantalla
  * decide el aspecto; los datos los trae la página.
  *
+ * Zonas, temporadas, turnos, estaciones, departamentos, puestos, familias, equipos, tareas y procesos SAP se mantienen en AGL
+ * y no se muestran aquí (tampoco los lotes).
+ *
  * Regla importante de mantenimiento: un catálogo que se agregue mañana y
  * que nadie declare aquí NO desaparece. `organizar` lo recoge al final,
  * en «Otros catálogos», porque un dato maestro invisible es peor que uno
@@ -53,22 +56,11 @@ export const GRUPOS: GrupoDeclarado[] = [
     titulo: 'Equipos e implementos',
     descripcion: 'Aquí modificarás los estados y configuraciones de la maquinaria.',
     items: [
-      { key: 'equipos', descripcion: 'Tractores y unidades, con su código, familia y estado.' },
-      {
-        key: 'familias',
-        etiqueta: 'Familia de los equipos',
-        descripcion: 'Agrupa equipos parecidos y les hereda la operación SAP.',
-      },
       { key: 'implementos', descripcion: 'Los aperos que se enganchan y en qué labores se usan.' },
       {
         key: 'implementos_fisicos',
         etiqueta: 'Código de los implementos',
         descripcion: 'Cada apero real con su código; es lo que se elige al capturar.',
-      },
-      {
-        key: 'puestos_trabajo',
-        etiqueta: 'Puestos de trabajo',
-        descripcion: 'La operación SAP con la que se notifica cada equipo o apero.',
       },
       {
         key: 'contadores',
@@ -101,7 +93,6 @@ export const GRUPOS: GrupoDeclarado[] = [
     titulo: 'Campo y cultivo',
     descripcion: 'El terreno, lo que se siembra en él y con qué se siembra.',
     items: [
-      { key: 'zonas', descripcion: 'Las zonas de la finca y su encargado.' },
       // El cultivo va PEGADO a la variedad porque se mantienen juntos:
       // al dar de alta una variedad hay que elegirle su cultivo, y
       // tenerlo en «Otros catálogos» obligaba a buscarlo al final de la
@@ -124,25 +115,6 @@ export const GRUPOS: GrupoDeclarado[] = [
         key: 'objetivos_control',
         descripcion: 'Contra qué se aplica cada químico: nematodos, hongos de suelo, malezas…',
       },
-      {
-        key: 'turnos',
-        etiqueta: 'Turnos de riego',
-        descripcion: 'Cada turno y la zona en la que riega normalmente; al elegirlo la propone.',
-      },
-      {
-        key: 'estaciones_riego',
-        descripcion: 'Las estaciones de bombeo desde las que se riega.',
-      },
-    ],
-  },
-  {
-    key: 'sap',
-    pantalla: 'catalogo_sap',
-    titulo: 'Integración con SAP',
-    descripcion: 'Los códigos con los que SAP recibe la notificación. Cámbialos sólo con SAP al lado.',
-    items: [
-      { key: 'tareas_sap', descripcion: 'La tarea que viaja en cada línea notificada.' },
-      { key: 'procesos', descripcion: 'Los procesos SAP y el orden en que corren.' },
     ],
   },
   {
@@ -151,9 +123,7 @@ export const GRUPOS: GrupoDeclarado[] = [
     titulo: 'Organización',
     descripcion: 'Cómo se reparte el trabajo y en qué periodo se contabiliza.',
     items: [
-      { key: 'departamentos', descripcion: 'Los departamentos a los que pertenece cada usuario.' },
       { key: 'proveedores', descripcion: 'Quién surte el plástico y la manguera.' },
-      { key: 'temporadas', descripcion: 'El ciclo productivo: cuándo empieza y cuándo cierra.' },
     ],
   },
 ]
@@ -164,21 +134,14 @@ export const GRUPOS: GrupoDeclarado[] = [
  * se arma en el layout (antes de que la página traiga los datos).
  */
 const ETIQUETA_BASE: Record<string, string> = {
-  equipos: 'Equipos',
   implementos: 'Implementos',
   labores: 'Labores',
   categorias_labor: 'Categorías de labor',
   operadores: 'Personal',
-  zonas: 'Zonas',
   variedades: 'Variedades',
   materiales: 'Materiales',
   objetivos_control: 'Objetivos de control',
-  estaciones_riego: 'Estaciones de riego',
-  tareas_sap: 'Tareas SAP',
-  procesos: 'Procesos SAP',
-  departamentos: 'Departamentos',
   proveedores: 'Proveedores',
-  temporadas: 'Temporadas',
 }
 
 export type BloqueArbol = {

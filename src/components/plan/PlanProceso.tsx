@@ -784,7 +784,7 @@ export function PlanProceso({
             }}
             vacio={{
               titulo: 'La temporada no tiene lotes',
-              descripcion: 'Asígnalos primero en Catálogos → Lotes.',
+              descripcion: 'Créalos primero en AGL y publica a campo.',
             }}
             onEditarCelda={puedeEditar ? editarCelda : undefined}
             onEditarMasivo={puedeEditar || puedeCrear ? editarMasivo : undefined}
