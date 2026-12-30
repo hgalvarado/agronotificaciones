@@ -50,6 +50,7 @@ export const SECCIONES_ADMIN: SeccionAdmin[] = [
   { pantalla: 'fertirriego', accion: 'eliminar_definitivo', href: '/admin/fertirriego-problemas', etiqueta: 'Envíos con problemas', grupo: 'fertirriego' },
   // 118: bitácora de errores por usuario (acción «ver»; «atender» marca lo atendido)
   { pantalla: 'errores', href: '/admin/errores', etiqueta: 'Bitácora de errores', grupo: 'seguridad' },
+  // 267: lo que el asistente de ayuda no supo contestar (la base exige ser administrador)
   // 127: fórmula del índice de crecimiento de AgroMétricas (acción «Configurar rangos»)
   { pantalla: 'agrometricas', accion: 'configurar_rangos', href: '/admin/agrometricas-ic', etiqueta: 'Fórmula del IC (AgroMétricas)', grupo: 'datos' },
   // 99: choferes, vehículos, envases y productos de campo

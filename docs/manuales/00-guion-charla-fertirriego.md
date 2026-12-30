@@ -102,7 +102,7 @@ En parejas (A entrega, B recibe), **ambos en modo avión**:
 
 Mensajes:
 
-- «El código **cambia cada 30 segundos** y solo lo puede dar el teléfono de quien entrega.»
+- «El código es **uno solo, vale 24 horas** y solo lo puede dar el teléfono de quien entrega.»
 - «Si no cuadra, **díganlo al recibir**: después ya es su responsabilidad.»
 - «Las **novedades** son obligatorias: ‘T36 en aplicación’, ‘T37 preparado en tanques’.»
 

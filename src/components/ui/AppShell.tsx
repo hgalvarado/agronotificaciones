@@ -11,6 +11,7 @@ import { CampanaNotificaciones } from './CampanaNotificaciones'
 import { PedirAvisos } from './PedirAvisos'
 import { AlertaFlotante } from '@/components/alertas/AlertaFlotante'
 import { IndicadorConexion } from '@/components/campo/IndicadorConexion'
+import { Asistente } from '@/components/asistente/Asistente'
 import { Logo } from './Logo'
 import { SelectorTema } from './SelectorTema'
 import { IconoMenu } from './iconosMenu'
@@ -321,6 +322,7 @@ export function AppShell({
               <IconLogout />
             </button>
           </div>
+          <Asistente usuarioId={usuarioId} permisos={permisos} variante="lateral" />
           <SelectorTema />
         </div>
       </aside>
@@ -338,6 +340,7 @@ export function AppShell({
           </Link>
           <div className="flex shrink-0 items-center gap-0.5">
             <IndicadorConexion usuarioId={usuarioId} conCola={usaCampo} />
+            <Asistente usuarioId={usuarioId} permisos={permisos} variante="compacto" />
             <SelectorTema compacto />
             {verAvisos && <CampanaNotificaciones compacta puedeAlertas={sinMigracion || concedidos.has('alertas:ver')} />}
             <button

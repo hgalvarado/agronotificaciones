@@ -15,11 +15,11 @@ export function CamposHoras({ valor, onCambiar }: { valor: DatosHoras; onCambiar
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
-        <Campo etiqueta="Horas de fertilización">
-          <Entrada inputMode="decimal" value={valor.hf} onChange={(e) => poner({ hf: soloNumero(e.target.value) })} placeholder="0" data-horas-fert />
-        </Campo>
-        <Campo etiqueta="Horas de riego">
+        <Campo etiqueta="Horas de riego (TOTAL)">
           <Entrada inputMode="decimal" value={valor.hr} onChange={(e) => poner({ hr: soloNumero(e.target.value) })} placeholder="0" data-horas-riego />
+        </Campo>
+        <Campo etiqueta="De esas, con fertilizante">
+          <Entrada inputMode="decimal" value={valor.hf} onChange={(e) => poner({ hf: soloNumero(e.target.value) })} placeholder="0" data-horas-fert />
         </Campo>
       </div>
       <div className="grid grid-cols-2 gap-3">

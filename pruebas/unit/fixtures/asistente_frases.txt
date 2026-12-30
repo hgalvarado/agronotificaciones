@@ -1,0 +1,134 @@
+# esperado|frase   (frases de campo que NO están escritas en temas.ts; «-» = no debe saberlo)
+que-es|para que es esto
+que-es|que es esta aplicasion
+instalar|como la instalo en mi celular
+instalar|quiero tener el icono en mi telefono
+sin-senal|aqui en el campo no agarra internet, puedo anotar?
+sin-senal|que pasa si me quedo sin señal
+envios|como se si ya subio lo que anote
+envios|me salio que no se acepto
+envios|dice 2 por enviar que hago
+actualizar|no me salen los cambios nuevos
+actualizar|como refresco los datos
+letra|las letras estan muy chiquitas
+letra|como pongo la letra mas grande
+tema|como quito la pantalla negra
+salir|como me salgo de mi cuenta
+clave|se me olvido la contraseña
+clave|no me deja entrar dice clave incorrecta
+clave|quiero cambiar mi clave
+no-veo-modulo|no me sale el boton de recibir
+no-veo-modulo|porque no me aparece motores
+alertas|como activo las notificaciones
+alertas|para que es la campanita
+ubicacion|porque me pide el gps
+recibir|como hago una recepcion
+recibir|llego el camion con fertilizante que hago
+recibir|como ingreso lo que trajeron
+recibir|resepcion de producto
+aplicar|como aplico un producto
+aplicar|ya eche el calcio al tanque donde lo anoto
+aplicar|como registro una fertilisacion
+regar|hoy solo regue para refrescar
+regar|como anoto un riego sin abono
+regar|quiero registrar agua que se rego
+motivo-riego|como agrego otro motivo
+agua|donde veo los metros cubicos
+agua|cuanta agua hemos gastado
+calculo-agua|como calculan los metros cubicos
+horas|donde pongo las horas de riego del turno
+contar|como hago el conteo
+contar|la bodega no cuadra con lo que tengo
+envases|se llevaron los tambos vacios
+devolver|me sobro producto y lo quiero regresar
+anular|como anulo un registro
+anular|como elimino un dato
+anular|lo ingrese dos veces
+anular|quiero borrar una recepcion
+corregir|como lo cambio
+corregir|puse mal la cantidad de acido
+corregir|como edito una aplicacion
+fecha|donde cambio la fecha
+fecha|se me olvido meter lo de ayer
+bitacora|donde veo lo que aplique la semana pasada
+bitacora|quien ingreso ese registro
+saldo|cuanto calcio me queda
+negativo|porque sale en rojo el producto
+negativo|no me deja guardar dice que no hay saldo
+entregar|como le dejo la estacion a mi compañero
+entregar|como hago el relevo
+recibir-estacion|mi compañero me paso un codigo donde lo pongo
+recibir-estacion|dice que la estacion esta a cargo de otro
+equipo|como agrego a alguien para que me ayude a registrar
+asignar|no me aparece ninguna estacion
+traslado|como mando acido a otra estacion
+autorizar|como autorizo un traslado
+autorizar|me van a mandar producto como lo recibo
+plan|que me toca aplicar hoy
+capacidades|cuanto le cabe al tanque
+producto-falta|quien va a meter los turnos
+producto-falta|no aparece el turno nuevo en la lista
+chofer|el chofer que vino no esta en la lista
+por-otro|como anoto por un compañero que no tiene celular
+historico|como cargo aplicaciones viejas de antes
+tablero|como va mi estacion esta semana
+mot-pantallas|para que sirve la pantalla de motores
+mot-dia|como anoto las horas de la bomba
+mot-diesel|llego el diesel como lo registro
+mot-falla|se le rompio la faja al motor
+mot-falla|donde pongo el cambio de aceite
+mot-mover|como paso un motor a otra estacion
+mot-corregir|me equivoque en los galones del motor
+iny-donde|donde va lo de inyeccion
+iny-anotar|como registro una inyeccion
+iny-anular|como borro una inyeccion
+parametros|donde va lo de los parametristas
+parametros|como ingreso los tensiometros
+ver-parametros|donde veo las graficas de tensiometros
+analisis|donde meto los resultados de savia
+ticket|como creo un ticket
+ticket|donde anoto el trabajo del tractor
+ticket-estados|que quiere decir revisando
+horometros|donde reviso los horometros
+labores-culturales|donde anoto los jornales
+desinfeccion|donde registro la desinfeccion
+rotacion|donde va la siembra de rotacion
+emplasticado|como va el emplasticado
+usuarios|como creo un usuario nuevo
+permisos|como le doy permiso a alguien
+whatsapp|como le mando whatsapp al encargado
+-|cuanto me van a pagar esta quincena
+-|cuando son las vacaciones
+-|quien gano el partido ayer
+-|va a llover mañana
+-|cuanto cuesta el quintal de urea
+-|quiero un adelanto de sueldo
+-|cual es el numero de la clinica
+-|a que hora pasa el bus
+-|como hago una receta de cocina
+-|que plaga tiene mi melon
+-|cuanta dosis de fungicida le echo a la sandia
+-|se ponchó la llanta de la moto
+-|quiero pedir permiso para faltar manana
+-|como apago la bomba de la casa
+-|cuantos quintales se cosecharon
+-|no me han pagado las horas extras
+-|necesito botas nuevas
+-|donde esta el ingeniero
+-|a como esta el dolar
+-|se me quebro el celular
+-|cuando siembran el maiz
+-|como se injerta un arbol
+-|que hora es
+-|me mordio un perro
+-|cuantos empleados hay
+recibir|acaba de venir el camion de la bodega
+regar|le di una mojada al melon para bajarle el calor
+anular|hice una recepcion que no iba quiero sacarla
+corregir|en vez de 50 puse 500
+fecha|esto fue antier como le pongo esa fecha
+recibir-estacion|soy el de la noche como agarro la estacion
+traslado|la otra estacion no tiene nitrato como le paso
+mot-dia|donde pongo las rpm
+mot-diesel|llego la pipa de diesel
+-|a que hora salimos hoy

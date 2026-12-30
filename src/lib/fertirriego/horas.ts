@@ -60,6 +60,7 @@ export function armarBitacora(d: DatosHoras, base: DatosBase): { error: string }
   for (const [n, v] of [['de fertilización', vhf], ['de riego', vhr]] as const) {
     if (v !== null && (!Number.isFinite(v) || v < 0 || v > 24)) return { error: `Las horas ${n} deben estar entre 0 y 24.` }
   }
+  if (vhf !== null && vhr !== null && vhf > vhr) return { error: 'Las horas de riego son el total: no pueden ser menos que las de fertilización.' }
   const vCab = numero(d.ppmCabezal)
   const vCampo = numero(d.ppmCampo)
   for (const [n, v] of [['del cabezal', vCab], ['del campo', vCampo]] as const) {

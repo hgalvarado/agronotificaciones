@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AvisoDestinoPerdido, useAplicarDestino, useDestinoAlerta, useResaltarDestino } from '@/lib/alertas/useDestinoAlerta'
 import { Alerta, Boton, ListaEsqueleto } from '@/components/ui/Primitivos'
 import { EncabezadoModulo } from '@/components/campo/EncabezadoModulo'
-import { PestanasCarpeta } from '@/components/campo/kit'
+import { PestanasCarpeta, Segmentos } from '@/components/campo/kit'
 import type { ModuloCampo } from '@/lib/campo/fichas'
 import { FiltroEstaciones } from '@/components/campo/FiltroEstaciones'
 import { useEstacionElegida } from '@/lib/campo/estacionElegida'
@@ -74,6 +74,8 @@ import { correccionDeHoras } from '@/lib/fertirriego/corregir'
 import { VistaRelevos } from './VistaRelevos'
 import { VistaTraslados } from './VistaTraslados'
 import { VistaTurnos } from './VistaTurnos'
+import { AguaRegada } from './AguaRegada'
+import { FormRiego } from './FormRiego'
 import { AvisoModoPruebas } from '@/components/campo/AvisoModoPruebas'
 import { ProveedorModoAcceso } from '@/lib/campo/modoAcceso'
 import { pestanaPermitida, pestanaValida, type AccesoCampo } from '@/lib/campo/pestanas'
@@ -81,6 +83,7 @@ import { pestanaPermitida, pestanaValida, type AccesoCampo } from '@/lib/campo/p
 type Pestana = 'estacion' | 'general' | 'turnos' | 'bitacora' | 'relevos' | 'traslados' | 'revisar' | 'tablero'
 type Ventana =
   | { tipo: 'recibir' }
+  | { tipo: 'regar' }
   | { tipo: 'envases' }
   | { tipo: 'aplicar'; turno?: string; fecha?: string; eleccion?: string }
   | { tipo: 'historico' }
@@ -166,6 +169,7 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
   // 'tablero' (sql/246) lo ve todo el que entra a Fertirriego: cada quien ve lo suyo (la base decide qué filas)
   const pestana = pestanaElegida === 'revisar' || pestanaElegida === 'tablero' ? (pestanaElegida as Pestana) : pestanaValida(pestanaElegida, clavesVisibles)
   const [ventana, setVentana] = useState<Ventana>(null)
+  const [enTurno, setEnTurno] = useState<'hojas' | 'agua'>('hojas')
   // «Corregir» un rechazado: mientras su formulario está abierto
   const [reenvio, setReenvio] = useState<Operacion | null>(null)
   if (reenvio && !ventana) setReenvio(null)
@@ -537,7 +541,9 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
                 permisoHistorico={permisoHistorico}
                 onAccion={(a) =>
                   setVentana(
-                    a === 'recibir'
+                    a === 'regar'
+                      ? { tipo: 'regar' }
+                      : a === 'recibir'
                       ? { tipo: 'recibir' }
                       : a === 'envases'
                         ? { tipo: 'envases' }
@@ -567,6 +573,12 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
               />
             )}
             {pestana === 'turnos' && (
+              <div className="mb-3">
+                <Segmentos etiqueta="Qué ver" data="turno-agua" valor={enTurno} onCambiar={setEnTurno} opciones={[['hojas', 'Hojas DDT'], ['agua', 'Agua regada']]} />
+              </div>
+            )}
+            {pestana === 'turnos' && enTurno === 'agua' && <AguaRegada estado={estado} cola={cola} usuarioId={usuarioId} />}
+            {pestana === 'turnos' && enTurno === 'hojas' && (
               <VistaTurnos
                 estado={estado}
                 cola={cola}
@@ -619,6 +631,9 @@ export function CampoFertirriego({ usuarioId, manual, acceso, modulos }: { usuar
             </PestanasCarpeta>
 
             {/* ---- Ventanas ---- */}
+            {ventana?.tipo === 'regar' && (
+              <FormRiego estado={estado} estacion={estacion} usuarioId={usuarioId} cola={cola} registrar={campo.registrar} onCerrar={() => setVentana(null)} onGuardado={guardado} />
+            )}
             {ventana?.tipo === 'recibir' && (
               <FormRecepcion
                 estado={estado}

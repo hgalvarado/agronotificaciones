@@ -400,6 +400,8 @@ export type TipoOperacion =
   | 'aplicacion'
   | 'aplicacion_historica'
   | 'bitacora'
+  /** sql/266: riego sin fertilizante (huella hídrica). */
+  | 'riego'
   | 'conteo'
   | 'devolucion'
   /** sql/128: devolver producto de la estación a suministros, bodega o taller. */

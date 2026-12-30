@@ -184,6 +184,12 @@ Los pasos:
 - Si la bodega queda **en negativo**, la aplicación también se acepta pero queda marcada: significa que falta
   registrar una entrega o un conteo. **Avísale a tu jefe.**
 
+### Regar sin fertilizante (refrescamiento, bajar temperatura)
+
+**Bodega › Regar**: un turno, la fecha, las horas y el **motivo** (obligatorio; si no está, «+ Agregar motivo»). Puedes mantener presionado el micrófono y decirlo. En **Por turno › Agua regada** se ven los metros cúbicos.
+
+**«Horas de riego» siempre es el TOTAL** (ya incluye las horas con fertilizante).
+
 ### Si sobró producto (Devolver sobrante)
 
 **Bodega › Devolver a bodega** (3 pasos: a dónde y quién lo lleva · qué productos · motivo y recibo). Queda escrito

@@ -53,6 +53,14 @@ export function FilaDeBodega({ fila: f, onVerProducto }: { fila: FilaBodega; onV
   )
 }
 
+function IcoRegar() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 9a8 5 0 0 1 16 0H4ZM12 9v9M9 21h6M7 12v2M17 12v2" />
+    </svg>
+  )
+}
+
 /** «Borrador» bajo el texto del botón cuando hay un registro a medias de ese tipo. */
 function MarcaBorrador({ si }: { si: boolean }) {
   if (!si) return null
@@ -63,7 +71,7 @@ function MarcaBorrador({ si }: { si: boolean }) {
   )
 }
 
-export type Accion = 'recibir' | 'envases' | 'aplicar' | 'historico' | 'contar' | 'custodia' | 'entregar' | 'recibir_relevo' | 'codigo' | 'devolver_bodega' | 'trasladar' | 'equipo' | 'salir_equipo'
+export type Accion = 'recibir' | 'envases' | 'aplicar' | 'historico' | 'contar' | 'custodia' | 'entregar' | 'recibir_relevo' | 'codigo' | 'devolver_bodega' | 'trasladar' | 'equipo' | 'salir_equipo' | 'regar'
 
 export function PanelEstacion({
   estado,
@@ -121,6 +129,11 @@ export function PanelEstacion({
         )}
         {estacion.permisos.aplicar && (
           <Mosaico principal icono={<IcoAplicar />} texto="Aplicar" ayuda="Echar al tanque" accion="aplicar" bloqueado={!regla.si} onClick={() => tocar('aplicar')} marca={<MarcaBorrador si={borradores.has('aplicacion')} />} />
+        )}
+        {estacion.permisos.aplicar && (
+          <div className="col-span-2 grid md:col-span-4">
+            <Mosaico icono={<IcoRegar />} texto="Regar" ayuda="Riego sin fertilizante" accion="regar" bloqueado={!regla.si} onClick={() => tocar('regar')} />
+          </div>
         )}
         {estacion.permisos.contar && (
           <Mosaico icono={<IcoContar />} texto="Contar" ayuda="Revisar saldos" accion="contar" bloqueado={!regla.si} onClick={() => tocar('contar')} marca={<MarcaBorrador si={borradores.has('conteo')} />} />
