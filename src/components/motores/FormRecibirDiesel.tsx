@@ -17,12 +17,16 @@ import type { Chofer, EstadoCampo, Estacion, Operacion, Persona, Vehiculo } from
 import type { EstadoMotores, RecepcionMotor, TanqueFijo } from '@/lib/motores/estado'
 import { exentoDeAlertasCuadre, predecir, recepcionesRecientes, saldoLibro, ventanaRecepcion, type Libro } from '@/lib/motores/cuadre'
 import { useConfirmarSuma } from './ConfirmarSuma'
+import { CajaLectura, CajaResultado } from './CajasMotor'
 import { armarRecepcionDiesel } from '@/lib/motores/registroDiario'
 import { SelectorChofer, SelectorVehiculo } from '@/components/fertirriego/ChoferVehiculo'
 import { MarcoRegistro } from '@/components/fertirriego/MarcoRegistro'
 
 /** Más de 5 min en el futuro (reloj del teléfono). */
 const esFutura = (iso: string) => Date.parse(iso) > Date.now() + 5 * 60_000
+
+/** Porcentaje lleno del tanque, para dibujarlo. */
+const nivel = (gal: number, capacidad: number | null | undefined) => (capacidad ? Math.min(100, Math.max(0, (gal / capacidad) * 100)) : 0)
 
 type Datos = { tanque?: string; fechaHora: string; galones: string; chofer: string; vehiculo: string; comentario: string; nuevos: Operacion[]; choferesAqui: Chofer[]; vehiculosAqui: Vehiculo[] }
 
@@ -65,7 +69,7 @@ export function FormRecibirDiesel({
   onCerrar: () => void
   onGuardado: (m: string) => void
 }) {
-  const borrador = useBorrador<Datos>(claveBorrador('diesel_recibir', yo.id, estacion.id, corregir ? `corregir-${corregir.id}` : ''))
+  const borrador = useBorrador<Datos>(claveBorrador('diesel_recibir', yo.id, estacion.id, corregir ? `corregir-${corregir.id}` : tanques.length === 1 ? tanques[0].id : ''))
   const b = borrador.inicial
   const [tanque, setTanque] = useState(b?.tanque ?? corregir?.tanque_id ?? tanqueInicial ?? (tanques.length === 1 ? tanques[0].id : ''))
   const [fechaHora, setFechaHora] = useState(b?.fechaHora ?? (corregir ? aEntradaLocal(corregir.fecha_hora) : fechaInicial ? `${fechaInicial}T12:00` : aEntradaLocal(ahoraIso())))
@@ -83,11 +87,17 @@ export function FormRecibirDiesel({
   const choferes = useMemo(() => [...campo.choferes, ...choferesAqui], [campo.choferes, choferesAqui])
   const vehiculos = useMemo(() => [...campo.vehiculos, ...vehiculosAqui], [campo.vehiculos, vehiculosAqui])
   const g = Number(galones.replace(',', '.'))
+  const [dia = '', hora = ''] = fechaHora.split('T')
+  const elegido = tanques.find((t) => t.id === tanque)
+  const hay = tanque ? saldoDe(tanque) : 0
+  // al corregir, el saldo ya trae la recepción vieja: se descuenta para no contarla dos veces
+  const antes = Math.round((hay - (corregir && corregir.tanque_id === tanque ? Number(corregir.galones) : 0)) * 100) / 100
+  const noCabe = Boolean(elegido?.capacidad_gal) && g > 0 && antes + g > (elegido?.capacidad_gal ?? 0)
   const { pedir, dialogo } = useConfirmarSuma(libro && tanque ? String(saldoLibro(libro, tanque)) : undefined)
 
   return (
     <MarcoRegistro
-      titulo={corregir ? `Corregir recepción · ${estacion.nombre}` : `Registrar combustible que llegó · ${estacion.nombre}`}
+      titulo={corregir ? `Corregir recepción · ${estacion.nombre}` : `Llegó combustible · ${estacion.nombre}`}
       guia={{ id: 'motor_diesel', paso: '1' }}
       {...(corregir ? { permiso: 'anular' as const, sinCustodia: true, textoGuardar: 'Guardar corrección' } : {})}
       estacion={estacion}
@@ -130,41 +140,79 @@ export function FormRecibirDiesel({
         return [...nuevos, nueva]
       }}
     >
-      <p className="text-sm text-slate-700" data-bodega-recibir>
+      <p className="text-center text-sm text-slate-700" data-bodega-recibir>
         Entra al <strong>tanque</strong>, no a la bodega.
       </p>
       {dialogo}
-      <Campo etiqueta="¿En qué tanque se descargó?" requerido>
+      {/* junto: en el teléfono debe caber sin bajar */}
+      <div className="flex flex-col gap-2">
+      <Campo etiqueta="🛢️ ¿En qué tanque se descargó?" requerido>
         <div data-selector-tanque-diesel>
-          <SelectorBuscable
-            valor={tanque}
-            opciones={tanques.map((t) => ({
-              id: t.id,
-              titulo: t.nombre,
-              subtitulo: `${saldoDe(t.id)} gal${t.capacidad_gal ? ` de ${t.capacidad_gal}` : ''}${t.motor_equipo_id ? ' · con motor' : ' · sin motor'}`,
-            }))}
-            onCambiar={setTanque}
-            placeholder="Elegir tanque…"
-            etiquetaBusqueda="Buscar tanque"
-            permitirVacio={false}
-          />
+          {/* con pocos tanques se ven dibujados; con muchos, el selector con búsqueda */}
+          {tanques.length > 0 && tanques.length <= 4 ? (
+            <div className={tanques.length === 1 ? 'grid' : 'grid grid-cols-2 gap-2'}>
+              {tanques.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTanque(t.id)}
+                  aria-pressed={tanque === t.id}
+                  className={`flex min-h-16 items-center gap-2 rounded-xl p-1.5 text-left text-xs text-slate-600 ${tanque === t.id ? 'border-[3px] border-brand-700 bg-brand-50' : 'border border-slate-300 bg-white'}`}
+                  data-tanque-opcion={t.id}
+                >
+                  <span className="relative h-11 w-8 shrink-0 overflow-hidden rounded-md border-2 border-slate-900" aria-hidden>
+                    <span className="absolute inset-x-0 bottom-0 bg-brand-600" style={{ height: `${nivel(saldoDe(t.id), t.capacidad_gal)}%` }} />
+                  </span>
+                  <span className="min-w-0 break-words">
+                    <strong className="block text-sm text-slate-900">{t.nombre}</strong>
+                    {saldoDe(t.id)} gal{t.capacidad_gal ? ` de ${t.capacidad_gal}` : ''}
+                    <span className="block">{t.motor_equipo_id ? 'con motor' : 'sin motor'}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <SelectorBuscable
+              valor={tanque}
+              opciones={tanques.map((t) => ({
+                id: t.id,
+                titulo: t.nombre,
+                subtitulo: `${saldoDe(t.id)} gal${t.capacidad_gal ? ` de ${t.capacidad_gal}` : ''}${t.motor_equipo_id ? ' · con motor' : ' · sin motor'}`,
+              }))}
+              onCambiar={setTanque}
+              placeholder="Elegir tanque…"
+              etiquetaBusqueda="Buscar tanque"
+              permitirVacio={false}
+            />
+          )}
         </div>
-        {tanque && <p className="mt-1 text-xs text-slate-600">Hay {saldoDe(tanque)} gal.</p>}
       </Campo>
-      <Campo etiqueta="Galones recibidos" requerido>
-        <input
-          inputMode="decimal"
-          onFocus={(e) => e.currentTarget.select()}
-          value={galones}
-          onChange={(e) => setGalones(e.target.value.replace(/[^\d.,]/g, ''))}
-          placeholder="0"
-          data-galones
-          className="min-h-11 w-40 rounded-lg border border-slate-200 bg-white px-3 py-2 text-right text-base font-semibold tabular-nums focus:border-brand-600 focus:outline-none"
-        />
-      </Campo>
-      <Campo etiqueta="Fecha y hora" requerido>
-        <Entrada type="datetime-local" value={fechaHora} onChange={(e) => setFechaHora(e.target.value)} className="w-60" data-fecha-hora />
-      </Campo>
+      <div className="flex flex-col gap-1.5">
+        <div className={elegido ? 'grid grid-cols-[minmax(0,2.7fr)_minmax(0,1fr)] gap-1.5' : 'grid'}>
+          <CajaLectura grande etiqueta="⛽ ¿Cuántos galones llegaron?" aria="Galones recibidos" valor={galones} onCambiar={setGalones} dato="data-galones" mal={noCabe} />
+          {elegido && <CajaResultado etiqueta="Quedará" valor={g > 0 ? String(Math.round((antes + g) * 100) / 100) : '—'} mal={noCabe} data-quedara />}
+        </div>
+        {elegido && elegido.capacidad_gal ? (
+          <div className="relative mt-1.5 h-5 overflow-hidden rounded-full bg-slate-100" aria-hidden>
+            <span className="absolute inset-y-0 left-0 bg-brand-700" style={{ width: `${nivel(antes, elegido.capacidad_gal)}%` }} />
+            <span
+              className="absolute inset-y-0 bg-lima-500"
+              style={{ left: `${nivel(antes, elegido.capacidad_gal)}%`, width: `${Math.max(0, nivel(antes + (g > 0 ? g : 0), elegido.capacidad_gal) - nivel(antes, elegido.capacidad_gal))}%` }}
+            />
+          </div>
+        ) : null}
+        {elegido && <p className="mt-1 text-xs text-slate-600">Hay {hay} gal{elegido.capacidad_gal ? ` de ${elegido.capacidad_gal}` : ''}.</p>}
+        {noCabe && <p className="text-xs font-semibold text-red-800" role="alert" data-no-cabe>⚠️ Pasa de la capacidad del tanque.</p>}
+      </div>
+      {/* la recepción se anota aparte del registro del día: su fecha y su hora son propias */}
+      <div className="grid grid-cols-2 gap-2 max-[359px]:grid-cols-1">
+        <Campo etiqueta="📅 Fecha" requerido>
+          <Entrada type="date" value={dia} max={aEntradaLocal(ahoraIso()).slice(0, 10)} onChange={(e) => setFechaHora(`${e.target.value}T${hora}`)} data-fecha-hora />
+        </Campo>
+        <Campo etiqueta="🕒 Hora" requerido>
+          <Entrada type="time" value={hora} onChange={(e) => setFechaHora(`${dia}T${e.target.value}`)} data-hora />
+        </Campo>
+      </div>
       <Campo etiqueta="¿Quién entregó? (chofer)">
         <SelectorChofer
           valor={chofer}
@@ -200,9 +248,10 @@ export function FormRecibirDiesel({
           Aceptar si el tanque queda en negativo
         </label>
       )}
-      <Campo etiqueta="Observaciones">
-        <AreaTexto value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} placeholder="Ej.: llegó con la pipa del proveedor (opcional)" data-comentario />
+      <Campo etiqueta="📝 Observaciones">
+        <AreaTexto value={comentario} onChange={(e) => setComentario(e.target.value)} rows={1} placeholder="Ej.: llegó con la pipa del proveedor (opcional)" data-comentario />
       </Campo>
+      </div>
     </MarcoRegistro>
   )
 }

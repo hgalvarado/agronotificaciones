@@ -156,6 +156,19 @@ export const IconTractor = ({ className }: IconProps) => (
   </Svg>
 )
 
+/** Motor estacionario de riego con su bomba. */
+export const IconMotorRiego = ({ className }: IconProps) => (
+  <Svg className={className}>
+    <path d="M2 21h20" />
+    <path d="M3 9h2v10H3z" />
+    <path d="M5 11h8v8H5z" />
+    <path d="M7 11V8h4v3M10 8V4h2" />
+    <path d="M13 15h2" />
+    <circle cx="18" cy="16" r="3" />
+    <path d="M19.500 13V5H22" />
+  </Svg>
+)
+
 export const IconMapPin = ({ className }: IconProps) => (
   <Svg className={className}>
     <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z" />

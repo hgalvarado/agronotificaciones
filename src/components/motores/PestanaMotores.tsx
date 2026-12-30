@@ -72,6 +72,7 @@ export function PestanaMotores({
   puedeAsignar,
   puedeRegistrar,
   onAsignar,
+  onMantenimientoFuera,
   onAbrir,
   onRegistrar,
   onRecibir,
@@ -83,6 +84,8 @@ export function PestanaMotores({
   puedeAsignar: boolean
   puedeRegistrar: boolean
   onAsignar: () => void
+  /** Mantenimiento de un motor que no está en ninguna estación (taller, retirado…). Sin valor = sin permiso o sin motores. */
+  onMantenimientoFuera?: () => void
   onAbrir: (equipoId: string) => void
   onRegistrar: (equipoId: string) => void
   onRecibir: (equipoId: string) => void
@@ -162,6 +165,11 @@ export function PestanaMotores({
       {puedeAsignar && (
         <button type="button" onClick={onAsignar} className="min-h-11 self-center rounded-lg px-3 text-sm font-medium text-brand-700 underline" data-asignar-motor>
           Asignar motor
+        </button>
+      )}
+      {onMantenimientoFuera && (
+        <button type="button" onClick={onMantenimientoFuera} className="min-h-11 self-center rounded-lg px-3 text-sm font-medium text-brand-700 underline" data-mant-fuera>
+          Mantenimiento a un motor que está fuera (taller)
         </button>
       )}
     </div>

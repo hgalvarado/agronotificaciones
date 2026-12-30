@@ -63,8 +63,10 @@ export function eventosEstacion(estado: Fuente, estacionId: string): EventoBase[
   // sql/204: todos los mantenimientos del motor. Sin la 204 (datos viejos) solo llega el último: se muestra ese.
   const mants: MantenimientoHist[] = estado.mantenimientos_hist ?? (estado.mantenimientos ?? []).map((m) => ({ ...m, registrado_por: null, anulado_at: null, motivo_anulacion: null }))
   const aqui = new Set((estado.motores ?? []).filter((m) => m.estacion_id === estacionId).map((m) => m.equipo_id))
+  // lo hecho a un motor mientras está fuera de toda estación (taller) se ve desde cualquiera: si no, no habría dónde verlo ni anularlo
+  const fuera = new Set((estado.motores ?? []).filter((m) => !m.estacion_id).map((m) => m.equipo_id))
   for (const m of mants) {
-    if (m.estacion_id !== estacionId && !(m.estacion_id === null && aqui.has(m.equipo_id))) continue
+    if (m.estacion_id !== estacionId && !(m.estacion_id === null && (aqui.has(m.equipo_id) || fuera.has(m.equipo_id)))) continue
     lista.push({ tipo: 'mantenimiento', clave: `t${m.id}`, dia: diaLocal(m.fecha_hora), ts: m.fecha_hora, motorId: m.equipo_id, tanqueId: null, anulado: Boolean(m.anulado_at), galones: 0, ref: m })
   }
   for (const a of estado.asignaciones) {

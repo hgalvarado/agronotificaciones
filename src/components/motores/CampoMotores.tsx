@@ -62,7 +62,7 @@ const RUTAS_SW = ['/motores']
 type Pestana = 'hoy' | 'motores' | 'historial' | 'tanques' | 'general'
 
 type Ventana = {
-  tipo: 'registro' | 'corregir' | 'corregir_recepcion' | 'recibir' | 'devolver' | 'mover' | 'retirar' | 'reemplazo' | 'reactivar' | 'mantenimiento' | 'falla' | 'detalle_motor' | 'detalle_tanque' | 'elegir_motor' | 'recibir_motor' | 'administrar_tanques' | 'cambiar_tanque'
+  tipo: 'registro' | 'corregir' | 'corregir_recepcion' | 'recibir' | 'devolver' | 'mover' | 'retirar' | 'reemplazo' | 'reactivar' | 'mantenimiento' | 'falla' | 'detalle_motor' | 'detalle_tanque' | 'elegir_motor' | 'recibir_motor' | 'elegir_fuera' | 'mant_fuera' | 'falla_fuera' | 'administrar_tanques' | 'cambiar_tanque'
   equipoId: string
   tanqueId?: string
   /** Día del registro que pidió recibir combustible (la recepción viene con esa fecha). */
@@ -212,6 +212,11 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
         : [],
     [me, estacion, estaciones, puedeRecibirMotor, puedeMover]
   )
+  /** Los que no están en ninguna estación: también se les registra mantenimiento (se hace en el taller). */
+  const fueraDeEstacion = useMemo(
+    () => (me?.motores ?? []).filter((x) => !x.estacion_id).sort((a, b) => a.codigo.localeCompare(b.codigo, 'es', { numeric: true })),
+    [me]
+  )
   const motorVentana: MotorEstacion | null = me && ventana ? (me.motores.find((m) => m.equipo_id === ventana.equipoId) ?? null) : null
   const vistaVentana = vistas.find((v) => v.motor.equipo_id === ventana?.equipoId) ?? null
 
@@ -336,6 +341,7 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
               puedeAsignar={puedeRecibirMotor || puedeMover}
               puedeRegistrar={puedeRegistrar}
               onAsignar={() => setVentana({ tipo: 'elegir_motor', equipoId: '' })}
+              onMantenimientoFuera={puedeMantenimiento ? () => setVentana({ tipo: 'elegir_fuera', equipoId: '' }) : undefined}
               onAbrir={(id) => setVentana({ tipo: 'detalle_motor', equipoId: id })}
               onRegistrar={(id) => setVentana({ tipo: 'registro', equipoId: id })}
               onRecibir={(id) => setVentana({ tipo: 'recibir', equipoId: id })}
@@ -487,7 +493,8 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
           )}
           {ventana?.tipo === 'recibir' && (
             <FormRecibirDiesel
-              tanques={tanques}
+              // desde un motor se sabe su tanque: no se ofrecen los demás (evita equivocarse)
+              tanques={ventana.equipoId && tanques.some((t) => t.id === tanqueInicial(ventana)) ? tanques.filter((t) => t.id === tanqueInicial(ventana)) : tanques}
               tanqueInicial={tanqueInicial(ventana)}
               fechaInicial={ventana.fecha}
               saldoDe={saldoDe}
@@ -557,6 +564,35 @@ export function CampoMotores({ usuarioId, acceso, modulos }: { usuarioId: string
                 </Boton>
               </div>
             </Modal>
+          )}
+          {ventana?.tipo === 'elegir_fuera' && (
+            <Modal abierto titulo="Motor fuera de estación" onCerrar={() => setVentana(null)}>
+              <div className="flex flex-col gap-3" data-elegir-fuera>
+                <p className="text-sm text-slate-600">¿A cuál se le hizo el trabajo?</p>
+                {fueraDeEstacion.length === 0 && <Alerta tono="ambar">Ahora no hay ningún motor fuera de una estación.</Alerta>}
+                <SelectorBuscable
+                  valor={ventana.equipoId}
+                  opciones={fueraDeEstacion.map((x) => ({
+                    id: x.equipo_id,
+                    titulo: x.codigo,
+                    subtitulo: [x.nombre, x.modelo, x.estado === 'TALLER' ? 'en el taller' : x.estado === 'RETIRADO' ? 'retirado' : 'sin estación'].filter(Boolean).join(' · '),
+                  }))}
+                  onCambiar={(id) => setVentana({ tipo: 'elegir_fuera', equipoId: id })}
+                  placeholder="Buscar motor…"
+                  etiquetaBusqueda="Buscar motor"
+                  permitirVacio={false}
+                />
+                <Boton className="min-h-12" disabled={!ventana.equipoId} onClick={() => setVentana({ tipo: 'mant_fuera', equipoId: ventana.equipoId })} data-fuera-programado>
+                  Mantenimiento programado
+                </Boton>
+                <Boton variante="secundario" className="min-h-12" disabled={!ventana.equipoId} onClick={() => setVentana({ tipo: 'falla_fuera', equipoId: ventana.equipoId })} data-fuera-falla>
+                  Falla o arreglo
+                </Boton>
+              </div>
+            </Modal>
+          )}
+          {(ventana?.tipo === 'mant_fuera' || ventana?.tipo === 'falla_fuera') && motorVentana && (
+            <FormMantenimiento modo={ventana.tipo === 'falla_fuera' ? 'falla' : 'programado'} motor={motorVentana} estacion={estacion} yo={estado.yo} registrar={campo.registrar} onCerrar={() => setVentana(null)} onGuardado={guardado} />
           )}
           {ventana?.tipo === 'recibir_motor' && (() => {
             const el = elegibles.find((m) => m.equipo_id === ventana.equipoId)

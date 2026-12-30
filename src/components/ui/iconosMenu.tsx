@@ -14,6 +14,7 @@ import {
   IconSettings,
   IconTicket,
   IconTractor,
+  IconMotorRiego,
   IconUser,
 } from './Icons'
 
@@ -32,6 +33,7 @@ export const ICONOS_MENU: Record<string, { etiqueta: string; dibujo: (className?
   ajustes: { etiqueta: 'Ajustes', dibujo: (c) => <IconSettings className={c} /> },
   usuario: { etiqueta: 'Persona', dibujo: (c) => <IconUser className={c} /> },
   tractor: { etiqueta: 'Tractor', dibujo: (c) => <IconTractor className={c} /> },
+  motor_riego: { etiqueta: 'Motor de riego', dibujo: (c) => <IconMotorRiego className={c} /> },
   calendario: { etiqueta: 'Calendario', dibujo: (c) => <IconCalendar className={c} /> },
   reloj: { etiqueta: 'Reloj', dibujo: (c) => <IconClock className={c} /> },
   bandeja: { etiqueta: 'Bandeja', dibujo: (c) => <IconInbox className={c} /> },

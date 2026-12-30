@@ -65,6 +65,7 @@ export function FormMantenimiento({
       titulo={`${t.titulo} · ${motor.codigo}`}
       guia={{ id: modo === 'falla' ? 'motor_falla' : 'motor_mantenimiento', paso: '1' }}
       estacion={estacion}
+      sinEstacionEnTitulo={!motor.estacion_id}
       yo={yo}
       registrar={registrar}
       onCerrar={onCerrar}

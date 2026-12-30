@@ -239,8 +239,23 @@ h3 {
   animation: pulso 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
+/* Llama la atención sobre lo que falta por hacer (la foto de la hoja) */
+@keyframes llamar {
+  0% {
+    box-shadow: 0 0 0 0 rgba(22, 92, 39, 0.55);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 8px rgba(22, 92, 39, 0);
+  }
+}
+.anim-llamar {
+  animation: llamar 1.8s ease-out infinite;
+}
+
 /* Respeta a quien pide menos movimiento */
 @media (prefers-reduced-motion: reduce) {
+  .anim-llamar,
   .anim-aparecer,
   .anim-subir,
   .anim-fundido,
@@ -626,6 +641,11 @@ html.ver-mejor select {
   background-color: #fff;
   color: var(--color-slate-900);
   font-weight: 600;
+}
+/* Las casillas que ya van dentro de una caja con borde propio (lecturas y fecha de Motores) no repiten el borde */
+html.ver-mejor input.caja-limpia:not([type='checkbox']):not([type='radio']) {
+  border: 0 !important;
+  background-color: transparent;
 }
 html.ver-mejor input::placeholder,
 html.ver-mejor textarea::placeholder,

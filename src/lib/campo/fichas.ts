@@ -32,7 +32,7 @@ const FICHAS: FichaConPantalla[] = [
     nombre: 'Motores y combustible',
     descripcion: 'Horas, diésel y mantenimiento de los motores de riego.',
     ruta: '/motores',
-    icono: 'tractor',
+    icono: 'motor_riego',
     tambien: ['ver_general', 'auditar'],
   },
   {

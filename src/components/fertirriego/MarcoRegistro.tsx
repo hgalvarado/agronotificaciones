@@ -137,7 +137,10 @@ export function MarcoRegistro({
   asistente,
   guia,
   fondoSuave = false,
+  sinEstacionEnTitulo = false,
 }: {
+  /** Lo registrado no es de una estación (motor en el taller): el título no la nombra. */
+  sinEstacionEnTitulo?: boolean
   /** Fondo gris suave aunque no sea un asistente (las tarjetas blancas resaltan). */
   fondoSuave?: boolean
   /** Un paso por pantalla (Atrás / Siguiente; Guardar solo en el último). Sin esto, el marco es el de siempre. */
@@ -349,7 +352,7 @@ export function MarcoRegistro({
       acciones={!asistente && guia ? <GuiaPaso key={`${guia.id}.${guia.paso}`} id={guia.id} paso={guia.paso} /> : undefined}
       ancho={asistente || fondoSuave ? 'medio' : 'normal'}
       onCerrar={onCerrar}
-      titulo={`${correccion ? 'Corregir · ' : ''}${titulo}${titulo.includes(estacion.nombre) ? '' : ` · ${estacion.nombre}`}`}
+      titulo={`${correccion ? 'Corregir · ' : ''}${titulo}${sinEstacionEnTitulo || titulo.includes(estacion.nombre) ? '' : ` · ${estacion.nombre}`}`}
       pie={
         soloLectura ? (
           <Boton className="w-full" onClick={onCerrar} data-listo-detalle>

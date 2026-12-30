@@ -77,3 +77,10 @@ test('mantenimientos: aparecen en el historial de la estación y se filtran por 
   const viejo = { ...estado, mantenimientos_hist: undefined, mantenimientos: [{ id: '9', equipo_id: 'A84', estacion_id: 'E1', fecha_hora: '2026-12-07T14:10:00Z', horometro: 5, tipo: 'CORRECTIVO', nota: null, horas_antes: null }] }
   assert.equal(M.eventosEstacion(viejo, 'E1').filter((e) => e.tipo === 'mantenimiento').length, 1)
 })
+
+test('el mantenimiento de un motor fuera de toda estación (taller) se ve en el historial', () => {
+  const m = { id: 'x1', equipo_id: 'fuera', estacion_id: null, fecha_hora: '2026-12-30T14:00:00Z', tipo: 'PREVENTIVO' }
+  const estado = { registros: [], recepciones: [], devoluciones: [], asignaciones: [], mantenimientos_hist: [m], motores: [{ equipo_id: 'fuera', estacion_id: null }] }
+  assert.equal(M.eventosEstacion(estado, 'e1').length, 1)
+  assert.equal(M.eventosEstacion({ ...estado, motores: [{ equipo_id: 'fuera', estacion_id: 'e2' }] }, 'e1').length, 0)
+})

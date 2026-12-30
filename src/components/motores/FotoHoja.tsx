@@ -28,25 +28,27 @@ export function FotoEnRegistro({ foto, onFoto }: { foto: string | null; onFoto: 
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-amber-50 p-3 ring-2 ring-inset ring-amber-500" data-foto-hoja>
-      <p className="flex items-center gap-2 text-base font-bold text-slate-900">
-        📷 Foto de la hoja
-        {nueva && <span className="animate-pulse rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-extrabold text-slate-900" data-hoja-nuevo>NUEVO</span>}
-      </p>
+    <div className="flex flex-col gap-1.5" data-foto-hoja>
       {aviso && <p className="text-sm font-semibold text-red-800" role="alert">{aviso}</p>}
       {foto && (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element -- foto local recién tomada */}
-          <img src={foto} alt="Foto tomada de la hoja" className="max-h-44 w-full rounded-lg object-contain" />
-          <p className="text-sm font-semibold text-slate-900">¿Se leen bien los números? Se envía al guardar.</p>
+          <img src={foto} alt="Foto tomada de la hoja" className="max-h-40 w-full rounded-lg object-contain" />
+          <p className="text-center text-sm font-semibold text-slate-900">¿Se leen bien los números? Se envía al guardar.</p>
         </>
       )}
-      <label className="relative flex min-h-12 cursor-pointer items-center justify-center rounded-lg bg-brand-700 px-4 text-base font-semibold text-white focus-within:ring-2 focus-within:ring-brand-600">
-        {foto ? 'Tomar otra vez' : 'Tomar foto de la hoja'}
-        <input type="file" accept="image/*" capture="environment" className="sr-only" data-hoja-tomar
-          onChange={(e) => { void tomar(e.target.files?.[0]); e.target.value = '' }} />
-      </label>
-      {foto && <Boton variante="fantasma" className="min-h-11" onClick={() => onFoto(null)}>Quitar foto</Boton>}
+      <div className="flex gap-2">
+        <label
+          className={`relative flex min-h-13 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-center focus-within:ring-2 focus-within:ring-brand-600 ${foto ? 'border border-brand-700 bg-brand-50 text-base font-semibold text-brand-800' : 'anim-llamar bg-brand-700 text-base min-[400px]:text-lg font-extrabold uppercase text-white'}`}
+        >
+          {!foto && <span className="text-3xl" aria-hidden>📷</span>}
+          {foto ? 'Tomar otra vez' : 'Toma la foto de la hoja'}
+          {nueva && !foto && <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-extrabold text-brand-800" data-hoja-nuevo>NUEVO</span>}
+          <input type="file" accept="image/*" capture="environment" className="sr-only" data-hoja-tomar
+            onChange={(e) => { void tomar(e.target.files?.[0]); e.target.value = '' }} />
+        </label>
+        {foto && <Boton variante="fantasma" className="min-h-13" onClick={() => onFoto(null)}>Quitar foto</Boton>}
+      </div>
     </div>
   )
 }

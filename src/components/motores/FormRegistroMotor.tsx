@@ -12,6 +12,7 @@
 import { useReenvio } from '@/lib/fertirriego/reenvio'
 import { useEffect, useMemo, useState } from 'react'
 import { AreaTexto, Campo, Insignia } from '@/components/ui/Primitivos'
+import { CajaLectura, CajaResultado, FILA } from './CajasMotor'
 import { ayerIso, deEntradaLocal, ahoraIso, hoyIso } from '@/lib/fechas/zona'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
@@ -51,34 +52,8 @@ const num = (t: string): number | null => {
 }
 const fmtFecha = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 const ORIGEN: Record<string, string> = { cola: 'en cola', registro: 'registro', motor: 'último guardado' }
+const FLECHA = 'min-h-11 w-10 shrink-0 rounded-full border border-slate-300 bg-white text-slate-600 disabled:opacity-35'
 
-function CajaNumero({ valor, onCambiar, dato, etiqueta, deshabilitado = false }: { valor: string; onCambiar: (v: string) => void; dato: string; etiqueta: string; deshabilitado?: boolean }) {
-  return (
-    <input
-      inputMode="decimal"
-      onFocus={(e) => e.currentTarget.select()}
-      aria-label={etiqueta}
-      value={valor}
-      disabled={deshabilitado}
-      onChange={(e) => onCambiar(e.target.value.replace(/[^\d.,]/g, ''))}
-      placeholder="0"
-      {...{ [dato]: true }}
-      className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-right text-base font-semibold tabular-nums focus:border-brand-600 focus:outline-none disabled:bg-slate-50"
-    />
-  )
-}
-
-function Calculado({ etiqueta, valor, dato }: { etiqueta: string; valor: string; dato: string }) {
-  return (
-    <Campo etiqueta={etiqueta}>
-      <p className="flex min-h-11 items-center justify-end rounded-lg bg-slate-50 px-3 text-base font-bold tabular-nums text-slate-800" {...{ [dato]: true }}>
-        {valor}
-      </p>
-    </Campo>
-  )
-}
-
-const Seccion = ({ children }: { children: string }) => <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{children}</p>
 
 export function FormRegistroMotor({
   motor,
@@ -208,16 +183,38 @@ export function FormRegistroMotor({
   })
   const estimadas = completo && calc.horas === 0 && calc.gastado !== null ? horasEstimadas(0, calc.gastado, rendimientoReferencia(estado.registros, motor.equipo_id, fecha)) : null
 
+  // Al cambiar de día se vuelve a proponer lo inicial de ese día
+  const ponerFecha = (f: string) => {
+    setFecha(f)
+    setHoroIni(null)
+    setVisorIni(null)
+  }
+  const moverFecha = (dias: number) => {
+    if (!fecha) return ponerFecha(hoy)
+    const f = sumarDias(fecha, dias)
+    if (f <= hoy) ponerFecha(f)
+  }
+
+  // Horómetro final menor que el inicial: rojo al terminar de escribir (mientras escribe, ni verde ni rojo)
+  const horoMenor = hi !== null && hf !== null && horasVivo === null
+  const [escribiendoHoro, setEscribiendoHoro] = useState(false)
+  // lo que falta, con palabras cortas (lo mismo que exige Guardar)
+  const falta = [
+    (hi === null || hf === null) && 'horómetro',
+    (num(visorIniTxt) === null || num(visorFinEf) === null) && 'tanque',
+    !corregir && !rpm.trim() && 'RPM',
+  ].filter(Boolean)
+
   const avisoPie = (
     <div className="flex flex-col gap-1.5" data-avisos-registro>
+      {falta.length > 0 && !yaRegistrado && (
+        <p className="text-xs font-semibold text-slate-700" data-falta>
+          Falta: {falta.join(', ')}.
+        </p>
+      )}
       {yaRegistrado && (
         <p className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-800 ring-1 ring-inset ring-red-600/20" role="alert" data-ya-registrado>
           Ya hay un registro del {fmtFecha(fecha)}. Elige otra fecha o usa «Corregir» en el Historial.
-        </p>
-      )}
-      {propuesta.origen && propuesta.fechaBase && (
-        <p className="text-xs text-slate-600">
-          Sigue del {fmtFecha(propuesta.fechaBase)} ({ORIGEN[propuesta.origen]}).
         </p>
       )}
       {completo &&
@@ -248,7 +245,7 @@ export function FormRegistroMotor({
 
   return (
     <MarcoRegistro
-      titulo={`${corregir ? 'Corregir registro' : 'Registrar el día de trabajo'} · ${motor.codigo}`}
+      titulo={`${corregir ? 'Corregir registro' : 'Registrar día'} · ${motor.codigo}`}
       guia={{ id: 'motor_dia', paso: '1' }}
       {...(corregir ? { permiso: 'anular' as const, sinCustodia: true, textoGuardar: 'Guardar corrección' } : {})}
       estacion={estacion}
@@ -332,6 +329,8 @@ export function FormRegistroMotor({
       }}
     >
       {dialogo}
+      {/* junto: en el teléfono debe caber sin bajar */}
+      <div className="flex flex-col gap-2">
       {/* arriba del todo: la foto es nueva para ellos y abajo no la veían */}
       <FotoEnRegistro foto={fotoHoja} onFoto={setFotoHoja} />
       {!motor.tanque && !corregir && (
@@ -339,8 +338,110 @@ export function FormRegistroMotor({
           Este motor no tiene tanque ahora. El consumo del día se asienta en el tanque que tenía en esa fecha; si no tenía, no se podrá guardar.
         </p>
       )}
+      <div className="flex items-center gap-1.5">
+        {!corregir && (
+          <button type="button" onClick={() => moverFecha(-1)} aria-label="Día anterior" className={FLECHA}>◀</button>
+        )}
+        <label className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-2 focus-within:border-brand-600">
+          <span className="shrink-0 text-sm font-bold text-slate-900 max-[399px]:hidden">📅 {fecha === hoy ? 'Hoy' : fecha === ayerIso() ? 'Ayer' : 'Día'}</span>
+          <input
+            type="date"
+            value={fecha}
+            max={hoy}
+            disabled={Boolean(corregir)}
+            aria-label="Fecha del registro"
+            onChange={(e) => ponerFecha(e.target.value)}
+            className="caja-limpia w-full min-w-0 max-w-40 bg-transparent text-base font-semibold focus:outline-none"
+            data-fecha-registro
+          />
+        </label>
+        {!corregir && (
+          <button type="button" onClick={() => moverFecha(1)} disabled={fecha >= hoy} aria-label="Día siguiente" className={FLECHA}>▶</button>
+        )}
+      </div>
+
+      <div className={FILA}>
+        <CajaLectura etiqueta="⏱️ Empezó" aria="Horómetro inicial" valor={horoIniTxt} onCambiar={setHoroIni} dato="data-horo-ini" deshabilitado={horoMalo} />
+        <CajaLectura grande etiqueta="⏱️ Terminó" aria="Horómetro final" valor={horoFinEf} onCambiar={setHoroFin} dato="data-horo-fin" deshabilitado={horoMalo} mal={horoMenor && !escribiendoHoro} porRevisar={horoMenor} onEscribiendo={setEscribiendoHoro} />
+        <CajaResultado etiqueta="Horas" valor={horoMenor && !escribiendoHoro ? 'Menor que al empezar' : horasVivo === null ? '—' : String(horasVivo)} mal={horoMenor && !escribiendoHoro} data-horas />
+      </div>
+      {estimadas !== null && (
+        <p className="text-xs font-semibold text-slate-700" data-horas-estimadas>
+          Se estiman {estimadas} h para el mantenimiento.
+        </p>
+      )}
+
+      <div className={FILA}>
+        <CajaLectura etiqueta="⛽ Había" aria="Galones iniciales del visor" valor={visorIniTxt} onCambiar={setVisorIni} dato="data-visor-ini" />
+        <CajaLectura grande etiqueta="⛽ Quedó (gal)" aria="Galones finales del visor" valor={visorFinEf} onCambiar={setVisorFin} dato="data-visor-fin" mal={visorSube} />
+        <CajaResultado etiqueta="Gastó (gal)" valor={visorSube ? 'Subió el visor' : calc.gastado === null ? '—' : String(calc.gastado)} mal={visorSube} data-gastado />
+      </div>
+      {visorSube && (
+        <div role="alert" data-visor-sube>
+          <button type="button" onClick={() => onAbrirRecibir(fecha)} className="min-h-11 w-full rounded-xl bg-brand-700 px-3 text-sm font-extrabold text-white" data-recibi-diesel>
+            ⛽ Recibir combustible primero
+          </button>
+        </div>
+      )}
+      {recibidoHoy > 0 && !esHistorico && (
+        <p className="text-xs text-slate-600" data-tanque-libro>
+          Recibido ese día: {recibidoHoy} gal.
+        </p>
+      )}
+
+      <div className={FILA}>
+        <div className="col-span-2 grid">
+          <CajaLectura grande etiqueta="⚙️ RPM" aria="Revoluciones del motor" valor={rpm} onCambiar={setRpm} dato="data-rpm" />
+        </div>
+        <CajaResultado etiqueta="Gal por hora" valor={calc.rendimiento === null ? '—' : String(calc.rendimiento)} data-rendimiento />
+      </div>
+
+      <div className="flex flex-col gap-2" data-medidores>
+        <button
+          type="button"
+          onClick={() => setMedidores((v) => !v)}
+          aria-expanded={medidoresAbierto}
+          className={`min-h-11 w-full rounded-xl px-3 text-sm font-bold ${algunProblema ? 'border-2 border-brand-700 bg-brand-50 text-brand-800' : 'border border-slate-300 bg-white text-slate-800'}`}
+          data-medidores-abrir
+        >
+          🛠️ Se dañó o cambió horómetro / visor
+        </button>
+        {medidoresAbierto && (
+          <div className="flex flex-col gap-1.5">
+            {([
+              ['horo-malo', horoMalo, setHoroMalo, 'Horómetro dañado', 'Las horas de hoy quedan en 0.'],
+              ['horo-cambiado', horoCambiado, setHoroCambiado, 'Puse un horómetro nuevo', 'Escribe las lecturas del nuevo.'],
+              ['visor-cambiado', visorCambiado, setVisorCambiado, 'Puse un visor nuevo', 'Escribe las lecturas del nuevo.'],
+            ] as const).map(([clave, on, poner, titulo, texto]) => (
+              <label key={clave} className={`flex min-h-11 items-center gap-3 rounded-xl border px-3 py-1.5 ${on ? 'border-brand-700 bg-brand-50' : 'border-slate-300 bg-white'}`}>
+                <input type="checkbox" checked={on} onChange={(e) => poner(e.target.checked)} className="h-6 w-6 shrink-0" {...{ [`data-${clave}`]: '' }} />
+                <span>
+                  <span className="block text-sm font-bold text-slate-900">{titulo}</span>
+                  <span className="block text-xs leading-snug text-slate-600">{texto}</span>
+                </span>
+              </label>
+            ))}
+            {algunProblema && <p className="text-sm font-semibold text-slate-800">Cuenta qué pasó en «Observaciones».</p>}
+          </div>
+        )}
+      </div>
+
+      {/* informativo: va con el formulario, no en el pie (quitaba sitio en el teléfono) */}
+      {propuesta.origen && propuesta.fechaBase && (
+        <p className="text-center text-xs text-slate-600">
+          Sigue del {fmtFecha(propuesta.fechaBase)} ({ORIGEN[propuesta.origen]}).
+        </p>
+      )}
+      {corregir && (
+        <Campo etiqueta="Motivo de la corrección" requerido={!motivoOpcional}>
+          <AreaTexto value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} placeholder="Qué estaba mal" data-motivo-correccion />
+        </Campo>
+      )}
+      <Campo etiqueta={horoCambiado || visorCambiado ? '📝 Observaciones (obligatorias con el cambio)' : '📝 Observaciones'} requerido={horoCambiado || visorCambiado}>
+        <AreaTexto value={comentario} onChange={(e) => setComentario(e.target.value)} rows={1} placeholder="Ej.: se paró por lluvia (opcional)" data-comentario />
+      </Campo>
       {historico && !corregir && (
-        <label className="flex items-start gap-2 rounded-xl bg-sky-50 p-3 text-xs leading-snug text-slate-700 ring-1 ring-inset ring-sky-600/20" data-registro-historico-motor>
+        <label className="flex items-start gap-2 rounded-xl bg-sky-50 px-3 py-2 text-xs leading-snug text-slate-700 ring-1 ring-inset ring-sky-600/20" data-registro-historico-motor>
           <input
             type="checkbox"
             className="mt-0.5 h-6 w-6 shrink-0"
@@ -361,122 +462,7 @@ export function FormRegistroMotor({
           </span>
         </label>
       )}
-      <Campo etiqueta="Fecha" requerido>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="date"
-            value={fecha}
-            max={hoy}
-            disabled={Boolean(corregir)}
-            onChange={(e) => {
-              setFecha(e.target.value)
-              setHoroIni(null)
-              setVisorIni(null)
-            }}
-            className="min-h-11 w-44 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base focus:border-brand-600 focus:outline-none"
-            data-fecha-registro
-          />
-          {(corregir ? [] : [['Hoy', hoy], ['Ayer', ayerIso()]]).map(([txt, v]) => (
-            <button
-              key={txt}
-              type="button"
-              onClick={() => {
-                setFecha(v)
-                setHoroIni(null)
-                setVisorIni(null)
-              }}
-              className={`min-h-11 rounded-full px-4 text-sm font-semibold ring-1 ring-inset ${fecha === v ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-300'}`}
-            >
-              {txt}
-            </button>
-          ))}
-        </div>
-      </Campo>
-
-      <Seccion>Control de horas del motor</Seccion>
-      <div className="grid grid-cols-2 gap-3">
-        <Campo etiqueta="Horómetro al empezar" requerido>
-          <CajaNumero valor={horoIniTxt} onCambiar={setHoroIni} dato="data-horo-ini" etiqueta="Horómetro inicial" deshabilitado={horoMalo} />
-        </Campo>
-        <Campo etiqueta="Horómetro al terminar" requerido>
-          <CajaNumero valor={horoFinEf} onCambiar={setHoroFin} dato="data-horo-fin" etiqueta="Horómetro final" deshabilitado={horoMalo} />
-        </Campo>
-        <Calculado etiqueta="Horas" valor={horasVivo === null ? '—' : String(horasVivo)} dato="data-horas" />
-        <Campo etiqueta="Revoluciones por minuto (RPM)" requerido={!corregir}>
-          <CajaNumero valor={rpm} onCambiar={setRpm} dato="data-rpm" etiqueta="Revoluciones del motor" />
-        </Campo>
       </div>
-      {estimadas !== null && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 ring-1 ring-inset ring-amber-600/20" data-horas-estimadas>
-          Se estiman {estimadas} h para el mantenimiento.
-        </p>
-      )}
-
-      <Seccion>Lectura de visor del tanque</Seccion>
-      <div className="grid grid-cols-2 gap-3">
-        <Campo etiqueta="Visor al empezar (galones)" requerido>
-          <CajaNumero valor={visorIniTxt} onCambiar={setVisorIni} dato="data-visor-ini" etiqueta="Galones iniciales del visor" />
-        </Campo>
-        <Campo etiqueta="Visor al terminar (galones)" requerido>
-          <CajaNumero valor={visorFinEf} onCambiar={setVisorFin} dato="data-visor-fin" etiqueta="Galones finales del visor" />
-        </Campo>
-        <Calculado etiqueta="Galones gastados" valor={calc.gastado === null ? '—' : String(calc.gastado)} dato="data-gastado" />
-        <Calculado etiqueta="Rendimiento gal/h" valor={calc.rendimiento === null ? '—' : String(calc.rendimiento)} dato="data-rendimiento" />
-      </div>
-
-      {visorSube && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-red-800" role="alert" data-visor-sube>
-          <span className="font-medium">Subió el visor: recibe combustible primero.</span>
-          <button type="button" onClick={() => onAbrirRecibir(fecha)} className="min-h-11 rounded-lg px-3 text-sm font-medium text-brand-700 underline" data-recibi-diesel>
-            Recibir combustible
-          </button>
-        </p>
-      )}
-      {recibidoHoy > 0 && !esHistorico && (
-        <p className="text-xs text-slate-600" data-tanque-libro>
-          Recibido ese día: {recibidoHoy} gal.
-        </p>
-      )}
-
-      <div className="flex flex-col gap-2" data-medidores>
-        <button
-          type="button"
-          onClick={() => setMedidores((v) => !v)}
-          aria-expanded={medidoresAbierto}
-          className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 text-left text-[15px] font-bold ${algunProblema ? 'border-amber-500 bg-amber-50 text-amber-950' : 'border-slate-300 bg-white text-slate-800'}`}
-          data-medidores-abrir
-        >
-          <span>⚠ ¿Se dañó o se cambió el horómetro o el visor?</span>
-          <span className="text-sm font-extrabold underline">{medidoresAbierto ? (algunProblema ? '' : 'Cerrar') : 'Abrir'}</span>
-        </button>
-        {medidoresAbierto && (
-          <div className="flex flex-col gap-2">
-            {([
-              ['horo-malo', horoMalo, setHoroMalo, 'Horómetro dañado', 'No marca nada. Las horas de hoy quedan en 0.'],
-              ['horo-cambiado', horoCambiado, setHoroCambiado, 'Puse un horómetro nuevo', 'El nuevo empieza en otro número. Escribe las lecturas del nuevo.'],
-              ['visor-cambiado', visorCambiado, setVisorCambiado, 'Puse un visor nuevo', 'El nuevo visor empieza en otro número. Escribe las lecturas del nuevo.'],
-            ] as const).map(([clave, on, poner, titulo, texto]) => (
-              <label key={clave} className={`flex min-h-14 items-start gap-3 rounded-xl border-2 px-3 py-2.5 ${on ? 'border-amber-500 bg-amber-50' : 'border-slate-300 bg-white'}`}>
-                <input type="checkbox" checked={on} onChange={(e) => poner(e.target.checked)} className="mt-0.5 h-6 w-6 shrink-0" {...{ [`data-${clave}`]: '' }} />
-                <span>
-                  <span className="block text-base font-bold text-slate-900">{titulo}</span>
-                  <span className="block text-sm leading-snug text-slate-700">{texto}</span>
-                </span>
-              </label>
-            ))}
-            {algunProblema && <p className="text-sm font-semibold text-amber-900">Cuenta qué pasó en «Observaciones» (abajo).</p>}
-          </div>
-        )}
-      </div>
-
-      {corregir && (
-        <Campo etiqueta="Motivo de la corrección" requerido={!motivoOpcional}>
-          <AreaTexto value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} placeholder="Qué estaba mal" data-motivo-correccion />
-        </Campo>
-      )}
-      <Campo etiqueta={horoCambiado || visorCambiado ? 'Observaciones (obligatorias con el cambio)' : 'Observaciones'} requerido={horoCambiado || visorCambiado}>
-        <AreaTexto value={comentario} onChange={(e) => setComentario(e.target.value)} rows={2} placeholder="Ej.: se paró por lluvia (opcional)" data-comentario />
-      </Campo>
     </MarcoRegistro>
   )
 }
