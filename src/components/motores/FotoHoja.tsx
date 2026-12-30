@@ -19,10 +19,12 @@ const suscribir = (aviso: () => void) => {
 export function FotoEnRegistro({ foto, onFoto }: { foto: string | null; onFoto: (foto: string | null) => void }) {
   const nueva = useSyncExternalStore(suscribir, hojaEsNueva, () => false)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [eligiendo, setEligiendo] = useState(false)
 
   const tomar = async (archivo: File | undefined) => {
     if (!archivo) return
     setAviso(null)
+    setEligiendo(false)
     // más grande que la calicata (1280/0.7): los números a mano tienen que leerse
     try { onFoto(await comprimirFoto(archivo, 1800, 0.7)) } catch { setAviso('No se pudo leer la foto. Intenta otra vez.') }
   }
@@ -37,19 +39,43 @@ export function FotoEnRegistro({ foto, onFoto }: { foto: string | null; onFoto: 
           <p className="text-center text-sm font-semibold text-slate-900">¿Se leen bien los números? Se envía al guardar.</p>
         </>
       )}
-      <div className="flex gap-2">
-        <label
-          className={`relative flex min-h-13 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-center focus-within:ring-2 focus-within:ring-brand-600 ${foto ? 'border border-brand-700 bg-brand-50 text-base font-semibold text-brand-800' : 'anim-llamar bg-brand-700 text-base min-[400px]:text-lg font-extrabold uppercase text-white'}`}
-        >
-          {!foto && <span className="text-3xl" aria-hidden>📷</span>}
-          {foto ? 'Tomar otra vez' : 'Toma la foto de la hoja'}
-          {nueva && !foto && <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-extrabold text-brand-800" data-hoja-nuevo>NUEVO</span>}
-          <input type="file" accept="image/*" capture="environment" className="sr-only" data-hoja-tomar
-            onChange={(e) => { void tomar(e.target.files?.[0]); e.target.value = '' }} />
-        </label>
-        {foto && <Boton variante="fantasma" className="min-h-13" onClick={() => onFoto(null)}>Quitar foto</Boton>}
-      </div>
+      {eligiendo ? (
+        <div role="group" aria-label="¿De dónde sale la foto?" className="flex flex-col gap-1.5" data-hoja-origen>
+          <p className="text-center text-sm font-bold text-slate-900">¿De dónde sale la foto?</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Origen icono="📷" texto="Tomar foto" camara onArchivo={tomar} />
+            <Origen icono="🖼️" texto="Elegir de galería" onArchivo={tomar} />
+          </div>
+          <Boton variante="fantasma" className="min-h-11" onClick={() => setEligiendo(false)}>Cancelar</Boton>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setEligiendo(true)}
+            className={`relative flex min-h-13 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-center focus-visible:ring-2 focus-visible:ring-brand-600 ${foto ? 'border border-brand-700 bg-brand-50 text-base font-semibold text-brand-800' : 'anim-llamar bg-brand-700 text-base min-[400px]:text-lg font-extrabold uppercase text-white'}`}
+            data-hoja-tomar
+          >
+            {!foto && <span className="text-3xl" aria-hidden>📷</span>}
+            {foto ? 'Cambiar foto' : 'Toma la foto de la hoja'}
+            {nueva && !foto && <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-extrabold text-brand-800" data-hoja-nuevo>NUEVO</span>}
+          </button>
+          {foto && <Boton variante="fantasma" className="min-h-13" onClick={() => onFoto(null)}>Quitar foto</Boton>}
+        </div>
+      )}
     </div>
+  )
+}
+
+/** Con `camara` abre la cámara; sin ella, las fotos que ya están en el teléfono. */
+function Origen({ icono, texto, camara = false, onArchivo }: { icono: string; texto: string; camara?: boolean; onArchivo: (archivo: File | undefined) => void }) {
+  return (
+    <label className="flex min-h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-brand-700 bg-brand-50 px-2 text-center text-base font-bold text-brand-800 focus-within:ring-2 focus-within:ring-brand-600">
+      <span className="text-3xl leading-none" aria-hidden>{icono}</span>
+      {texto}
+      <input type="file" accept="image/*" capture={camara ? 'environment' : undefined} className="sr-only" data-hoja-archivo={camara ? 'camara' : 'galeria'}
+        onChange={(e) => { onArchivo(e.target.files?.[0]); e.target.value = '' }} />
+    </label>
   )
 }
 
