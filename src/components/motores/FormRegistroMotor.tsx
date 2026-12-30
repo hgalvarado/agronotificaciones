@@ -12,7 +12,7 @@
 import { useReenvio } from '@/lib/fertirriego/reenvio'
 import { useEffect, useMemo, useState } from 'react'
 import { AreaTexto, Campo, Insignia } from '@/components/ui/Primitivos'
-import { CajaLectura, CajaResultado, FILA } from './CajasMotor'
+import { CajaLectura, CajaResultado, FILA, GrupoLecturas } from './CajasMotor'
 import { ayerIso, deEntradaLocal, ahoraIso, hoyIso } from '@/lib/fechas/zona'
 import { claveBorrador, useAutoguardado, useBorrador } from '@/lib/fertirriego/borrador'
 import { crearOperacion } from '@/lib/fertirriego/operaciones'
@@ -360,22 +360,22 @@ export function FormRegistroMotor({
         )}
       </div>
 
-      <div className={FILA}>
-        <CajaLectura etiqueta="⏱️ Empezó" aria="Horómetro inicial" valor={horoIniTxt} onCambiar={setHoroIni} dato="data-horo-ini" deshabilitado={horoMalo} />
-        <CajaLectura grande etiqueta="⏱️ Terminó" aria="Horómetro final" valor={horoFinEf} onCambiar={setHoroFin} dato="data-horo-fin" deshabilitado={horoMalo} mal={horoMenor && !escribiendoHoro} porRevisar={horoMenor} onEscribiendo={setEscribiendoHoro} />
+      <GrupoLecturas titulo="⏱️ Horómetro · horas">
+        <CajaLectura etiqueta="Empezó" aria="Horómetro inicial" valor={horoIniTxt} onCambiar={setHoroIni} dato="data-horo-ini" deshabilitado={horoMalo} />
+        <CajaLectura grande etiqueta="Terminó" aria="Horómetro final" valor={horoFinEf} onCambiar={setHoroFin} dato="data-horo-fin" deshabilitado={horoMalo} mal={horoMenor && !escribiendoHoro} porRevisar={horoMenor} onEscribiendo={setEscribiendoHoro} />
         <CajaResultado etiqueta="Horas" valor={horoMenor && !escribiendoHoro ? 'Menor que al empezar' : horasVivo === null ? '—' : String(horasVivo)} mal={horoMenor && !escribiendoHoro} data-horas />
-      </div>
+      </GrupoLecturas>
       {estimadas !== null && (
         <p className="text-xs font-semibold text-slate-700" data-horas-estimadas>
           Se estiman {estimadas} h para el mantenimiento.
         </p>
       )}
 
-      <div className={FILA}>
-        <CajaLectura etiqueta="⛽ Había" aria="Galones iniciales del visor" valor={visorIniTxt} onCambiar={setVisorIni} dato="data-visor-ini" />
-        <CajaLectura grande etiqueta="⛽ Quedó (gal)" aria="Galones finales del visor" valor={visorFinEf} onCambiar={setVisorFin} dato="data-visor-fin" mal={visorSube} />
-        <CajaResultado etiqueta="Gastó (gal)" valor={visorSube ? 'Subió el visor' : calc.gastado === null ? '—' : String(calc.gastado)} mal={visorSube} data-gastado />
-      </div>
+      <GrupoLecturas titulo="⛽ Combustible · galones" color="agua">
+        <CajaLectura etiqueta="Había" aria="Galones iniciales del visor" valor={visorIniTxt} onCambiar={setVisorIni} dato="data-visor-ini" />
+        <CajaLectura grande etiqueta="Quedó" aria="Galones finales del visor" valor={visorFinEf} onCambiar={setVisorFin} dato="data-visor-fin" mal={visorSube} />
+        <CajaResultado etiqueta="Gastó" valor={visorSube ? 'Subió el visor' : calc.gastado === null ? '—' : String(calc.gastado)} mal={visorSube} data-gastado />
+      </GrupoLecturas>
       {visorSube && (
         <div role="alert" data-visor-sube>
           <button type="button" onClick={() => onAbrirRecibir(fecha)} className="min-h-11 w-full rounded-xl bg-brand-700 px-3 text-sm font-extrabold text-white" data-recibi-diesel>
@@ -389,7 +389,8 @@ export function FormRegistroMotor({
         </p>
       )}
 
-      <div className={FILA}>
+      {/* mismo margen que los grupos para que las columnas queden alineadas */}
+      <div className={`${FILA} px-[5px]`}>
         <div className="col-span-2 grid">
           <CajaLectura grande etiqueta="⚙️ RPM" aria="Revoluciones del motor" valor={rpm} onCambiar={setRpm} dato="data-rpm" />
         </div>

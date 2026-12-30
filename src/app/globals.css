@@ -643,16 +643,22 @@ html.ver-mejor select {
   font-weight: 600;
 }
 /* Las casillas que ya van dentro de una caja con borde propio (lecturas y fecha de Motores) no repiten el borde */
-html.ver-mejor input.caja-limpia:not([type='checkbox']):not([type='radio']) {
+html input.caja-limpia.caja-limpia.caja-limpia:not([type='checkbox']):not([type='radio']) {
   border: 0 !important;
-  background-color: transparent;
+  background-color: transparent !important;
 }
+/* El «?» de una lectura sin anotar se quita al tocarla, con cualquier tema y tamaño de letra */
+html input.caja-limpia.caja-limpia.caja-limpia:focus::placeholder { color: transparent !important; }
 html.ver-mejor input::placeholder,
 html.ver-mejor textarea::placeholder,
 html.ver-mejor .placeholder\:text-slate-300::placeholder { color: var(--color-slate-600); opacity: 1; }
 html.ver-mejor input[type='checkbox'],
 html.ver-mejor input[type='radio'] { width: 1.4rem; height: 1.4rem; accent-color: var(--color-brand-700); }
 html.ver-mejor :focus-visible { outline: 4px solid var(--color-naranja-500) !important; outline-offset: 2px; }
+/* En las lecturas de Motores la caja ya se enciende sola al escribir: sin un segundo marco por dentro */
+html.ver-mejor input.caja-limpia:focus-visible { outline: none !important; }
+/* la ventana entera no es un control: sin el marco naranja alrededor cuando toma el foco */
+html.ver-mejor [role='dialog']:focus-visible { outline: none !important; }
 html.ver-mejor button,
 html.ver-mejor [role='tab'] { font-weight: 700; }
 html.ver-mejor .rounded-2xl.border,
